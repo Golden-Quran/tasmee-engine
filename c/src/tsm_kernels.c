@@ -1,9 +1,10 @@
 /*
- * Compute kernels. Portable C11; the float kernels fix the order of every sum, and the file
- * is compiled without fused multiply-add (tsm_math.h), so a given input gives the same bits
- * on every CPU. Loops are written so the compiler can vectorize them without reordering:
- * "axpy" form (out[j] += a * x[j]) for the float sums, explicit lanes for min/max.
- * Only the integer dot product has hand-written SIMD (tsm_qdot_*): it is exact either way.
+ * Compute kernels. Portable C11. The float kernels fix the order of every sum and say where
+ * a product and a sum fuse (tsm_madd in tsm_math.h), so a given input gives the same bits on
+ * every CPU of a family. Loops are written so the compiler can vectorize them without
+ * reordering: each output element is its own chain of sums, and the vector runs across
+ * elements. Only the integer product has hand-written SIMD (qmatmul_dotprod, qmatmul_neon):
+ * it is exact either way.
  */
 #include "tsm_kernels.h"
 #include "tsm_math.h"
@@ -15,39 +16,55 @@
 
 /* out[j] += a * x[j] */
 static inline void axpy(float *restrict out, const float *restrict x, float a, int n) {
-    for (int j = 0; j < n; j++) out[j] += a * x[j];
+    for (int j = 0; j < n; j++) out[j] = tsm_madd(a, x[j], out[j]);
 }
 
-/* Four rows of `out` at once from one row of x: one pass over x instead of four. */
-static inline void axpy4(float *restrict o0, float *restrict o1, float *restrict o2, float *restrict o3,
-                         const float *restrict x, const float a[4], int n) {
-    const float a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3];
-    for (int j = 0; j < n; j++) {
-        const float v = x[j];
-        o0[j] += a0 * v;
-        o1[j] += a1 * v;
-        o2[j] += a2 * v;
-        o3[j] += a3 * v;
-    }
-}
-
-/* out[m][:] = bias[m] + sum_j weight[m][j] * cols[j][:], j ascending. */
-static void gemm_rows(const float *cols, int rows, int n, const float *weight, const float *bias, int m_count, float *out) {
-    int m = 0;
-    for (; m + 4 <= m_count; m += 4) {
-        float *o0 = out + (size_t)m * n, *o1 = o0 + n, *o2 = o1 + n, *o3 = o2 + n;
-        for (int j = 0; j < n; j++) { o0[j] = bias[m]; o1[j] = bias[m + 1]; o2[j] = bias[m + 2]; o3[j] = bias[m + 3]; }
-        const float *w0 = weight + (size_t)m * rows, *w1 = w0 + rows, *w2 = w1 + rows, *w3 = w2 + rows;
+/*
+ * out[m][:] = bias[m] + sum_r weight[m][r] * cols[r][:], r ascending for every element.
+ *
+ * Blocked so the sums stay in registers: TSM_GEMM_COLS columns of `cols` are packed side by
+ * side (pack: rows x TSM_GEMM_COLS floats), then four outputs at a time run down the rows.
+ * Each element is still its own chain bias + w0*c0 + w1*c1 + ..., so the blocking, and the
+ * compiler vectorizing across the block, change no bits.
+ */
+static void gemm_rows(const float *cols, int rows, int n, const float *weight, const float *bias, int m_count,
+                      float *out, float *restrict pack) {
+    enum { JB = TSM_GEMM_COLS };
+    for (int j0 = 0; j0 < n; j0 += JB) {
+        const int jb = n - j0 < JB ? n - j0 : JB;
         for (int r = 0; r < rows; r++) {
-            const float a[4] = { w0[r], w1[r], w2[r], w3[r] };
-            axpy4(o0, o1, o2, o3, cols + (size_t)r * n, a, n);
+            const float *src = cols + (size_t)r * n + j0;
+            float *dst = pack + (size_t)r * JB;
+            for (int t = 0; t < jb; t++) dst[t] = src[t];
+            for (int t = jb; t < JB; t++) dst[t] = 0.0f;
         }
-    }
-    for (; m < m_count; m++) {
-        float *o = out + (size_t)m * n;
-        for (int j = 0; j < n; j++) o[j] = bias[m];
-        const float *w = weight + (size_t)m * rows;
-        for (int r = 0; r < rows; r++) axpy(o, cols + (size_t)r * n, w[r], n);
+        int m = 0;
+        for (; m + 4 <= m_count; m += 4) {
+            const float *w0 = weight + (size_t)m * rows, *w1 = w0 + rows, *w2 = w1 + rows, *w3 = w2 + rows;
+            float a0[JB], a1[JB], a2[JB], a3[JB];
+            for (int t = 0; t < JB; t++) { a0[t] = bias[m]; a1[t] = bias[m + 1]; a2[t] = bias[m + 2]; a3[t] = bias[m + 3]; }
+            for (int r = 0; r < rows; r++) {
+                const float *c = pack + (size_t)r * JB;
+                const float v0 = w0[r], v1 = w1[r], v2 = w2[r], v3 = w3[r];
+                for (int t = 0; t < JB; t++) {
+                    const float x = c[t];
+                    a0[t] = tsm_madd(v0, x, a0[t]);
+                    a1[t] = tsm_madd(v1, x, a1[t]);
+                    a2[t] = tsm_madd(v2, x, a2[t]);
+                    a3[t] = tsm_madd(v3, x, a3[t]);
+                }
+            }
+            float *o = out + (size_t)m * n + j0;
+            for (int t = 0; t < jb; t++) { o[t] = a0[t]; o[n + t] = a1[t]; o[2 * (size_t)n + t] = a2[t]; o[3 * (size_t)n + t] = a3[t]; }
+        }
+        for (; m < m_count; m++) {
+            const float *w = weight + (size_t)m * rows;
+            float a[JB];
+            for (int t = 0; t < JB; t++) a[t] = bias[m];
+            for (int r = 0; r < rows; r++) axpy(a, pack + (size_t)r * JB, w[r], JB);
+            float *o = out + (size_t)m * n + j0;
+            for (int t = 0; t < jb; t++) o[t] = a[t];
+        }
     }
 }
 
@@ -57,11 +74,13 @@ void tsm_k_conv(const float *x, int channels, int h, int w, const float *weight,
     const int n = oh * ow;
     if (group == 1) {
         if (kh == 1 && kw == 1 && sh == 1 && sw == 1 && pad_top == 0 && pad_left == 0) {
-            gemm_rows(x, channels, n, weight, bias, out_channels, out);
+            gemm_rows(x, channels, n, weight, bias, out_channels, out, scratch);
             return;
         }
-        /* im2col: row (c, ky, kx) holds that tap of every output position. */
-        float *col = scratch;
+        /* im2col: row (c, ky, kx) holds that tap of every output position. It sits after the
+         * room gemm_rows packs into. */
+        float *const cols = scratch + (size_t)channels * kh * kw * TSM_GEMM_COLS;
+        float *col = cols;
         for (int c = 0; c < channels; c++) {
             const float *plane = x + (size_t)c * h * w;
             for (int ky = 0; ky < kh; ky++) {
@@ -82,7 +101,7 @@ void tsm_k_conv(const float *x, int channels, int h, int w, const float *weight,
                 }
             }
         }
-        gemm_rows(scratch, channels * kh * kw, n, weight, bias, out_channels, out);
+        gemm_rows(cols, channels * kh * kw, n, weight, bias, out_channels, out, scratch);
         return;
     }
     /* Depthwise: one kernel per channel. Taps in ascending (ky, kx); a tap that falls in the
@@ -109,7 +128,7 @@ void tsm_k_conv(const float *x, int channels, int h, int w, const float *weight,
                     if (sw == 1) {
                         axpy(dst + lo, row + (lo + kx - pad_left), a, hi - lo);
                     } else {
-                        for (int ox = lo; ox < hi; ox++) dst[ox] += a * row[ox * sw + kx - pad_left];
+                        for (int ox = lo; ox < hi; ox++) dst[ox] = tsm_madd(a, row[ox * sw + kx - pad_left], dst[ox]);
                     }
                 }
             }
@@ -172,52 +191,49 @@ static inline int32_t qdot_c(const uint8_t *restrict q, const int8_t *restrict w
 #define TSM_HAVE_NEON 1
 
 /* Signed bytes on both sides: q - 128 fits int8, and sum (q-128)*w = sum q*w - 128*wsum. */
-static inline int32_t qdot_neon(const uint8_t *restrict q, const int8_t *restrict w, int k) {
-    const uint8x16_t flip = vdupq_n_u8(0x80);
-    int32x4_t acc0 = vdupq_n_s32(0), acc1 = vdupq_n_s32(0);
-    int i = 0;
-    for (; i + 16 <= k; i += 16) {
-        const int8x16_t a = vreinterpretq_s8_u8(veorq_u8(vld1q_u8(q + i), flip));
-        const int8x16_t b = vld1q_s8(w + i);
-        acc0 = vpadalq_s16(acc0, vmull_s8(vget_low_s8(a), vget_low_s8(b)));
-        acc1 = vpadalq_s16(acc1, vmull_high_s8(a, b));
-    }
-    int32_t acc = vaddvq_s32(vaddq_s32(acc0, acc1));
-    for (; i < k; i++) acc += ((int32_t)q[i] - 128) * (int32_t)w[i];
-    return acc;
+static inline int32x4_t qacc_neon(int32x4_t acc, int8x16_t a, int8x16_t b) {
+    acc = vpadalq_s16(acc, vmull_s8(vget_low_s8(a), vget_low_s8(b)));
+    return vpadalq_s16(acc, vmull_high_s8(a, b));
 }
 
-#if defined(__clang__) || defined(__GNUC__)
+/*
+ * The product for a CPU without the dot-product instructions (Cortex-A53, A72, A73): four
+ * outputs at a time, input rows inside, so the weights stay in the nearest cache. Exact, so
+ * the bits are those of the plain loop.
+ */
+static void qmatmul_neon(const uint8_t *q, int rows, int k, const int8_t *wt, const int32_t *wsum,
+                         const float *bias, int m, int32_t zero, float scale, float *out) {
+    const uint8x16_t flip = vdupq_n_u8(0x80);
+    const int k16 = k & ~15;
+    for (int j0 = 0; j0 < m; j0 += 4) {
+        const int jn = m - j0 < 4 ? m - j0 : 4;
+        /* Fewer than four left: the last one is computed again in the spare lanes. */
+        const int8_t *w[4];
+        for (int t = 0; t < 4; t++) w[t] = wt + (size_t)(j0 + (t < jn ? t : jn - 1)) * k;
+        for (int r = 0; r < rows; r++) {
+            const uint8_t *x = q + (size_t)r * k;
+            int32x4_t a0 = vdupq_n_s32(0), a1 = a0, a2 = a0, a3 = a0;
+            for (int i = 0; i < k16; i += 16) {
+                const int8x16_t v = vreinterpretq_s8_u8(veorq_u8(vld1q_u8(x + i), flip));
+                a0 = qacc_neon(a0, v, vld1q_s8(w[0] + i));
+                a1 = qacc_neon(a1, v, vld1q_s8(w[1] + i));
+                a2 = qacc_neon(a2, v, vld1q_s8(w[2] + i));
+                a3 = qacc_neon(a3, v, vld1q_s8(w[3] + i));
+            }
+            int32_t acc[4] = { vaddvq_s32(a0), vaddvq_s32(a1), vaddvq_s32(a2), vaddvq_s32(a3) };
+            for (int t = 0; t < jn; t++) {
+                for (int i = k16; i < k; i++) acc[t] += ((int32_t)x[i] - 128) * (int32_t)w[t][i];
+                const float v = (float)(acc[t] + (128 - zero) * wsum[j0 + t]) * scale;
+                out[(size_t)r * m + j0 + t] = bias ? bias[j0 + t] + v : v;
+            }
+        }
+    }
+}
+
+/* clang only: GCC spells the attribute differently and was not tried (it gets plain NEON). */
+#if defined(__clang__)
 #define TSM_HAVE_DOTPROD 1
-/* Armv8.2 dot product: four int8 products summed into each int32 lane. Two outputs at a time. */
-__attribute__((target("dotprod")))
-static void qdot2_dotprod(const uint8_t *restrict q, const int8_t *restrict w0, const int8_t *restrict w1, int k, int32_t out[2]) {
-    const uint8x16_t flip = vdupq_n_u8(0x80);
-    int32x4_t a0 = vdupq_n_s32(0), a1 = vdupq_n_s32(0), b0 = vdupq_n_s32(0), b1 = vdupq_n_s32(0);
-    int i = 0;
-    for (; i + 32 <= k; i += 32) {
-        const int8x16_t x0 = vreinterpretq_s8_u8(veorq_u8(vld1q_u8(q + i), flip));
-        const int8x16_t x1 = vreinterpretq_s8_u8(veorq_u8(vld1q_u8(q + i + 16), flip));
-        a0 = vdotq_s32(a0, x0, vld1q_s8(w0 + i));
-        a1 = vdotq_s32(a1, x1, vld1q_s8(w0 + i + 16));
-        b0 = vdotq_s32(b0, x0, vld1q_s8(w1 + i));
-        b1 = vdotq_s32(b1, x1, vld1q_s8(w1 + i + 16));
-    }
-    for (; i + 16 <= k; i += 16) {
-        const int8x16_t x0 = vreinterpretq_s8_u8(veorq_u8(vld1q_u8(q + i), flip));
-        a0 = vdotq_s32(a0, x0, vld1q_s8(w0 + i));
-        b0 = vdotq_s32(b0, x0, vld1q_s8(w1 + i));
-    }
-    int32_t s0 = vaddvq_s32(vaddq_s32(a0, a1)), s1 = vaddvq_s32(vaddq_s32(b0, b1));
-    for (; i < k; i++) {
-        const int32_t v = (int32_t)q[i] - 128;
-        s0 += v * (int32_t)w0[i];
-        s1 += v * (int32_t)w1[i];
-    }
-    out[0] = s0;
-    out[1] = s1;
-}
-
+/* Armv8.2 dot product: four int8 products summed into each int32 lane. */
 #if defined(__APPLE__)
 #include <sys/sysctl.h>
 static int cpu_has_dotprod(void) {
@@ -245,43 +261,99 @@ const char *tsm_k_simd_name(void) {
 #endif
 }
 
+#if defined(TSM_HAVE_DOTPROD)
+/*
+ * The whole product with the dot-product instructions, eight outputs at a time: one pass
+ * over a row of the input feeds eight accumulators, and the eight sums are corrected, scaled
+ * and biased as vectors. Integer sums are exact and the float steps are one multiply and one
+ * add per element, so this gives the bits of the plain loop.
+ */
+__attribute__((target("dotprod")))
+static void qmatmul_dotprod(const uint8_t *q, int rows, int k, const int8_t *wt, const int32_t *wsum,
+                            const float *bias, int m, int32_t zero, float scale, float *out) {
+    const uint8x16_t flip = vdupq_n_u8(0x80);
+    const int32x4_t fix = vdupq_n_s32(128 - zero);
+    const float32x4_t vscale = vdupq_n_f32(scale);
+    const int k16 = k & ~15;
+    int j = 0;
+    /* Outputs outside, input rows inside: eight rows of weights stay in the nearest cache
+     * while every input row passes over them. */
+    for (; j + 8 <= m; j += 8) {
+        const int8_t *w = wt + (size_t)j * k;
+        const int32x4_t fix_lo = vmulq_s32(fix, vld1q_s32(wsum + j)), fix_hi = vmulq_s32(fix, vld1q_s32(wsum + j + 4));
+        for (int r = 0; r < rows; r++) {
+            const uint8_t *x = q + (size_t)r * k;
+            int32x4_t a0 = vdupq_n_s32(0), a1 = a0, a2 = a0, a3 = a0, a4 = a0, a5 = a0, a6 = a0, a7 = a0;
+            for (int i = 0; i < k16; i += 16) {
+                const int8x16_t v = vreinterpretq_s8_u8(veorq_u8(vld1q_u8(x + i), flip));
+                a0 = vdotq_s32(a0, v, vld1q_s8(w + i));
+                a1 = vdotq_s32(a1, v, vld1q_s8(w + (size_t)k + i));
+                a2 = vdotq_s32(a2, v, vld1q_s8(w + 2 * (size_t)k + i));
+                a3 = vdotq_s32(a3, v, vld1q_s8(w + 3 * (size_t)k + i));
+                a4 = vdotq_s32(a4, v, vld1q_s8(w + 4 * (size_t)k + i));
+                a5 = vdotq_s32(a5, v, vld1q_s8(w + 5 * (size_t)k + i));
+                a6 = vdotq_s32(a6, v, vld1q_s8(w + 6 * (size_t)k + i));
+                a7 = vdotq_s32(a7, v, vld1q_s8(w + 7 * (size_t)k + i));
+            }
+            /* Each lane of lo/hi is one output's sum. */
+            int32x4_t lo = vpaddq_s32(vpaddq_s32(a0, a1), vpaddq_s32(a2, a3));
+            int32x4_t hi = vpaddq_s32(vpaddq_s32(a4, a5), vpaddq_s32(a6, a7));
+            if (k16 < k) {
+                int32_t tail[8];
+                vst1q_s32(tail, lo);
+                vst1q_s32(tail + 4, hi);
+                for (int t = 0; t < 8; t++)
+                    for (int i = k16; i < k; i++) tail[t] += ((int32_t)x[i] - 128) * (int32_t)w[(size_t)t * k + i];
+                lo = vld1q_s32(tail);
+                hi = vld1q_s32(tail + 4);
+            }
+            float32x4_t f0 = vmulq_f32(vcvtq_f32_s32(vaddq_s32(lo, fix_lo)), vscale);
+            float32x4_t f1 = vmulq_f32(vcvtq_f32_s32(vaddq_s32(hi, fix_hi)), vscale);
+            if (bias) {
+                f0 = vaddq_f32(vld1q_f32(bias + j), f0);
+                f1 = vaddq_f32(vld1q_f32(bias + j + 4), f1);
+            }
+            float *o = out + (size_t)r * m + j;
+            vst1q_f32(o, f0);
+            vst1q_f32(o + 4, f1);
+        }
+    }
+    for (; j < m; j++) {
+        const int8_t *w = wt + (size_t)j * k;
+        for (int r = 0; r < rows; r++) {
+            const uint8_t *x = q + (size_t)r * k;
+            int32x4_t a0 = vdupq_n_s32(0);
+            for (int i = 0; i < k16; i += 16)
+                a0 = vdotq_s32(a0, vreinterpretq_s8_u8(veorq_u8(vld1q_u8(x + i), flip)), vld1q_s8(w + i));
+            int32_t acc = vaddvq_s32(a0);
+            for (int i = k16; i < k; i++) acc += ((int32_t)x[i] - 128) * (int32_t)w[i];
+            const float v = (float)(acc + (128 - zero) * wsum[j]) * scale;
+            out[(size_t)r * m + j] = bias ? bias[j] + v : v;
+        }
+    }
+}
+#endif
+
 void tsm_k_qmatmul(const uint8_t *q, int rows, int k, const int8_t *wt, const int32_t *wsum,
                    const float *bias, int m, int32_t zero, float scale, float *out, int simd) {
-    /* The SIMD kernels sum (q - 128) * w, so their correction is (128 - zero) * wsum. */
-    int mode = 0;
-#if defined(TSM_HAVE_NEON)
-    if (simd) mode = 1;
-#endif
-#if defined(TSM_HAVE_DOTPROD)
-    if (simd && cpu_has_dotprod()) mode = 2;
-#endif
     (void)simd;
-    (void)mode;
-    for (int r = 0; r < rows; r++) {
-        const uint8_t *x = q + (size_t)r * k;
-        float *o = out + (size_t)r * m;
-        int j = 0;
 #if defined(TSM_HAVE_DOTPROD)
-        if (mode == 2) {
-            for (; j + 2 <= m; j += 2) {
-                int32_t acc[2];
-                qdot2_dotprod(x, wt + (size_t)j * k, wt + (size_t)(j + 1) * k, k, acc);
-                for (int t = 0; t < 2; t++) {
-                    const float v = (float)(acc[t] + (128 - zero) * wsum[j + t]) * scale;
-                    o[j + t] = bias ? bias[j + t] + v : v;
-                }
-            }
-        }
+    if (simd > 1 && cpu_has_dotprod()) {
+        qmatmul_dotprod(q, rows, k, wt, wsum, bias, m, zero, scale, out);
+        return;
+    }
 #endif
-        for (; j < m; j++) {
-            int32_t acc;
 #if defined(TSM_HAVE_NEON)
-            if (mode) acc = qdot_neon(x, wt + (size_t)j * k, k) + (128 - zero) * wsum[j];
-            else
+    if (simd) {
+        qmatmul_neon(q, rows, k, wt, wsum, bias, m, zero, scale, out);
+        return;
+    }
 #endif
-            acc = qdot_c(x, wt + (size_t)j * k, k) - zero * wsum[j];
-            const float v = (float)acc * scale;
-            o[j] = bias ? bias[j] + v : v;
+    for (int j = 0; j < m; j++) {
+        const int8_t *w = wt + (size_t)j * k;
+        for (int r = 0; r < rows; r++) {
+            const float v = (float)(qdot_c(q + (size_t)r * k, w, k) - zero * wsum[j]) * scale;
+            out[(size_t)r * m + j] = bias ? bias[j] + v : v;
         }
     }
 }

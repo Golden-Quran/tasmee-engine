@@ -14,15 +14,23 @@
  */
 #include "tsm_fbank.h"
 #include "tsm_grader.h"
+#include "tsm_math.h"
 #include "tsm_recognizer.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* From macOS arm64; the same on every platform or the engine is not deterministic. */
+/* One set of bits per arithmetic (tsm_math.h): the same on every CPU of a family or the
+ * engine is not deterministic. Fused: from macOS arm64. Plain: from x86-64. The take rules
+ * give the same events either way. */
+#if TSM_FUSED
+#define EXPECTED_FEATURES 0xd35c4f42d92fe508ull
+#define EXPECTED_LOG_PROBS 0xeab1d6ce74caea3aull
+#else
 #define EXPECTED_FEATURES 0xc9aaa52918212345ull
 #define EXPECTED_LOG_PROBS 0x37c526fb841bda25ull
+#endif
 #define EXPECTED_PARTIALS 2
 #define EXPECTED_FINALS 2
 #define EXPECTED_TRACE 0x72eba258fa7ed581ull
@@ -139,10 +147,13 @@ static void hashes(const tsm_model *m, const float *pcm, size_t n, int simd, uin
 static void test_determinism(const tsm_model *m, const float *pcm, size_t n) {
     uint64_t f1, l1, f0, l0;
     int c1, c0;
-    hashes(m, pcm, n, 1, &f1, &l1, &c1);
-    hashes(m, pcm, n, 0, &f0, &l0, &c0);
+    hashes(m, pcm, n, 2, &f1, &l1, &c1);
     printf("features %016llx, log-probs %016llx over %d chunks\n", (unsigned long long)f1, (unsigned long long)l1, c1);
-    CHECK(f1 == f0 && l1 == l0 && c1 == c0);               /* SIMD kernels = portable kernels */
+    /* The best kernels = NEON alone (an older arm64 CPU) = plain C. */
+    for (int level = 1; level >= 0; level--) {
+        hashes(m, pcm, n, level, &f0, &l0, &c0);
+        CHECK(f1 == f0 && l1 == l0 && c1 == c0);
+    }
     CHECK(c1 == 13);
     CHECK(f1 == EXPECTED_FEATURES);
     CHECK(l1 == EXPECTED_LOG_PROBS);

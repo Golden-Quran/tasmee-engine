@@ -8,8 +8,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Convolution, batch 1, NCHW. group is 1 (full) or channels (depthwise). `scratch` holds
- * channels * kh * kw * oh * ow floats for the full case with a kernel larger than 1x1. */
+/* Columns the convolution kernel works on at a time. */
+#define TSM_GEMM_COLS 16
+
+/* Convolution, batch 1, NCHW. group is 1 (full) or channels (depthwise). For the full case
+ * `scratch` holds channels * kh * kw * (TSM_GEMM_COLS + oh * ow) floats (no oh * ow for a 1x1
+ * stride-1 convolution). */
 void tsm_k_conv(const float *x, int channels, int h, int w, const float *weight, const float *bias,
                 int out_channels, int group, int kh, int kw, int sh, int sw, int pad_top, int pad_left,
                 int oh, int ow, float *out, float *scratch);
@@ -21,6 +25,7 @@ void tsm_k_dql(const float *x, size_t n, uint8_t *q, float *scale, int32_t *zero
  * A quantized linear layer: out[r][m] = bias[m] + (float)(sum_k (q[r][k] - zero) * wt[m][k]) * scale.
  * wt is the weight matrix transposed ([m][k]); wsum[m] = sum_k wt[m][k]. bias may be NULL.
  * The integer sum is exact, so the portable and the SIMD kernels give the same bits.
+ * simd: 0 = plain C, 1 = NEON, 2 = NEON with the dot-product instructions if the CPU has them.
  */
 void tsm_k_qmatmul(const uint8_t *q, int rows, int k, const int8_t *wt, const int32_t *wsum,
                    const float *bias, int m, int32_t zero, float scale, float *out, int simd);

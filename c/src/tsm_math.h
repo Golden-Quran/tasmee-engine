@@ -2,11 +2,15 @@
  * exp, log and tanh in single precision, written out so that every platform computes the
  * same bits: libm differs between Android, iOS, macOS and Linux in the last place, and this
  * model turns a last-place difference into a visibly different output (see c/NOTES.md,
- * "Sensitivity"). Polynomials after Cephes (S. Moshier), error about 1 ulp. All three are
+ * "Arithmetic"). Polynomials after Cephes (S. Moshier), error about 1 ulp. All three are
  * branch-free so the loops that call them vectorize.
  *
- * Every file that includes this is compiled with floating-point contraction off: no fused
- * multiply-add, for the same reason.
+ * Two arithmetics, chosen by the CPU family and by nothing else (tsm_madd below):
+ *   - arm64: a * b + c is one fused operation where the code says tsm_madd. Every arm64
+ *     build gives the same bits as every other.
+ *   - anything else: a multiply, then an add. Again the same bits on every such build.
+ * The compiler is never left to choose: contraction is off in every file that includes this,
+ * so a product and a sum fuse only where tsm_madd says so.
  */
 #ifndef TSM_MATH_H
 #define TSM_MATH_H
@@ -22,6 +26,15 @@
 
 static inline float tsm_from_bits(uint32_t u) { float f; memcpy(&f, &u, sizeof f); return f; }
 static inline uint32_t tsm_bits(float f) { uint32_t u; memcpy(&u, &f, sizeof u); return u; }
+
+/* a * b + c: fused where the CPU family has it (see the top of this file). */
+#if defined(__aarch64__)
+#define TSM_FUSED 1
+static inline float tsm_madd(float a, float b, float c) { return __builtin_fmaf(a, b, c); }
+#else
+#define TSM_FUSED 0
+static inline float tsm_madd(float a, float b, float c) { return a * b + c; }
+#endif
 
 #define TSM_INF tsm_from_bits(0x7f800000u)
 #define TSM_NAN tsm_from_bits(0x7fc00000u)
@@ -41,11 +54,11 @@ static inline float tsm_expf(float x) {
     r = r - fn * -2.12194440e-4f;
     float z = r * r;
     float p = 1.9875691500e-4f;
-    p = p * r + 1.3981999507e-3f;
-    p = p * r + 8.3334519073e-3f;
-    p = p * r + 4.1665795894e-2f;
-    p = p * r + 1.6666665459e-1f;
-    p = p * r + 5.0000001201e-1f;
+    p = tsm_madd(p, r, 1.3981999507e-3f);
+    p = tsm_madd(p, r, 8.3334519073e-3f);
+    p = tsm_madd(p, r, 4.1665795894e-2f);
+    p = tsm_madd(p, r, 1.6666665459e-1f);
+    p = tsm_madd(p, r, 5.0000001201e-1f);
     p = p * z + r + 1.0f;
     /* 2^n in two steps: n reaches 128 and -150, outside one float exponent. */
     int a = n / 2;
@@ -64,14 +77,14 @@ static inline float tsm_logf(float x) {
     m = (low ? m + m : m) - 1.0f;
     float z = m * m;
     float y = 7.0376836292e-2f;
-    y = y * m - 1.1514610310e-1f;
-    y = y * m + 1.1676998740e-1f;
-    y = y * m - 1.2420140846e-1f;
-    y = y * m + 1.4249322787e-1f;
-    y = y * m - 1.6668057665e-1f;
-    y = y * m + 2.0000714765e-1f;
-    y = y * m - 2.4999993993e-1f;
-    y = y * m + 3.3333331174e-1f;
+    y = tsm_madd(y, m, -1.1514610310e-1f);
+    y = tsm_madd(y, m, 1.1676998740e-1f);
+    y = tsm_madd(y, m, -1.2420140846e-1f);
+    y = tsm_madd(y, m, 1.4249322787e-1f);
+    y = tsm_madd(y, m, -1.6668057665e-1f);
+    y = tsm_madd(y, m, 2.0000714765e-1f);
+    y = tsm_madd(y, m, -2.4999993993e-1f);
+    y = tsm_madd(y, m, 3.3333331174e-1f);
     y = y * m * z;
     float fe = (float)e;
     y = y + -2.12194440e-4f * fe;
@@ -89,10 +102,10 @@ static inline float tsm_tanhf(float x) {
     float ax = x < 0.0f ? -x : x;
     float z = x * x;
     float p = -5.70498872745e-3f;
-    p = p * z + 2.06390887954e-2f;
-    p = p * z - 5.37397155531e-2f;
-    p = p * z + 1.33314422036e-1f;
-    p = p * z - 3.33332819422e-1f;
+    p = tsm_madd(p, z, 2.06390887954e-2f);
+    p = tsm_madd(p, z, -5.37397155531e-2f);
+    p = tsm_madd(p, z, 1.33314422036e-1f);
+    p = tsm_madd(p, z, -3.33332819422e-1f);
     float small = p * z * x + x;
     float e = tsm_expf(ax + ax);
     float big = 1.0f - 2.0f / (e + 1.0f);

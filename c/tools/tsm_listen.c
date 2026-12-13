@@ -23,7 +23,7 @@ static void print(const char *tag, const tsm_cp *s, int n) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 3) { fprintf(stderr, "usage: tsm_listen model.tsm [--quiet] [--reset-at SECONDS] file.wav ...\n"); return 2; }
+    if (argc < 3) { fprintf(stderr, "usage: tsm_listen model.tsm [--quiet] [--lead SECONDS] [--reset-at SECONDS] file.wav ...\n"); return 2; }
     const char *error = NULL;
     tsm_model *m = tsm_model_load(argv[1], &error);
     if (!m) { fprintf(stderr, "%s: %s\n", argv[1], error); return 2; }

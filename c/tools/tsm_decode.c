@@ -22,7 +22,7 @@ int main(int argc, char **argv) {
     const char *error = NULL, *features_path = NULL;
     tsm_model *m = tsm_model_load(argv[1], &error);
     if (!m) { fprintf(stderr, "%s: %s\n", argv[1], error); return 2; }
-    int simd = 1, first = 2;
+    int simd = 2, first = 2;
     double tail = 1.0;
     for (; first < argc && argv[first][0] == '-'; first++) {
         if (!strcmp(argv[first], "--no-simd")) simd = 0;

@@ -15,7 +15,8 @@ file(GLOB TASMEE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c)
 add_library(tasmee STATIC ${TASMEE_SOURCES})
 target_include_directories(tasmee PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set_target_properties(tasmee PROPERTIES POSITION_INDEPENDENT_CODE ON)
-# No fused multiply-add: the float kernels give the same bits on every CPU (see src/tsm_math.h).
+# The compiler never fuses a multiply and an add on its own: the code says where (tsm_madd in
+# src/tsm_math.h), so the float kernels give the same bits on every CPU of a family.
 target_compile_options(tasmee PRIVATE -Wall -Wextra -ffp-contract=off)
 # _DEFAULT_SOURCE: getauxval on Linux/arm64 for the CPU feature check.
 target_compile_definitions(tasmee PRIVATE _DEFAULT_SOURCE)

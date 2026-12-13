@@ -127,8 +127,10 @@ static int check_op(tsm_model *m, const tsm_op *op, const char **error) {
         if (!((group == 1 && w->dims[1] == xc) || (group == xc && oc == xc && w->dims[1] == 1))) FAIL("conv: groups");
         if (xh + ia[5] + ia[7] < kh || xw + ia[6] + ia[8] < kw) FAIL("conv: input smaller than the kernel");
         if (oh != (xh + ia[5] + ia[7] - kh) / sh + 1 || ow != (xw + ia[6] + ia[8] - kw) / sw + 1) FAIL("conv: output shape");
-        if (group == 1 && !(kh == 1 && kw == 1 && sh == 1 && sw == 1 && !ia[5] && !ia[6])) {
-            const size_t need = (size_t)xc * kh * kw * oh * ow;
+        if (group == 1) {
+            /* Room for the kernel's packing, and for im2col unless the conv is pointwise. */
+            const int pointwise = kh == 1 && kw == 1 && sh == 1 && sw == 1 && !ia[5] && !ia[6];
+            const size_t need = (size_t)xc * kh * kw * (TSM_GEMM_COLS + (pointwise ? 0 : (size_t)oh * ow));
             if (need > m->scratch_floats) m->scratch_floats = need;
         }
         break;
@@ -340,7 +342,7 @@ tsm_state *tsm_state_new(const tsm_model *m) {
     if (!s->arena || !s->state || !s->qscale || !s->qzero || !s->scratch) { tsm_state_free(s); return NULL; }
     memset(s->arena, 0, m->arena_bytes);
     memset(s->state, 0, m->state_bytes);
-    s->simd = 1;
+    s->simd = 2;
     return s;
 }
 
@@ -360,7 +362,7 @@ void tsm_state_free(tsm_state *s) {
 }
 
 void tsm_state_set_chunk(tsm_state *s, int chunk) { s->chunk = (uint32_t)chunk; }
-void tsm_state_set_simd(tsm_state *s, int on) { s->simd = on; }
+void tsm_state_set_simd(tsm_state *s, int level) { s->simd = level; }
 float *tsm_state_qscale(tsm_state *s, int id) { return &s->qscale[id]; }
 int32_t *tsm_state_qzero(tsm_state *s, int id) { return &s->qzero[id]; }
 

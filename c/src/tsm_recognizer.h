@@ -37,6 +37,6 @@ const float *tsm_recognizer_confidences(const tsm_recognizer *r);
 int tsm_recognizer_chunks(const tsm_recognizer *r);
 
 /* 0 = portable kernels only (tests). */
-void tsm_recognizer_set_simd(tsm_recognizer *r, int on);
+void tsm_recognizer_set_simd(tsm_recognizer *r, int level);   /* see tsm_state_set_simd */
 
 #endif

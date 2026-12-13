@@ -54,7 +54,7 @@ void tsm_recognizer_reset(tsm_recognizer *r) {
     r->processed = r->chunks = r->count = r->trailing_blanks = r->frame_offset = 0;
 }
 
-void tsm_recognizer_set_simd(tsm_recognizer *r, int on) { tsm_state_set_simd(r->state, on); }
+void tsm_recognizer_set_simd(tsm_recognizer *r, int level) { tsm_state_set_simd(r->state, level); }
 int tsm_recognizer_count(const tsm_recognizer *r) { return r->count; }
 const int32_t *tsm_recognizer_tokens(const tsm_recognizer *r) { return r->tokens; }
 const float *tsm_recognizer_times(const tsm_recognizer *r) { return r->times; }

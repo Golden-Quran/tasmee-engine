@@ -55,6 +55,8 @@ val buildHostJni = tasks.register<Exec>("buildHostJni") {
 }
 tasks.withType<Test>().configureEach {
     dependsOn(buildHostJni)
+    // The tests run again when the C code does.
+    inputs.files(buildHostJni)
     systemProperty("java.library.path", hostJniDir.get().asFile.absolutePath)
     // The engine test reads the shipped model.
     systemProperty("tasmee.model", rootProject.file("Sources/TasmeeEngine/Model/tasmee/model.tsm").absolutePath)

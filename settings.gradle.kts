@@ -15,5 +15,3 @@ dependencyResolutionManagement {
 rootProject.name = "tasmee-engine"
 include(":tasmee")
 project(":tasmee").projectDir = file("android/tasmee")
-include(":tasmee-model")
-project(":tasmee-model").projectDir = file("android/tasmee-model")

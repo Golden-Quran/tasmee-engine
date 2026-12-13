@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.github.Golden-Quran.tasmee-engine"
-version = providers.environmentVariable("VERSION").orElse("0.2.0").get()
+version = providers.environmentVariable("VERSION").orElse("0.3.0").get()
 
 android {
     namespace = "org.goldenquran.tasmee"
@@ -25,9 +25,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    // One copy of the token list and span table for both platforms: the Swift package's
-    // resources. The model is the :tasmee-model artifact.
+    // One copy of the data for both platforms, from the Swift package: the token list and
+    // span table, and the model (assets/tasmee/model.tsm).
     sourceSets["main"].assets.srcDir("../../Sources/TasmeeEngine/Resources")
+    sourceSets["main"].assets.srcDir("../../Sources/TasmeeEngine/Model")
     testOptions {
         unitTests.isReturnDefaultValues = true
     }

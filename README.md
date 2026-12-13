@@ -55,8 +55,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.Golden-Quran.tasmee-engine:tasmee:0.2.0")        // code and data
-    implementation("com.github.Golden-Quran.tasmee-engine:tasmee-model:0.2.0")  // the model, 25 MB
+    implementation("com.github.Golden-Quran.tasmee-engine:tasmee:0.3.0")   // code, data and model
 }
 android {
     // Keep the model stored, so it is read straight out of the APK.
@@ -64,12 +63,9 @@ android {
 }
 ```
 
-minSdk 24. `tasmee` carries the engine as `libtasmee.so` (about 0.1 MB) for arm64-v8a,
-armeabi-v7a and x86_64. It declares `RECORD_AUDIO`; ask for it before starting.
-
-The model is its own artifact because it is only an asset, `assets/tasmee/model.tsm`.
-An app near Play's 200 MB base limit can leave `tasmee-model` out and put that file at the
-same asset path in an install-time asset pack instead.
+minSdk 24. One artifact: the engine as `libtasmee.so` (about 0.1 MB) for arm64-v8a,
+armeabi-v7a and x86_64, the token list and span table, and the model,
+`assets/tasmee/model.tsm` (24.6 MB). It declares `RECORD_AUDIO`; ask for it before starting.
 
 Check one passage:
 
@@ -243,8 +239,7 @@ Sources/TasmeeEngine/                 Swift wrapper
 Sources/TasmeeEngine/Resources/tasmee tokens.txt, word_spans.json (both platforms)
 Sources/TasmeeEngine/Model/tasmee     model.tsm (both platforms)
 Tests/                                Swift tests, shared fixtures
-android/tasmee/                       Android library: Kotlin wrapper, JNI, NDK build
-android/tasmee-model/                 the model as its own Android artifact
+android/tasmee/                       Android library: Kotlin wrapper, JNI, NDK build, the data
 model/                                the model as ONNX, the converter's input
 tools/                                phonemizer and table builder (Python 3, no dependencies);
                                       model converter and checks (onnx, numpy, onnxruntime)

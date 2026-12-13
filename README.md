@@ -39,6 +39,23 @@ Known limits: heavy/light ر and ل, qalqalah, and the exact length of a madd ar
 (a madd not said at all is); children's voices are noticeably harder than adults'; only the
 Hafs riwayah.
 
+## In our apps
+
+This repository is private. The Golden Quran apps keep a copy of the engine in their own
+repositories, so their builds need no access to it:
+
+- Android: the built library, `app/libs/tasmee-engine-<version>.aar`
+- iOS: the Swift package as source, `GoldenQuranSwift/Packages/TasmeeEngine`
+
+After a change here, refresh both copies and commit them in each app:
+
+```bash
+tools/ship_to_apps.sh path/to/android-app path/to/ios-app
+```
+
+The JitPack and Swift Package Manager lines below need access to this repository
+(JitPack builds private repositories only on a paid account).
+
 ## Android
 
 Add JitPack and the library:

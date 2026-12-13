@@ -7,7 +7,7 @@
 #include <string.h>
 
 #define TSM_MAGIC 0x314D5354u /* 'TSM1' */
-#define TSM_VERSION 1u
+#define TSM_FILE_VERSION 1u
 #define HEADER_WORDS 64
 #define ALIGN 64
 
@@ -217,7 +217,7 @@ static int parse(tsm_model *m, const uint8_t *file, size_t bytes, const char **e
     if (bytes < HEADER_WORDS * 4 || ((uintptr_t)file & 3)) FAIL("not a model file");
     const uint32_t *h = (const uint32_t *)file;
     if (h[0] != TSM_MAGIC) FAIL("not a model file");
-    if (h[1] != TSM_VERSION) FAIL("model file version not supported");
+    if (h[1] != TSM_FILE_VERSION) FAIL("model file version not supported");
     m->n_tensors = h[2]; m->n_ops = h[3]; m->n_states = h[4]; m->arena_bytes = h[5]; m->state_bytes = h[6];
     m->input = h[7]; m->output = h[8]; m->chunk_frames = h[9]; m->chunk_shift = h[10]; m->feature_dim = h[11];
     m->out_frames = h[12]; m->vocab = h[13]; m->mask_rows = h[14];

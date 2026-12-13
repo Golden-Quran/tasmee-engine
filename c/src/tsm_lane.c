@@ -92,6 +92,13 @@ void tsm_lane_set_log(tsm_lane *lane, tsm_log_fn log, void *ctx, bool debug) {
 
 void tsm_lane_reset(tsm_lane *lane) { lane->carry.n = 0; }
 
+const tsm_cp *tsm_lane_carry(const tsm_lane *lane, int *n) {
+    *n = lane->carry.n;
+    return lane->carry.p;
+}
+
+void tsm_lane_set_carry(tsm_lane *lane, const tsm_cp *carry, int n) { tsm_buf_set(&lane->carry, carry, n); }
+
 /* ---- logging ------------------------------------------------------------------------------ */
 
 typedef struct {

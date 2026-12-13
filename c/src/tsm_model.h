@@ -9,8 +9,7 @@
 #ifndef TSM_MODEL_H
 #define TSM_MODEL_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "tasmee.h"
 
 enum {
     TSM_OP_CONV, TSM_OP_DQL, TSM_OP_QMATMUL, TSM_OP_MATMUL, TSM_OP_ADD, TSM_OP_SUB, TSM_OP_MUL,
@@ -37,21 +36,9 @@ typedef struct {
     float fa[4];
 } tsm_op;
 
-typedef struct tsm_model tsm_model;
 typedef struct tsm_state tsm_state;
 
-/*
- * A model over `bytes` of memory holding a model.tsm. With copy = 0 the memory is used in
- * place and must outlive the model (an mmap, an Android asset buffer). Everything a kernel
- * will index is checked here, so a damaged file fails to load instead of misbehaving later.
- * NULL on any problem; *error, if given, then points at a static description.
- */
-tsm_model *tsm_model_from_memory(const void *data, size_t bytes, int copy, const char **error);
-
-/* The same from a file, read whole. */
-tsm_model *tsm_model_load(const char *path, const char **error);
-
-void tsm_model_free(tsm_model *model);
+/* tsm_model_from_memory, tsm_model_load and tsm_model_free are in tasmee.h. */
 
 int tsm_model_chunk_frames(const tsm_model *m);   /* feature frames one run takes (77) */
 int tsm_model_chunk_shift(const tsm_model *m);    /* frames a run advances by (64) */

@@ -256,6 +256,7 @@ void tsm_k_qmatmul(const uint8_t *q, int rows, int k, const int8_t *wt, const in
     if (simd && cpu_has_dotprod()) mode = 2;
 #endif
     (void)simd;
+    (void)mode;
     for (int r = 0; r < rows; r++) {
         const uint8_t *x = q + (size_t)r * k;
         float *o = out + (size_t)r * m;

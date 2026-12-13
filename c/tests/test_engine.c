@@ -1,0 +1,255 @@
+/*
+ * The recognition half. Run from the repository root (it reads the shipped model):
+ *
+ *   1. TasmeeStreamingPolicyTest, ported, and the silent-mic watchdog through the engine.
+ *   2. Determinism: a fixed synthetic signal must give the same feature and log-probability
+ *      bits on every platform, with and without the SIMD kernels. The expected hashes were
+ *      taken on macOS arm64; CI repeats them on Linux x86-64.
+ *   3. The take rules on that signal: partials grow, a final follows quiet, nothing is lost.
+ *   4. A damaged model file must fail to load or run without touching memory it does not
+ *      own (run this under TASMEE_SANITIZE to make that a real check).
+ *
+ * Accuracy on recitation is not measured here: there is no audio in the repository. See
+ * tools/compare_engines.py and c/tools/tsm_listen.c.
+ */
+#include "tsm_fbank.h"
+#include "tsm_grader.h"
+#include "tsm_recognizer.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* From macOS arm64; the same on every platform or the engine is not deterministic. */
+#define EXPECTED_FEATURES 0xc9aaa52918212345ull
+#define EXPECTED_LOG_PROBS 0x37c526fb841bda25ull
+#define EXPECTED_PARTIALS 2
+#define EXPECTED_FINALS 2
+#define EXPECTED_TRACE 0x72eba258fa7ed581ull
+
+#define MODEL_PATH "Sources/TasmeeEngine/Model/tasmee/model.tsm"
+
+static int failures = 0, checks = 0;
+
+#define CHECK(cond) \
+    do { \
+        checks++; \
+        if (!(cond)) { \
+            failures++; \
+            if (failures <= 20) fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+        } \
+    } while (0)
+
+static uint64_t fnv(uint64_t h, const void *data, size_t bytes) {
+    const unsigned char *p = data;
+    for (size_t i = 0; i < bytes; i++) h = (h ^ p[i]) * 1099511628211ull;
+    return h;
+}
+
+/* Seconds of a made-up voice: bursts of a few harmonics under an envelope, with pauses.
+ * Integer arithmetic only, so the samples are the same everywhere. */
+static float *voice(size_t n) {
+    float *pcm = malloc(sizeof(float) * n);
+    uint32_t lcg = 12345;
+    for (size_t i = 0; i < n; i++) {
+        const size_t t = i % 48000;                       /* 3 s: 2 s of sound, 1 s of near-silence */
+        int v = 0;
+        if (t < 32000) {
+            const int pitch = 90 + (int)((i / 4000) % 7) * 11;       /* samples per period */
+            for (int h = 1; h <= 5; h++) {
+                const int phase = (int)((i * (size_t)h) % (size_t)pitch);
+                const int tri = phase * 2 < pitch ? phase * 4 - pitch : 3 * pitch - phase * 4;   /* -pitch..pitch */
+                v += tri * 6000 / (pitch * h);
+            }
+            const int env = (int)(t % 4000) < 400 ? (int)(t % 4000) : 400;   /* a click-free onset every 250 ms */
+            v = v * env / 400;
+        }
+        lcg = lcg * 1664525u + 1013904223u;
+        v += (int)(lcg >> 24) - 128;                      /* room noise, about -48 dBFS */
+        pcm[i] = (float)v / 32768.0f;
+    }
+    return pcm;
+}
+
+static void test_policy(void) {
+    const int rate = 16000;
+    CHECK(!tsm_policy_report_due(79999, 0, rate));
+    CHECK(tsm_policy_report_due(80000, 0, rate));
+    CHECK(!tsm_policy_report_due(150000, 80000, rate));
+    CHECK(tsm_policy_mic_looks_silent(0.004f));
+    CHECK(!tsm_policy_mic_looks_silent(0.005f));
+    CHECK(!tsm_policy_silent_long_enough(159999, rate));
+    CHECK(tsm_policy_silent_long_enough(160000, rate));
+    CHECK(tsm_policy_chunk_samples(16000) == 1600);
+    CHECK(tsm_policy_chunk_samples(48000) == 4800);
+    float out[4] = {9, 9, 9, 9};
+    const int16_t in[4] = {16384, -32768, 0, 1}, ones[4] = {1, 1, 1, 1};
+    tsm_policy_pcm16_to_float(in, 2, out);
+    CHECK(out[0] == 0.5f && out[1] == -1.0f && out[2] == 9.0f && out[3] == 9.0f);
+    tsm_policy_pcm16_to_float(ones, -3, out);              /* a failed read leaves the buffer alone */
+    CHECK(out[0] == 0.5f && out[1] == -1.0f && out[2] == 9.0f && out[3] == 9.0f);
+}
+
+/* Chunks fed until the engine says mic-silent, or -1. `loud` puts one sample of that size in
+ * the first chunk. */
+static int silent_after(const tsm_model *m, float loud) {
+    tsm_engine *e = tsm_engine_new(m);
+    float chunk[1600] = {0};
+    int at = -1;
+    for (int i = 1; i <= 160 && at < 0; i++) {
+        chunk[0] = i == 1 ? loud : 0.0f;
+        tsm_engine_feed(e, chunk, 1600);
+        tsm_event ev;
+        while (tsm_engine_poll(e, &ev)) if (ev.kind == TSM_EVENT_ERROR && !strcmp(ev.reason, "mic-silent")) at = i;
+    }
+    tsm_engine_free(e);
+    return at;
+}
+
+static void test_watchdog(const tsm_model *m) {
+    CHECK(silent_after(m, 0.0f) == 100);                   /* the report at 10 s, not the one at 5 s */
+    CHECK(silent_after(m, 0.004f) == 100);
+    CHECK(silent_after(m, 0.005f) == -1);                  /* one sound ever heard disarms it */
+}
+
+static void hashes(const tsm_model *m, const float *pcm, size_t n, int simd, uint64_t *features, uint64_t *log_probs, int *chunks) {
+    size_t bytes = 0;
+    const void *tables = tsm_model_frontend(m, &bytes);
+    tsm_fbank *fb = tsm_fbank_new(tables, bytes);
+    tsm_state *st = tsm_state_new(m);
+    tsm_state_set_simd(st, simd);
+    const int frames = tsm_model_chunk_frames(m), shift = tsm_model_chunk_shift(m), dim = tsm_model_feature_dim(m);
+    float *chunk = malloc(sizeof(float) * (size_t)frames * (size_t)dim);
+    /* Uneven pieces: how the audio arrives must not matter. */
+    for (size_t at = 0, step = 37; at < n; at += step, step = step * 7 % 4001 + 1) tsm_fbank_accept(fb, pcm + at, at + step > n ? n - at : step);
+    tsm_fbank_finish(fb);
+    *features = *log_probs = 14695981039346656037ull;
+    *chunks = 0;
+    for (int i = 0; i < tsm_fbank_frames(fb); i++) *features = fnv(*features, tsm_fbank_frame(fb, i), sizeof(float) * (size_t)dim);
+    for (int at = 0; at + frames < tsm_fbank_frames(fb); at += shift, (*chunks)++) {
+        for (int i = 0; i < frames; i++) memcpy(chunk + (size_t)i * dim, tsm_fbank_frame(fb, at + i), sizeof(float) * (size_t)dim);
+        const float *out = tsm_model_run(m, st, chunk);
+        *log_probs = fnv(*log_probs, out, sizeof(float) * (size_t)tsm_model_out_frames(m) * (size_t)tsm_model_vocab(m));
+    }
+    free(chunk);
+    tsm_state_free(st);
+    tsm_fbank_free(fb);
+}
+
+static void test_determinism(const tsm_model *m, const float *pcm, size_t n) {
+    uint64_t f1, l1, f0, l0;
+    int c1, c0;
+    hashes(m, pcm, n, 1, &f1, &l1, &c1);
+    hashes(m, pcm, n, 0, &f0, &l0, &c0);
+    printf("features %016llx, log-probs %016llx over %d chunks\n", (unsigned long long)f1, (unsigned long long)l1, c1);
+    CHECK(f1 == f0 && l1 == l0 && c1 == c0);               /* SIMD kernels = portable kernels */
+    CHECK(c1 == 13);
+    CHECK(f1 == EXPECTED_FEATURES);
+    CHECK(l1 == EXPECTED_LOG_PROBS);
+}
+
+static void test_takes(const tsm_model *m, const float *pcm, size_t n) {
+    tsm_engine *e = tsm_engine_new(m);
+    tsm_buf last = {0};
+    int partials = 0, finals = 0, levels = 0, errors = 0, speech = 0, open = 0;
+    uint64_t trace = 14695981039346656037ull;
+    tsm_event ev;
+    for (size_t at = 0, ended = 0; !ended; at += 1600) {
+        if (at < n) tsm_engine_feed(e, pcm + at, n - at < 1600 ? n - at : 1600);
+        else { tsm_engine_end(e); ended = 1; }
+        while (tsm_engine_poll(e, &ev)) {
+            if (ev.kind == TSM_EVENT_PARTIAL) {
+                partials++;
+                open = 1;
+                CHECK(!tsm_cp_eq(ev.text, ev.n, last.p, last.n));        /* only changes are posted */
+                tsm_buf_set(&last, ev.text, ev.n);
+            } else if (ev.kind == TSM_EVENT_FINAL) {
+                finals++;
+                CHECK(ev.n > 0);
+                CHECK(open);                                             /* a final ends a take that said something */
+                open = 0;
+                last.n = 0;
+            } else if (ev.kind == TSM_EVENT_LEVEL) {
+                levels++;
+                speech += ev.speech;
+                CHECK(ev.level >= 0.0f && ev.level <= 1.0f);
+            } else errors++;
+            if (ev.kind != TSM_EVENT_LEVEL) {
+                trace = fnv(trace, &ev.kind, sizeof ev.kind);
+                trace = fnv(trace, ev.text, sizeof(tsm_cp) * (size_t)ev.n);
+            }
+        }
+    }
+    printf("takes: %d partials, %d finals, %d level posts (%d with speech), trace %016llx\n", partials, finals, levels, speech, (unsigned long long)trace);
+    CHECK(errors == 0);
+    CHECK(speech > 0 && speech < levels);                                /* the gate heard both sound and quiet */
+    CHECK(partials == EXPECTED_PARTIALS && finals == EXPECTED_FINALS);
+    CHECK(trace == EXPECTED_TRACE);
+    tsm_buf_free(&last);
+    tsm_engine_free(e);
+}
+
+static void test_damage(const char *path, const float *pcm) {
+    FILE *f = fopen(path, "rb");
+    fseek(f, 0, SEEK_END);
+    const size_t size = (size_t)ftell(f);
+    fseek(f, 0, SEEK_SET);
+    unsigned char *file = malloc(size);
+    CHECK(fread(file, 1, size, f) == size);
+    fclose(f);
+
+    const char *error = NULL;
+    CHECK(tsm_model_from_memory(file, 0, 0, &error) == NULL && error);
+    CHECK(tsm_model_from_memory(file, 255, 0, &error) == NULL);
+    CHECK(tsm_model_from_memory(file, size - 1, 0, &error) == NULL);
+    CHECK(tsm_model_from_memory(file, size / 2, 0, &error) == NULL);
+
+    /* The records every kernel trusts sit before the constants: header, tensors, ops, states. */
+    uint32_t header[64];
+    memcpy(header, file, sizeof header);
+    const size_t records = header[20];                     /* where the constants begin */
+    uint32_t lcg = 2026;
+    int loaded = 0;
+    for (int i = 0; i < 400; i++) {
+        lcg = lcg * 1664525u + 1013904223u;
+        const size_t at = (i < 100 ? lcg % 256 : lcg % records);
+        lcg = lcg * 1664525u + 1013904223u;
+        const unsigned char was = file[at];
+        file[at] = (unsigned char)(i % 3 ? was ^ (1u << (lcg >> 29)) : lcg >> 24);
+        tsm_model *m = tsm_model_from_memory(file, size, 0, NULL);
+        if (m) {
+            /* It passed the checks, so running it must be safe, whatever it computes. */
+            loaded++;
+            tsm_recognizer *r = tsm_recognizer_new(m);
+            if (r) {
+                tsm_recognizer_accept(r, pcm, 16000);
+                tsm_recognizer_finish(r);
+                tsm_recognizer_free(r);
+            }
+            tsm_model_free(m);
+        }
+        file[at] = was;
+    }
+    printf("damage: %d of 400 one-byte changes still load\n", loaded);
+    tsm_model *m = tsm_model_from_memory(file, size, 1, &error);
+    CHECK(m != NULL);
+    tsm_model_free(m);
+    free(file);
+}
+
+int main(void) {
+    const char *error = NULL;
+    tsm_model *m = tsm_model_load(MODEL_PATH, &error);
+    if (!m) { fprintf(stderr, "%s: %s (run from the repository root)\n", MODEL_PATH, error); return 1; }
+    const size_t n = 9 * 16000;
+    float *pcm = voice(n);
+    test_policy();
+    test_watchdog(m);
+    test_determinism(m, pcm, n);
+    test_takes(m, pcm, n);
+    test_damage(MODEL_PATH, pcm);
+    free(pcm);
+    tsm_model_free(m);
+    printf("%d checks, %d failures\n", checks, failures);
+    return failures != 0;
+}

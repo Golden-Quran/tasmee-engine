@@ -1,0 +1,318 @@
+/*
+ * TasmeeEngine without the microphone and the threads: the speech gate, the level reports,
+ * the silent-mic watchdog and the take rules, as v0.1's Kotlin had them (TasmeeEngine,
+ * TasmeeSpeechGate, TasmeeLevelTracker, TasmeeStreamingPolicy). Whoever feeds it owns the
+ * thread; what it would have posted to the main thread waits in a queue instead.
+ */
+#include "tsm_grader.h"
+#include "tsm_recognizer.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define RATE 16000
+#define TAIL_SAMPLES RATE           /* a second of silence before the end of a take */
+#define ENDPOINT_CHUNKS 6           /* quiet chunks after text that end a take; the gate needs 4 to call it */
+#define IDLE_CHUNKS 30              /* quiet chunks with no text after which an empty take is dropped */
+#define CUT_GAP_SEC 0.2f            /* gap between two consonants that may be a pause between words */
+
+/* The gate (TasmeeSpeechGate): plain energy against the quietest recent chunk. */
+#define SPEECH_RMS_MIN 0.006f       /* about -44 dBFS: below this is never speech */
+#define SPEECH_FLOOR_RATIO 3.0f
+#define SPEECH_ON_CHUNKS 2
+#define SPEECH_OFF_CHUNKS 4
+#define FLOOR_WINDOW_CHUNKS 40      /* 4 s */
+
+/* ---- TasmeeStreamingPolicy ---------------------------------------------------------------- */
+
+#define REPORT_EVERY_SECONDS 5
+#define SILENT_MIC_PEAK 0.005f
+#define SILENT_MIC_FALLBACK_SECONDS 10
+
+int tsm_policy_chunk_samples(int rate) { return rate / 10; }
+
+bool tsm_policy_report_due(int64_t fed, int64_t last_report, int rate) {
+    return fed - last_report >= (int64_t)rate * REPORT_EVERY_SECONDS;
+}
+
+bool tsm_policy_mic_looks_silent(float session_peak) { return session_peak < SILENT_MIC_PEAK; }
+
+bool tsm_policy_silent_long_enough(int64_t fed, int rate) {
+    return fed >= (int64_t)rate * SILENT_MIC_FALLBACK_SECONDS;
+}
+
+void tsm_policy_pcm16_to_float(const int16_t *in, int count, float *out) {
+    /* 1/32768 is a power of two: the multiply is the division, bit for bit. */
+    for (int i = 0; i < count; i++) out[i] = (float)in[i] * (1.0f / 32768.0f);
+}
+
+/* ---- the engine --------------------------------------------------------------------------- */
+
+typedef struct {
+    tsm_event_kind kind;
+    tsm_cp *text;
+    int n;
+    float level;
+    bool speech;
+    const char *reason;
+} event_t;
+
+struct tsm_engine {
+    const tsm_model *model;
+    tsm_recognizer *rec;
+    bool open;                  /* a take is open */
+
+    /* gate */
+    float rms_window[FLOOR_WINDOW_CHUNKS];
+    int rms_idx, speech_run, silence_run;
+    bool speech_active, last_speech_reported;
+    float last_level;
+
+    /* level tracker: these run for the engine's whole life, across takes */
+    int64_t fed, last_report;
+    float session_peak;
+    bool last_posted_speech;
+
+    /* take */
+    int quiet, cut_at, token_count, reset_floor;
+    bool reset_pending;
+    tsm_buf posted;
+
+    /* each token's characters: token_cp[token_at[id] .. token_at[id + 1]) */
+    tsm_buf token_cp;
+    int *token_at;
+
+    event_t *events;
+    int n_events, cap_events, head;
+
+    tsm_buf scratch, text;
+    float *pcm;
+    size_t pcm_cap;
+};
+
+static void push(tsm_engine *e, tsm_event_kind kind, const tsm_cp *text, int n, float level, bool speech, const char *reason) {
+    if (e->n_events == e->cap_events) {
+        e->cap_events = e->cap_events ? e->cap_events * 2 : 16;
+        e->events = tsm_xrealloc(e->events, sizeof(event_t) * (size_t)e->cap_events);
+    }
+    event_t *ev = &e->events[e->n_events++];
+    ev->kind = kind;
+    ev->text = text ? tsm_cp_dup(text, n) : NULL;
+    ev->n = n;
+    ev->level = level;
+    ev->speech = speech;
+    ev->reason = reason;
+}
+
+/* Events all read: their texts can go. */
+static void sweep(tsm_engine *e) {
+    if (e->head < e->n_events) return;
+    for (int i = 0; i < e->n_events; i++) free(e->events[i].text);
+    e->n_events = e->head = 0;
+}
+
+bool tsm_engine_poll(tsm_engine *e, tsm_event *out) {
+    if (e->head >= e->n_events) return false;
+    const event_t *ev = &e->events[e->head++];
+    out->kind = ev->kind;
+    out->text = ev->text;
+    out->n = ev->n;
+    out->level = ev->level;
+    out->speech = ev->speech;
+    out->reason = ev->reason;
+    return true;
+}
+
+tsm_engine *tsm_engine_new(const tsm_model *model) {
+    tsm_engine *e = calloc(1, sizeof *e);
+    if (!e) return NULL;
+    e->model = model;
+    e->rec = tsm_recognizer_new(model);
+    if (!e->rec) { free(e); return NULL; }
+    for (int i = 0; i < FLOOR_WINDOW_CHUNKS; i++) e->rms_window[i] = 1.0f;
+    e->last_level = -1.0f;
+    const int vocab = tsm_model_vocab(model);
+    e->token_at = tsm_xalloc(sizeof(int) * (size_t)(vocab + 1));
+    for (int id = 0; id < vocab; id++) {
+        const char *token = tsm_model_token(model, id);
+        e->token_at[id] = e->token_cp.n;
+        tsm_utf8_decode(token, strlen(token), &e->token_cp);
+    }
+    e->token_at[vocab] = e->token_cp.n;
+    return e;
+}
+
+void tsm_engine_free(tsm_engine *e) {
+    if (!e) return;
+    tsm_recognizer_free(e->rec);
+    for (int i = 0; i < e->n_events; i++) free(e->events[i].text);
+    free(e->events);
+    tsm_buf_free(&e->posted);
+    tsm_buf_free(&e->token_cp);
+    tsm_buf_free(&e->scratch);
+    tsm_buf_free(&e->text);
+    free(e->token_at);
+    free(e->pcm);
+    free(e);
+}
+
+/* The gate's verdict on one chunk, and the level post when the UI should hear of it. */
+static bool track(tsm_engine *e, const float *samples, size_t n) {
+    float peak = 0.0f;
+    double sum_sq = 0.0;
+    for (size_t i = 0; i < n; i++) {
+        const float v = samples[i], a = v < 0.0f ? -v : v;
+        if (a > peak) peak = a;
+        sum_sq += (double)(v * v);
+    }
+    const float rms = n ? (float)sqrt(sum_sq / (double)n) : 0.0f;
+
+    /* Minimum statistics: the dips between words keep the floor low through a long verse,
+     * and steady room noise lifts it within the window. */
+    e->rms_window[e->rms_idx] = rms;
+    e->rms_idx = (e->rms_idx + 1) % FLOOR_WINDOW_CHUNKS;
+    float floor = e->rms_window[0];
+    for (int i = 0; i < FLOOR_WINDOW_CHUNKS; i++) if (e->rms_window[i] < floor) floor = e->rms_window[i];
+    if (floor < 1e-4f) floor = 1e-4f;
+
+    float threshold = floor * SPEECH_FLOOR_RATIO;
+    if (threshold < SPEECH_RMS_MIN) threshold = SPEECH_RMS_MIN;
+    if (rms > threshold) {
+        e->speech_run++;
+        e->silence_run = 0;
+    } else {
+        e->silence_run++;
+        e->speech_run = 0;
+    }
+    if (!e->speech_active && e->speech_run >= SPEECH_ON_CHUNKS) e->speech_active = true;
+    else if (e->speech_active && e->silence_run >= SPEECH_OFF_CHUNKS) e->speech_active = false;
+
+    /* -50 dBFS -> 0, -5 dBFS -> 1: what a phone mic spans between a quiet room and loud
+     * recitation. A hint for the UI: libm's log10 may differ in the last bit by platform. */
+    float level = (20.0f * (float)log10((double)(rms > 1e-5f ? rms : 1e-5f)) + 50.0f) / 45.0f;
+    level = level < 0.0f ? 0.0f : level > 1.0f ? 1.0f : level;
+    /* Every chunk while speaking, only on change while quiet. */
+    const float moved = level - e->last_level;
+    const bool report = e->speech_active || (moved < 0.0f ? -moved : moved) >= 0.02f || e->speech_active != e->last_speech_reported;
+    if (report) {
+        e->last_level = level;
+        e->last_speech_reported = e->speech_active;
+    }
+
+    e->fed += (int64_t)n;
+    if (peak > e->session_peak) e->session_peak = peak;
+    if (report || e->speech_active != e->last_posted_speech) {
+        e->last_posted_speech = e->speech_active;
+        push(e, TSM_EVENT_LEVEL, NULL, 0, level, e->speech_active, NULL);
+    }
+    return e->speech_active;
+}
+
+/* Tokens [from, to) in the span table's script, into e->text. */
+static void text_of(tsm_engine *e, int from, int to) {
+    const int32_t *tokens = tsm_recognizer_tokens(e->rec);
+    e->scratch.n = e->text.n = 0;
+    for (int i = from; i < to; i++)
+        tsm_buf_append(&e->scratch, e->token_cp.p + e->token_at[tokens[i]], e->token_at[tokens[i] + 1] - e->token_at[tokens[i]]);
+    tsm_script_convert(e->scratch.p, e->scratch.n, &e->text);
+}
+
+static bool consonant(const tsm_engine *e, int token) {
+    return tsm_script_is_consonant(e->token_cp.p + e->token_at[token], e->token_at[token + 1] - e->token_at[token]);
+}
+
+/* The ayah reset: a final up to the latest pause between two consonants since it was asked. */
+static void cut(tsm_engine *e) {
+    const int32_t *tokens = tsm_recognizer_tokens(e->rec);
+    const float *times = tsm_recognizer_times(e->rec);
+    const int lowest = e->cut_at + 1 > e->reset_floor ? e->cut_at + 1 : e->reset_floor;
+    for (int at = tsm_recognizer_count(e->rec) - 1; at >= lowest; at--) {
+        const float gap = times[at] - times[at - 1];
+        if (!(gap >= CUT_GAP_SEC) || !consonant(e, tokens[at - 1]) || !consonant(e, tokens[at])) continue;
+        text_of(e, e->cut_at, at);
+        e->cut_at = at;
+        e->reset_pending = false;
+        if (e->text.n) push(e, TSM_EVENT_FINAL, e->text.p, e->text.n, 0, false, NULL);
+        return;
+    }
+}
+
+/* Pad, finish and post the take's final. */
+static void end_take(tsm_engine *e) {
+    if (!e->open) return;
+    e->open = false;
+    e->quiet = 0;
+    if (e->pcm_cap < TAIL_SAMPLES) {
+        e->pcm = tsm_xrealloc(e->pcm, sizeof(float) * TAIL_SAMPLES);
+        e->pcm_cap = TAIL_SAMPLES;
+    }
+    memset(e->pcm, 0, sizeof(float) * TAIL_SAMPLES);
+    if (!tsm_recognizer_accept(e->rec, e->pcm, TAIL_SAMPLES) || !tsm_recognizer_finish(e->rec)) {
+        push(e, TSM_EVENT_ERROR, NULL, 0, 0, false, "engine-crashed");
+        return;
+    }
+    text_of(e, e->cut_at, tsm_recognizer_count(e->rec));
+    if (e->text.n) push(e, TSM_EVENT_FINAL, e->text.p, e->text.n, 0, false, NULL);
+}
+
+void tsm_engine_feed(tsm_engine *e, const float *samples, size_t n) {
+    sweep(e);
+    const bool speech = track(e, samples, n);
+    if (tsm_policy_report_due(e->fed, e->last_report, RATE)) {
+        e->last_report = e->fed;
+        /* A mic that opens and returns silence looks just like a model that recognizes
+         * nothing, unless we say so. The peak is the whole life's maximum, so one loud word
+         * ever spoken disarms this for good. */
+        if (tsm_policy_mic_looks_silent(e->session_peak) && tsm_policy_silent_long_enough(e->fed, RATE)) {
+            push(e, TSM_EVENT_ERROR, NULL, 0, 0, false, "mic-silent");
+            return;
+        }
+    }
+    if (!e->open) {
+        tsm_recognizer_reset(e->rec);
+        e->open = true;
+        e->cut_at = e->token_count = e->reset_floor = 0;
+        e->reset_pending = false;
+        e->posted.n = 0;
+    }
+    if (!tsm_recognizer_accept(e->rec, samples, n)) {
+        e->open = false;
+        push(e, TSM_EVENT_ERROR, NULL, 0, 0, false, "engine-crashed");
+        return;
+    }
+    e->token_count = tsm_recognizer_count(e->rec);
+    if (e->reset_pending) cut(e);
+    text_of(e, e->cut_at, e->token_count);
+    if (!tsm_cp_eq(e->text.p, e->text.n, e->posted.p, e->posted.n)) {
+        tsm_buf_set(&e->posted, e->text.p, e->text.n);
+        push(e, TSM_EVENT_PARTIAL, e->text.p, e->text.n, 0, false, NULL);
+    }
+    e->quiet = speech ? 0 : e->quiet + 1;
+    if (e->text.n && e->quiet >= ENDPOINT_CHUNKS) end_take(e);
+    else if (e->token_count == 0 && e->quiet >= IDLE_CHUNKS) e->open = false;    /* it only held the room */
+}
+
+void tsm_engine_feed_pcm16(tsm_engine *e, const int16_t *samples, size_t n) {
+    const size_t want = n > TAIL_SAMPLES ? n : TAIL_SAMPLES;
+    if (e->pcm_cap < want) {
+        e->pcm = tsm_xrealloc(e->pcm, sizeof(float) * want);
+        e->pcm_cap = want;
+    }
+    for (size_t i = 0; i < n; i++) e->pcm[i] = (float)samples[i] * (1.0f / 32768.0f);
+    tsm_engine_feed(e, e->pcm, n);
+}
+
+void tsm_engine_end(tsm_engine *e) {
+    sweep(e);
+    end_take(e);
+}
+
+void tsm_engine_reset_ayah(tsm_engine *e) {
+    /* A take with no text yet started after the final that finished the ayah (an endpoint):
+     * it already begins on the next ayah, and a cut would split its first word. */
+    if (e->posted.n == 0) return;
+    /* The text that finished the ayah is already decoded: the cut goes after it. */
+    if (!e->reset_pending) e->reset_floor = e->token_count;
+    e->reset_pending = true;
+}

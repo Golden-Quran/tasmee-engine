@@ -3,8 +3,9 @@
  * a product and a sum fuse (tsm_madd in tsm_math.h), so a given input gives the same bits on
  * every CPU of a family. Loops are written so the compiler can vectorize them without
  * reordering: each output element is its own chain of sums, and the vector runs across
- * elements. Only the integer product has hand-written SIMD (qmatmul_dotprod, qmatmul_neon):
- * it is exact either way.
+ * elements. The integer product has hand-written SIMD (qmatmul_dotprod, qmatmul_neon): it is
+ * exact either way. On 32-bit ARM, where compilers leave float loops scalar, the hot float
+ * loops have NEON copies too (TSM_NEON32), step for step.
  */
 #include "tsm_kernels.h"
 #include "tsm_math.h"
@@ -14,9 +15,44 @@
 
 /* --- convolution ---------------------------------------------------------------------- */
 
+
+#if defined(__ARM_NEON) && !defined(__aarch64__)
+/*
+ * 32-bit ARM: compilers leave float loops scalar there, because NEON flushes subnormal
+ * numbers to zero. This block of gemm_rows does by hand what the loop below does, one
+ * multiply then one add per step in the same order, so the bits are the plain loop's unless
+ * a value falls below 1.2e-38.
+ */
+#include <arm_neon.h>
+#define TSM_NEON32 1
+static void gemm4_neon32(const float *pack, int rows, const float *w0, const float *w1, const float *w2,
+                         const float *w3, const float *bias, float *a0, float *a1, float *a2, float *a3) {
+    for (int h = 0; h < TSM_GEMM_COLS; h += 8) {
+        float32x4_t s00 = vdupq_n_f32(bias[0]), s01 = s00, s10 = vdupq_n_f32(bias[1]), s11 = s10;
+        float32x4_t s20 = vdupq_n_f32(bias[2]), s21 = s20, s30 = vdupq_n_f32(bias[3]), s31 = s30;
+        for (int r = 0; r < rows; r++) {
+            const float *c = pack + (size_t)r * TSM_GEMM_COLS + h;
+            const float32x4_t c0 = vld1q_f32(c), c1 = vld1q_f32(c + 4);
+            s00 = vaddq_f32(vmulq_n_f32(c0, w0[r]), s00); s01 = vaddq_f32(vmulq_n_f32(c1, w0[r]), s01);
+            s10 = vaddq_f32(vmulq_n_f32(c0, w1[r]), s10); s11 = vaddq_f32(vmulq_n_f32(c1, w1[r]), s11);
+            s20 = vaddq_f32(vmulq_n_f32(c0, w2[r]), s20); s21 = vaddq_f32(vmulq_n_f32(c1, w2[r]), s21);
+            s30 = vaddq_f32(vmulq_n_f32(c0, w3[r]), s30); s31 = vaddq_f32(vmulq_n_f32(c1, w3[r]), s31);
+        }
+        vst1q_f32(a0 + h, s00); vst1q_f32(a0 + h + 4, s01);
+        vst1q_f32(a1 + h, s10); vst1q_f32(a1 + h + 4, s11);
+        vst1q_f32(a2 + h, s20); vst1q_f32(a2 + h + 4, s21);
+        vst1q_f32(a3 + h, s30); vst1q_f32(a3 + h + 4, s31);
+    }
+}
+#endif
+
 /* out[j] += a * x[j] */
 static inline void axpy(float *restrict out, const float *restrict x, float a, int n) {
-    for (int j = 0; j < n; j++) out[j] = tsm_madd(a, x[j], out[j]);
+    int j = 0;
+#if TSM_NEON32
+    for (; j + 4 <= n; j += 4) vst1q_f32(out + j, vaddq_f32(vmulq_n_f32(vld1q_f32(x + j), a), vld1q_f32(out + j)));
+#endif
+    for (; j < n; j++) out[j] = tsm_madd(a, x[j], out[j]);
 }
 
 /*
@@ -42,6 +78,9 @@ static void gemm_rows(const float *cols, int rows, int n, const float *weight, c
         for (; m + 4 <= m_count; m += 4) {
             const float *w0 = weight + (size_t)m * rows, *w1 = w0 + rows, *w2 = w1 + rows, *w3 = w2 + rows;
             float a0[JB], a1[JB], a2[JB], a3[JB];
+#if TSM_NEON32
+            gemm4_neon32(pack, rows, w0, w1, w2, w3, bias + m, a0, a1, a2, a3);
+#else
             for (int t = 0; t < JB; t++) { a0[t] = bias[m]; a1[t] = bias[m + 1]; a2[t] = bias[m + 2]; a3[t] = bias[m + 3]; }
             for (int r = 0; r < rows; r++) {
                 const float *c = pack + (size_t)r * JB;
@@ -54,6 +93,7 @@ static void gemm_rows(const float *cols, int rows, int n, const float *weight, c
                     a3[t] = tsm_madd(v3, x, a3[t]);
                 }
             }
+#endif
             float *o = out + (size_t)m * n + j0;
             for (int t = 0; t < jb; t++) { o[t] = a0[t]; o[n + t] = a1[t]; o[2 * (size_t)n + t] = a2[t]; o[3 * (size_t)n + t] = a3[t]; }
         }
@@ -186,20 +226,25 @@ static inline int32_t qdot_c(const uint8_t *restrict q, const int8_t *restrict w
     return acc;
 }
 
-#if defined(__aarch64__) && defined(__ARM_NEON)
+#if defined(__ARM_NEON)      /* arm64, and 32-bit ARM built with NEON (Android armeabi-v7a) */
 #include <arm_neon.h>
 #define TSM_HAVE_NEON 1
+
+static inline int32_t hsum_neon(int32x4_t a) {
+    int32x2_t s = vadd_s32(vget_low_s32(a), vget_high_s32(a));
+    return vget_lane_s32(vpadd_s32(s, s), 0);
+}
 
 /* Signed bytes on both sides: q - 128 fits int8, and sum (q-128)*w = sum q*w - 128*wsum. */
 static inline int32x4_t qacc_neon(int32x4_t acc, int8x16_t a, int8x16_t b) {
     acc = vpadalq_s16(acc, vmull_s8(vget_low_s8(a), vget_low_s8(b)));
-    return vpadalq_s16(acc, vmull_high_s8(a, b));
+    return vpadalq_s16(acc, vmull_s8(vget_high_s8(a), vget_high_s8(b)));
 }
 
 /*
- * The product for a CPU without the dot-product instructions (Cortex-A53, A72, A73): four
- * outputs at a time, input rows inside, so the weights stay in the nearest cache. Exact, so
- * the bits are those of the plain loop.
+ * The product for a CPU without the dot-product instructions (Cortex-A53, A72, A73, and every
+ * 32-bit ARM build): four outputs at a time, input rows inside, so the weights stay in the
+ * nearest cache. Exact, so the bits are those of the plain loop.
  */
 static void qmatmul_neon(const uint8_t *q, int rows, int k, const int8_t *wt, const int32_t *wsum,
                          const float *bias, int m, int32_t zero, float scale, float *out) {
@@ -220,7 +265,7 @@ static void qmatmul_neon(const uint8_t *q, int rows, int k, const int8_t *wt, co
                 a2 = qacc_neon(a2, v, vld1q_s8(w[2] + i));
                 a3 = qacc_neon(a3, v, vld1q_s8(w[3] + i));
             }
-            int32_t acc[4] = { vaddvq_s32(a0), vaddvq_s32(a1), vaddvq_s32(a2), vaddvq_s32(a3) };
+            int32_t acc[4] = { hsum_neon(a0), hsum_neon(a1), hsum_neon(a2), hsum_neon(a3) };
             for (int t = 0; t < jn; t++) {
                 for (int i = k16; i < k; i++) acc[t] += ((int32_t)x[i] - 128) * (int32_t)w[t][i];
                 const float v = (float)(acc[t] + (128 - zero) * wsum[j0 + t]) * scale;
@@ -230,8 +275,8 @@ static void qmatmul_neon(const uint8_t *q, int rows, int k, const int8_t *wt, co
     }
 }
 
-/* clang only: GCC spells the attribute differently and was not tried (it gets plain NEON). */
-#if defined(__clang__)
+/* arm64 and clang only: GCC spells the attribute differently and was not tried (it gets plain NEON). */
+#if defined(__aarch64__) && defined(__clang__)
 #define TSM_HAVE_DOTPROD 1
 /* Armv8.2 dot product: four int8 products summed into each int32 lane. */
 #if defined(__APPLE__)
@@ -248,7 +293,7 @@ static int cpu_has_dotprod(void) { return (getauxval(AT_HWCAP) & (1UL << 20)) !=
 static int cpu_has_dotprod(void) { return 0; }
 #endif
 #endif /* dotprod */
-#endif /* aarch64 */
+#endif /* NEON */
 
 const char *tsm_k_simd_name(void) {
 #if defined(TSM_HAVE_DOTPROD)
@@ -406,8 +451,82 @@ void tsm_k_rsqrt(const float *x, size_t n, float *out) {
     for (size_t i = 0; i < n; i++) out[i] = 1.0f / sqrtf(x[i]);
 }
 
+#if TSM_NEON32
+/* tsm_expf and tsm_logf (tsm_math.h) four at a time, step for step. NEON flushes subnormal
+ * results to zero; in the swoosh functions an exponential that small is only ever added to 1,
+ * where it vanishes either way. */
+static inline float32x4_t madd4(float32x4_t a, float32x4_t b, float c) { return vaddq_f32(vmulq_f32(a, b), vdupq_n_f32(c)); }
+
+static inline float32x4_t expf_neon32(float32x4_t x) {
+    x = vminq_f32(x, vdupq_n_f32(89.0f));
+    x = vmaxq_f32(x, vdupq_n_f32(-104.0f));
+    float32x4_t t = vmulq_n_f32(x, 1.44269504088896341f);
+    t = vbslq_f32(vceqq_f32(t, t), t, vdupq_n_f32(0.0f));
+    const float32x4_t half = vbslq_f32(vcltq_f32(t, vdupq_n_f32(0.0f)), vdupq_n_f32(-0.5f), vdupq_n_f32(0.5f));
+    const int32x4_t n = vcvtq_s32_f32(vaddq_f32(t, half));
+    const float32x4_t fn = vcvtq_f32_s32(n);
+    float32x4_t r = vsubq_f32(x, vmulq_n_f32(fn, 0.693359375f));
+    r = vsubq_f32(r, vmulq_n_f32(fn, -2.12194440e-4f));
+    const float32x4_t z = vmulq_f32(r, r);
+    float32x4_t p = vdupq_n_f32(1.9875691500e-4f);
+    p = madd4(p, r, 1.3981999507e-3f);
+    p = madd4(p, r, 8.3334519073e-3f);
+    p = madd4(p, r, 4.1665795894e-2f);
+    p = madd4(p, r, 1.6666665459e-1f);
+    p = madd4(p, r, 5.0000001201e-1f);
+    p = vaddq_f32(vaddq_f32(vmulq_f32(p, z), r), vdupq_n_f32(1.0f));
+    const int32x4_t a = vshrq_n_s32(vsubq_s32(n, vshrq_n_s32(n, 31)), 1);     /* n / 2, toward zero */
+    const int32x4_t bias = vdupq_n_s32(127);
+    const float32x4_t pa = vreinterpretq_f32_s32(vshlq_n_s32(vaddq_s32(a, bias), 23));
+    const float32x4_t pb = vreinterpretq_f32_s32(vshlq_n_s32(vaddq_s32(vsubq_s32(n, a), bias), 23));
+    return vmulq_f32(vmulq_f32(p, pa), pb);
+}
+
+static inline float32x4_t logf_neon32(float32x4_t x) {
+    const float32x4_t v = vmaxq_f32(x, vdupq_n_f32(1.17549435e-38f));
+    const uint32x4_t u = vreinterpretq_u32_f32(v);
+    int32x4_t e = vsubq_s32(vreinterpretq_s32_u32(vshrq_n_u32(u, 23)), vdupq_n_s32(126));
+    float32x4_t m = vreinterpretq_f32_u32(vorrq_u32(vandq_u32(u, vdupq_n_u32(0x007fffffu)), vdupq_n_u32(0x3f000000u)));
+    const uint32x4_t low = vcltq_f32(m, vdupq_n_f32(0.707106781186547524f));
+    e = vaddq_s32(e, vreinterpretq_s32_u32(low));                            /* e -= low */
+    m = vsubq_f32(vbslq_f32(low, vaddq_f32(m, m), m), vdupq_n_f32(1.0f));
+    const float32x4_t z = vmulq_f32(m, m);
+    float32x4_t y = vdupq_n_f32(7.0376836292e-2f);
+    y = madd4(y, m, -1.1514610310e-1f);
+    y = madd4(y, m, 1.1676998740e-1f);
+    y = madd4(y, m, -1.2420140846e-1f);
+    y = madd4(y, m, 1.4249322787e-1f);
+    y = madd4(y, m, -1.6668057665e-1f);
+    y = madd4(y, m, 2.0000714765e-1f);
+    y = madd4(y, m, -2.4999993993e-1f);
+    y = madd4(y, m, 3.3333331174e-1f);
+    y = vmulq_f32(vmulq_f32(y, m), z);
+    const float32x4_t fe = vcvtq_f32_s32(e);
+    y = vaddq_f32(y, vmulq_n_f32(fe, -2.12194440e-4f));
+    y = vaddq_f32(y, vmulq_n_f32(z, -0.5f));
+    float32x4_t r = vaddq_f32(m, y);
+    r = vaddq_f32(r, vmulq_n_f32(fe, 0.693359375f));
+    r = vbslq_f32(vcgtq_f32(x, vdupq_n_f32(3.40282347e38f)), x, r);
+    r = vbslq_f32(vceqq_f32(x, vdupq_n_f32(0.0f)), vdupq_n_f32(-TSM_INF), r);
+    const uint32x4_t bad = vorrq_u32(vcltq_f32(x, vdupq_n_f32(0.0f)), vmvnq_u32(vceqq_f32(x, x)));
+    return vbslq_f32(bad, vdupq_n_f32(TSM_NAN), r);
+}
+#endif
+
 void tsm_k_swoosh_a(const float *x, size_t n, float b, float slope, float c, float *out) {
-    for (size_t i = 0; i < n; i++) {
+    size_t i = 0;
+#if TSM_NEON32
+    for (; i + 4 <= n; i += 4) {
+        const float32x4_t xv = vld1q_f32(x + i), zero = vdupq_n_f32(0.0f);
+        const float32x4_t s = vsubq_f32(xv, vdupq_n_f32(b));
+        const float32x4_t pos = vbslq_f32(vcgtq_f32(s, zero), s, zero);
+        const float32x4_t t = vsubq_f32(zero, s);
+        const float32x4_t at = vbslq_f32(vcltq_f32(t, zero), vnegq_f32(t), t);
+        const float32x4_t l = logf_neon32(vaddq_f32(vdupq_n_f32(1.0f), expf_neon32(vnegq_f32(at))));
+        vst1q_f32(out + i, vsubq_f32(vsubq_f32(vaddq_f32(pos, l), vmulq_n_f32(xv, slope)), vdupq_n_f32(c)));
+    }
+#endif
+    for (; i < n; i++) {
         const float s = x[i] - b;
         const float pos = s > 0.0f ? s : 0.0f;
         const float t = 0.0f - s;
@@ -417,7 +536,17 @@ void tsm_k_swoosh_a(const float *x, size_t n, float b, float slope, float c, flo
 }
 
 void tsm_k_swoosh_b(const float *x, size_t n, float b, float slope, float c, float *out) {
-    for (size_t i = 0; i < n; i++) {
+    size_t i = 0;
+#if TSM_NEON32
+    for (; i + 4 <= n; i += 4) {
+        const float32x4_t xv = vld1q_f32(x + i);
+        const float32x4_t s = vsubq_f32(xv, vdupq_n_f32(b));
+        const float32x4_t l = logf_neon32(vaddq_f32(expf_neon32(s), vdupq_n_f32(1.0f)));
+        const float32x4_t w = vbslq_f32(vcgtq_f32(l, vdupq_n_f32(3.40282347e38f)), s, l);
+        vst1q_f32(out + i, vsubq_f32(vsubq_f32(w, vmulq_n_f32(xv, slope)), vdupq_n_f32(c)));
+    }
+#endif
+    for (; i < n; i++) {
         const float s = x[i] - b;
         const float l = tsm_logf(tsm_expf(s) + 1.0f);
         const float w = l > 3.40282347e38f ? s : l;

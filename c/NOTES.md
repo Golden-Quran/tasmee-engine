@@ -61,8 +61,14 @@ So the bits are pinned:
 - fusing happens exactly where the code says `tsm_madd`: on arm64 that is one fused
   operation, elsewhere a multiply then an add. **Two families of bits**:
   every arm64 build agrees with every other (macOS and Android checked), and every other
-  build agrees with every other (x86-64 checked). `tests/test_engine.c` holds both sets of
-  hashes. The events of the take test are the same in both;
+  build agrees with every other (x86-64 and 32-bit ARM checked). `tests/test_engine.c`
+  holds both sets of hashes. The events of the take test are the same in both;
+- 32-bit ARM: compilers leave float loops scalar there because NEON flushes subnormal numbers
+  to zero, so the convolution block, `axpy` (matrix product, depthwise convolution) and
+  Swoosh have NEON copies (`TSM_NEON32` in `tsm_kernels.c`) doing the same multiply, then
+  add, in the same order. They give the plain family's bits unless a value falls below
+  1.2e-38; on the test inputs the hashes are those of x86-64. Swoosh only adds such a small
+  exponential to 1, where it vanishes either way;
 - the FFT and mel tables are in the model file;
 - the integer product is exact, so the three kernels (dot product, NEON alone, plain C) give
   the same bits; `test_engine` runs all three.
@@ -83,6 +89,10 @@ MASKFILL) 0 differing values; float ops: largest relative difference CONV 8.0e-6
 7.1e-7, all others below 5e-7. End to end with the engine's own caches: log-prob max
 difference 0.17 to 0.50 per chunk (inside the noise described above), top token's log-prob
 within 0.01, 0 of 96 frames with another top token.
+
+The same check as a 32-bit ARM build on the phone (plain arithmetic, NEON copies): integer
+and data ops 0 differing values; CONV 7.8e-6, all other float ops below 8e-7; log-prob max
+difference 0.17 to 0.75 per chunk, 0 of 96 frames with another top token.
 
 **Against 0.1** (`tools/compare_engines.py`, sherpa-onnx 1.13.8, 374 EveryAyah files,
 83.0 minutes, 23,362 expected tokens, Mac arm64, one thread):
@@ -119,16 +129,33 @@ that path on any arm64): 104 ms a step on the A75, 240 ms on the A55 (real-time 
 the instructions, so what 0.1 does on such a CPU was not measured. Plain C (`--no-simd`): 127 ms
 and 274 ms.
 
-**Size**: `libtasmee.so` arm64-v8a 100 KB, armeabi-v7a 63 KB, x86_64 105 KB
+**32-bit ARM** (armeabi-v7a, for phones running a 32-bit Android; measured as 32-bit
+executables on the same phone, which runs them, against sherpa-onnx 1.13.8's armeabi-v7a
+build):
+
+| Core | 0.1 step | C step | 0.1 load | C load |
+|---|---|---|---|---|
+| Cortex-A75 | 171 ms | 127 ms | 3,727 ms | 32 ms |
+| Cortex-A55 | 360 ms | 342 ms | 7,468 ms | 52 ms |
+
+Before the NEON copies the 32-bit build ran at 456 and 1,207 ms a step (the A55 slower than
+real time); the integer product's NEON kernel now builds there too (no dot product in 32-bit
+builds).
+
+**Size**: `libtasmee.so` arm64-v8a 100 KB, armeabi-v7a 66 KB, x86_64 105 KB
 (`libsherpa-onnx-jni.so` in 0.1: 24.2 MB, 16.4 MB, 27.4 MB).
 
 **Tests**: `test_grader` replays 28,310 fixture lines written by the 0.1 Kotlin grader, 0
-mismatches; `test_engine` 85 checks, also under ASan + UBSan and as x86-64; the Kotlin tests
-(28) run through JNI on the build machine, the Swift tests (28) through the C target.
+mismatches; `test_engine` 85 checks, also under ASan + UBSan, as x86-64 and as 32-bit ARM on
+the phone; the Kotlin tests (28) run through JNI on the build machine, the Swift tests (28)
+through the C target.
 
-Not measured: a live microphone on a device through the AAR, an iOS device build, a JitPack
-build, a 32-bit ARM phone (armeabi-v7a gets the plain C kernels, vectorized by the compiler,
-and the plain arithmetic), GCC (the hashes come from clang).
+The Swift package builds for iOS devices and the simulator, and its 28 tests pass on an iOS
+simulator (Xcode 27.2).
+
+Not measured: a live microphone on a device through the AAR, the package on an iOS device, a
+JitPack build, a phone running a 32-bit Android (the 32-bit numbers above come from 32-bit
+executables on a 64-bit one), a CPU without the dot-product instructions against 0.1.
 
 ## Build and check
 

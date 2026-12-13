@@ -14,7 +14,8 @@ exceptions below.
   the NDK from `c/`. The sherpa-onnx jar and libraries are gone.
 - Swift: a C target (`CTasmee`) in the package; the sherpa-onnx package dependency is gone.
 - The model loads in about 30 ms on a phone where 0.1 took about 3 s; a step of audio decodes
-  a little faster than in 0.1 (86 ms against 91 ms on a Cortex-A75 core).
+  a little faster than in 0.1 (86 ms against 91 ms on a Cortex-A75 core; 127 ms against
+  171 ms in the 32-bit build).
 
 Changes an app has to make:
 

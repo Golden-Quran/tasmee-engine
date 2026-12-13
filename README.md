@@ -32,8 +32,8 @@ Measured on recordings the model never saw in training:
 | Swapped-word probes (تؤمنون / يؤمنون, رزقناكم / رزقناهم, ...) caught | 8 / 8 |
 
 On a low-end phone (MediaTek MT6769: two Cortex-A75, six Cortex-A55) one 0.64 s step of audio
-decodes in about 86 ms on one big core, and the model loads in about 30 ms. On an Apple
-M-series Mac a step takes about 12 ms.
+decodes in about 86 ms on one big core (127 ms in the 32-bit build), and the model loads in
+about 30 ms. On an Apple M-series Mac a step takes about 12 ms.
 
 Known limits: heavy/light ر and ل, qalqalah, and the exact length of a madd are not graded
 (a madd not said at all is); children's voices are noticeably harder than adults'; only the
@@ -179,7 +179,8 @@ configure. The Android library builds the same sources with the NDK
 
 The arithmetic is pinned down: a given input gives the same bits on every arm64 CPU, and the
 same bits on every other CPU (the two families differ in the last places, because arm64 uses
-fused multiply-add). `c/tests/test_engine.c` holds the hashes.
+fused multiply-add; 32-bit ARM is in the second family, except where a value falls below
+1.2e-38). `c/tests/test_engine.c` holds the hashes.
 
 ### The model file
 

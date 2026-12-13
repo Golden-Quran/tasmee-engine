@@ -5,6 +5,20 @@ on:
   pull_request:
 
 jobs:
+  c:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      # clang on both: the expected hashes of test_engine come from clang.
+      - run: cmake -S c -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang && cmake --build build -j4
+      - run: ctest --test-dir build --output-on-failure
+      # The same tests with AddressSanitizer and UBSan: the damaged-model check needs them.
+      - run: cmake -S c -B build-san -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DTASMEE_SANITIZE=ON && cmake --build build-san -j4
+      - run: ctest --test-dir build-san --output-on-failure
+
   android:
     runs-on: ubuntu-latest
     steps:

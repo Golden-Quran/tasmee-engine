@@ -33,7 +33,7 @@ import sys
 import unicodedata
 from collections import Counter
 
-from quran_phonemizer import encode, load, phonemize
+from quran_phonemizer import MADDAH, OPENINGS, _letters, encode, load, phonemize
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -162,6 +162,16 @@ def rasm_skeleton(s: str) -> str:
     return collapse("".join(out))
 
 
+def word_skeleton(w: str) -> str:
+    wl = _letters(w)
+    if "".join(ch for ch, _ in wl) in OPENINGS and not any(m - {MADDAH} for _, m in wl):
+        # Opening letters are read by their names (نٓ is نون): align the name, or the word
+        # ends after its first letter and the rest of the name falls into the next word.
+        return phon_skeleton(convert(encode(phonemize(w))))[0]
+    # Tanzil writes a long alif as آ (alif + madd sign) or a dagger alif; the hamza is its own ء.
+    return rasm_skeleton(unicodedata.normalize("NFC", w).replace("آ", "ا").replace("ٰ", "ا"))
+
+
 def align(a: str, b: str):
     """Monotone edit alignment a->b; returns for each index of a the index in b
     it lands on (the standard DP, traceback keeping the last b consumed)."""
@@ -209,8 +219,7 @@ def main():
         aya = convert(tokens)
         pskel, pidx = phon_skeleton(aya)
         # Tanzil writes a long alif as آ (alif + madd sign) or a dagger alif; the hamza is its own ء.
-        rskels = [rasm_skeleton(unicodedata.normalize("NFC", w).replace("آ", "ا").replace("ٰ", "ا"))
-                  for w in words(s, a, text)]
+        rskels = [word_skeleton(w) for w in words(s, a, text)]
         land, dist = align("".join(rskels), pskel)
         cuts, pos = [], 0
         for r in rskels:

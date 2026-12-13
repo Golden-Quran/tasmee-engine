@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.1
+
+- Fix: an opening letter followed by more words in the same ayah (نٓ ۚ وَٱلۡقَلَمِ, قٓ, صٓ, طسٓ, الٓر,
+  الٓمٓر: 10:1, 11:1, 12:1, 13:1, 14:1, 15:1, 27:1, 38:1, 50:1, 68:1) ended after its first
+  letter in `word_spans.json`, so the rest of the letter's name was graded as the start of the
+  next word: a correct reading could mark the next word WRONG and show it with a و, ا or ي in
+  front. The word now covers the whole name. Grading changes for those ten ayat only; the
+  vectors of 12:1 and 27:1 were rewritten. `tools/build_tables.py` aligns opening letters by
+  their names.
+- Fix: a clear noon directly before a waw (نٓ ۚ وَٱلۡقَلَمِ; also قِنۡوَان 6:99 and صِنۡوَان 13:4) that
+  the model did not hear no longer counts against its word. Read quickly, the model drops it
+  (11 EveryAyah reciters at normal speed: heard; 4 of 10 sped up 1.5x to 2x: dropped), and نٓ
+  was marked WRONG.
+
 ## 0.3.0
 
 - Android: one artifact. `tasmee` now carries the model (`assets/tasmee/model.tsm`) as the

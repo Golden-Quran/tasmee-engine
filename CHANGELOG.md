@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `tools/tsm_time`: where each ayah ends in a recording of a whole surah, for a reciter's audio
+  timings (CTC forced alignment of the ayah text, the next ayah as context). On reciter 351, all
+  6,236 ayat: 99.3% within 1 s of the published Whisper timings, and of the 43 ends more than
+  1 s apart the published one was wrong in 42 (it cut the ayah's last words), this one in 2.
+
 ## 0.3.1
 
 - Fix: an opening letter followed by more words in the same ayah (نٓ ۚ وَٱلۡقَلَمِ, قٓ, صٓ, طسٓ, الٓر,

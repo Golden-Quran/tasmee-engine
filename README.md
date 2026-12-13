@@ -196,6 +196,7 @@ cmake --build build -j8
 ctest --test-dir build --output-on-failure
 build/tsm_listen Sources/TasmeeEngine/Model/tasmee/model.tsm recitation.wav   # 16 kHz mono PCM16
 build/tsm_bench Sources/TasmeeEngine/Model/tasmee/model.tsm                   # speed on this machine
+build/tsm_time Sources/TasmeeEngine/Model/tasmee/model.tsm Tests/fixtures/phonemes.txt 36 yasin.wav  # ayah end times of a whole surah
 ```
 
 or add `c/src/*.c` to any build with `c/include` on the include path; there is nothing to

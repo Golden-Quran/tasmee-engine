@@ -50,8 +50,10 @@ static void keep(rows *r, const float *p, int n) {
 /* The recognizer's decode loop (tsm_recognizer.c), keeping the rows instead of searching them. */
 static void run_model(const tsm_model *m, const int16_t *pcm, size_t n, rows *out) {
     size_t bytes = 0;
-    tsm_fbank *fb = tsm_fbank_new(tsm_model_frontend(m, &bytes), bytes);
+    const void *tables = tsm_model_frontend(m, &bytes);     /* before `bytes` is read: argument order is unspecified */
+    tsm_fbank *fb = tsm_fbank_new(tables, bytes);
     tsm_state *st = tsm_state_new(m);
+    if (!fb || !st) { fprintf(stderr, "out of memory\n"); exit(2); }
     const int cf = tsm_model_chunk_frames(m), shift = tsm_model_chunk_shift(m), dim = tsm_model_feature_dim(m);
     float *chunk = malloc(sizeof(float) * (size_t)cf * (size_t)dim);
     float *tail = calloc(16000, sizeof(float)), piece[1600];

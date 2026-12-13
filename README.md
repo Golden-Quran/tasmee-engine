@@ -192,9 +192,9 @@ fused multiply-add; 32-bit ARM is in the second family, except where a value fal
 
 ### The model file
 
-`model.tsm` is the ONNX model (`model/model.int8.onnx`) rewritten for this engine by
-`tools/convert_model.py` (needs `onnx` and `numpy`): the same weights, the graph reduced to
-1,535 steps of 22 kinds, the feature tables included.
+`model.tsm` is made from `model/model.int8.onnx` by `tools/convert_model.py` (needs `onnx`
+and `numpy`). Same weights, in a format this engine reads directly. Rerun it after training a
+new model.
 
 ```bash
 python3 tools/convert_model.py model/model.int8.onnx Sources/TasmeeEngine/Resources/tasmee/tokens.txt out.tsm

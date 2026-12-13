@@ -1,0 +1,137 @@
+package org.goldenquran.tasmee
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+
+/**
+ * The whole checker for one passage: [TasmeeEngine] listening, [TasmeePhonemeLane] grading,
+ * and what joins them. Everything is called and reported on the main thread.
+ *
+ *     val checker = TasmeeChecker(context, sura = 1, TrackedSession.of(context, 1, 1, 7).snapshot(),
+ *         object : TasmeeChecker.Listener {
+ *             override fun onProgress(ayahs: List<TrackedAyah>, currentAyah: Int) = render(ayahs)
+ *             override fun onComplete(ayahs: List<TrackedAyah>) = showResult(ayahs)
+ *         })
+ *     checker.start()   // after RECORD_AUDIO is granted
+ *     ...
+ *     checker.release()
+ *
+ * Every hypothesis is graded on a copy of the committed baseline: a partial may still be
+ * rewritten, so only a final moves the baseline on. A partial that stops growing for
+ * [TAIL_SETTLE_MS] has its last word judged early (shown if right, held back if not), so the
+ * page keeps up with the voice. Each new ayah gets a fresh recognizer stream.
+ */
+class TasmeeChecker(
+    context: Context,
+    private val sura: Int,
+    ayahs: List<TrackedAyah>,
+    private val listener: Listener,
+    private val lane: TasmeePhonemeLane = TasmeePhonemeLane(context.applicationContext),
+) {
+    interface Listener {
+        /** The grades changed. [currentAyah] indexes [ayahs]. */
+        fun onProgress(ayahs: List<TrackedAyah>, currentAyah: Int)
+
+        /** Every word of every ayah has a verdict. The engine has stopped. */
+        fun onComplete(ayahs: List<TrackedAyah>)
+
+        fun onError(message: String) {}
+
+        /** The mic is open and the model is loaded. */
+        fun onListening() {}
+
+        /** Mic level 0..1 and whether the speech gate hears a voice, about ten times a second. */
+        fun onLevel(level: Float, speech: Boolean) {}
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private var committed: List<TrackedAyah> = ayahs
+    private var lastResetAyah = 0
+    private var pendingPartial = ""
+    private var done = false
+
+    private val engine = TasmeeEngine(
+        context.applicationContext,
+        onPartial = ::onPartial,
+        onFinal = ::onFinal,
+        onError = { listener.onError(it) },
+        onListening = { listener.onListening() },
+        onLevel = { level, speech -> listener.onLevel(level, speech) },
+    )
+
+    /** The grades as they stand. */
+    val ayahs: List<TrackedAyah> get() = committed
+
+    val isRunning: Boolean get() = engine.isRunning
+
+    /** Load the model ahead of [start] (a few seconds on a mid-range phone). */
+    fun prepare() = engine.prepare()
+
+    /** Open the mic and listen. Needs RECORD_AUDIO. */
+    fun start() {
+        if (done) return
+        lane.reset()
+        engine.start()
+    }
+
+    /** Close the mic. What was still being heard arrives as one last final, and is graded. */
+    fun stop() {
+        main.removeCallbacks(settle)
+        engine.stop()
+    }
+
+    /** Stream a 16 kHz mono PCM16 wav through the engine instead of the mic (tests, demos). */
+    fun feedTestWav(path: String) {
+        if (done) return
+        lane.reset()
+        engine.feedTestWav(path)
+    }
+
+    fun release() {
+        main.removeCallbacks(settle)
+        engine.release()
+    }
+
+    private fun onPartial(text: String) {
+        pendingPartial = text
+        judge(text, isFinal = false, judgeTail = false)
+        main.removeCallbacks(settle)
+        if (text.isNotBlank()) main.postDelayed(settle, TAIL_SETTLE_MS)
+    }
+
+    private val settle = Runnable { judge(pendingPartial, isFinal = false, judgeTail = true) }
+
+    private fun onFinal(text: String) {
+        main.removeCallbacks(settle)
+        pendingPartial = ""
+        judge(text, isFinal = true, judgeTail = true)
+    }
+
+    private fun judge(text: String, isFinal: Boolean, judgeTail: Boolean) {
+        if (done) return
+        val session = TrackedSession(committed)
+        if (lane.judge(session, sura, text, isFinal, judgeTail) != TasmeePhonemeLane.Outcome.GRADED) return
+        val now = session.snapshot()
+        val current = session.currentAyahIndex()
+        if (isFinal) committed = now
+        listener.onProgress(now, current)
+        if (session.allComplete) {
+            committed = now
+            done = true
+            stop()
+            listener.onComplete(now)
+            return
+        }
+        // A fresh stream per ayah, once: the index only moves forward.
+        if (current > lastResetAyah) {
+            lastResetAyah = current
+            engine.resetStream()
+        }
+    }
+
+    companion object {
+        /** How long a partial must stay unchanged before its last word is judged. */
+        const val TAIL_SETTLE_MS = 350L
+    }
+}

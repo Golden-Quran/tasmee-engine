@@ -1,0 +1,13 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+.build/
+.swiftpm/
+*.xcodeproj/
+DerivedData/
+tools/data/
+__pycache__/
+.private-tests/

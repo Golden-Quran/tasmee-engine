@@ -230,6 +230,17 @@ static void test_lane_switches(const tsm_table *table) {
 
 /* The model's text on the device and the table it is graded against go through the same rules. */
 static void test_script(const tsm_table *table) {
+    /* An opening letter is read by its name and owns all of it: نٓ in 68:1 is نُۥۥۥۥۥۥن (9
+     * code points), not its first letter, or the rest is graded as the start of وَٱلۡقَلَمِ. */
+    tsm_span nun;
+    CHECK(tsm_table_get(table, 68, 1, &nun) && nun.n_cuts == 4 && nun.cuts[0] == 9);
+    /* Read quickly, the model drops that name's last noon before the waw: still نٓ, and
+     * وَٱلۡقَلَمِ is not shown with the rest of the name in front of it. */
+    tsm_buf quick = cps("نُۥۥوَلقَلَمِوَمَاايَسطُرُۥۥۥۥن");
+    tsm_ayah_result *g = tsm_matcher_grade(nun.phonemes, nun.n, nun.cuts, nun.n_cuts, quick.p, quick.n, true, NULL, 0);
+    CHECK(g->words[0].grade == TSM_GRADE_MADD && g->words[1].grade == TSM_GRADE_CORRECT);
+    tsm_ayah_result_free(g);
+    tsm_buf_free(&quick);
     size_t bytes;
     char *text = read_file(PHONEMES_PATH, &bytes);
     CHECK(text != NULL);

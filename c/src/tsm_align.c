@@ -188,6 +188,10 @@ static int madd_run(const tsm_cp *s, int n, int at) {
     return k;
 }
 
+static bool still_noon_before_waw(const tsm_cp *s, int n, int at) {
+    return s[at] == 0x0646 && at + 1 < n && s[at + 1] == 0x0648;
+}
+
 tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp *heard, int n_heard,
                             const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi) {
     int matched = 0, total = 0, madd_dropped = 0;
@@ -202,6 +206,10 @@ tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp
         int at = k >= 0 && k < e->n ? land[k] : -1;
         if (at < 0 || at >= h->n) {
             if (is_long(expected[e->idx[k]])) madd_dropped++;
+            /* A still noon before a waw, not heard, is not a missing letter: everywhere else
+             * in the Quran that noon merges into the waw, so the model drops the few that
+             * stay clear (the end of نٓ before وَٱلۡقَلَمِ) once the reading is quick. */
+            else if (still_noon_before_waw(expected, n_expected, e->idx[k])) total--;
             continue;
         }
         if (e->s[k] != h->s[at]) {

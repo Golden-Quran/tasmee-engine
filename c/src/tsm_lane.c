@@ -1,0 +1,580 @@
+/*
+ * TasmeePhonemeLane: grades the recognizer's text against a session.
+ *
+ * A segment is whatever the recognizer produced between two endpoints, and an endpoint is a
+ * second of silence, which a reciter takes to breathe in the middle of a long ayah as
+ * readily as between ayat. So a segment is NOT one ayah's worth of phonemes: words judged by
+ * an earlier final are settled, and each segment is graded against the ayah from the
+ * committed cursor onward.
+ *
+ * A segment must also be anchored (tsm_result_anchored) before it may mark anything;
+ * otherwise the stray consonants a quiet room produces turn an unread verse red. When the
+ * tail does not anchor, two other readings are tried before the segment is dropped as
+ * noise: the ayah from its first word (the reciter went back and re-read it) and, on a
+ * final, the next ayah from its first word (they skipped the rest of this one).
+ *
+ * Nor is a segment bounded by the ayah it started in: whatever is left past the end of an
+ * ayah is graded against the one after it (chain).
+ */
+#include "tsm_grader.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* Consonants past the end of an ayah that may go unexplained: a breath or a stray sound at
+ * a verse boundary is that long; the head of the next ayah anchors by the third or fourth. */
+#define REMAINDER_SLACK 2
+/* Longest stretch, in consonants, a final hands on to the next segment: one long word. */
+#define CARRY_MAX 10
+/* Matched consonants before an ayah the reciter left early gets its first words graded. */
+#define OWN_MIN 3
+
+/* How the span table ends an ayah whose last word is a ta marbuta with tanween fath. */
+static const tsm_cp TA_FATH[] = {0x062A, 0x064E, 0x0627, 0x0627};
+#define TA_FATH_LEN 4
+
+struct tsm_lane {
+    tsm_spans_fn spans;
+    void *spans_ctx;
+    bool (*available)(void *ctx);
+    void *available_ctx;
+    tsm_log_fn log;
+    void *log_ctx;
+    bool debug;
+    /*
+     * What the last final heard and could not settle: the start of a word the segment ended
+     * inside, or a whole segment too short to place. The reciter said it, and the next
+     * segment starts after it, so dropping it marked the word wrong as soon as that segment
+     * landed. It leads the next segment instead.
+     */
+    tsm_buf carry;
+};
+
+/* One ayah's share of a segment: result grades ayah_idx from word `from`. */
+typedef struct {
+    int ayah_idx, from;
+    tsm_ayah_result *result;
+} link_t;
+
+typedef struct {
+    link_t *v;
+    int n;
+} links_t;
+
+typedef enum { ACCEPT_ANCHORED, ACCEPT_ANCHORED_FIRST, ACCEPT_STRONG_FIRST } accept_t;
+
+tsm_lane *tsm_lane_new(tsm_spans_fn spans, void *spans_ctx) {
+    tsm_lane *lane = tsm_xalloc(sizeof *lane);
+    memset(lane, 0, sizeof *lane);
+    lane->spans = spans;
+    lane->spans_ctx = spans_ctx;
+    return lane;
+}
+
+void tsm_lane_free(tsm_lane *lane) {
+    if (!lane) return;
+    tsm_buf_free(&lane->carry);
+    free(lane);
+}
+
+void tsm_lane_set_available(tsm_lane *lane, bool (*available)(void *ctx), void *ctx) {
+    lane->available = available;
+    lane->available_ctx = ctx;
+}
+
+void tsm_lane_set_log(tsm_lane *lane, tsm_log_fn log, void *ctx, bool debug) {
+    lane->log = log;
+    lane->log_ctx = ctx;
+    lane->debug = debug;
+}
+
+void tsm_lane_reset(tsm_lane *lane) { lane->carry.n = 0; }
+
+/* ---- logging ------------------------------------------------------------------------------ */
+
+typedef struct {
+    char *p;
+    size_t n, cap;
+} line_t;
+
+static void line_bytes(line_t *l, const char *s, size_t n) {
+    if (l->n + n + 1 > l->cap) {
+        l->cap = (l->n + n + 1) * 2;
+        l->p = tsm_xrealloc(l->p, l->cap);
+    }
+    memcpy(l->p + l->n, s, n);
+    l->n += n;
+    l->p[l->n] = '\0';
+}
+
+static void line_fmt(line_t *l, const char *fmt, ...) {
+    char tmp[128];
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(tmp, sizeof tmp, fmt, ap);
+    va_end(ap);
+    if (n > 0) line_bytes(l, tmp, (size_t)n < sizeof tmp ? (size_t)n : sizeof tmp - 1);
+}
+
+static void line_cps(line_t *l, const tsm_cp *s, int n) {
+    size_t bytes;
+    char *u = tsm_utf8_encode(s, n, &bytes);
+    line_bytes(l, u, bytes);
+    free(u);
+}
+
+static void line_send(tsm_lane *lane, int level, line_t *l) {
+    if (l->p) lane->log(lane->log_ctx, level, l->p);
+    free(l->p);
+}
+
+/*
+ * One machine-readable line per graded segment; an evaluation script parses these, so keep
+ * the shape stable: "grades <sura>:<ayah> cursor=<n> <G,G,G>". The cursor and the grade list
+ * are ayah-absolute; words before `from` are the ones an earlier final settled.
+ */
+static void log_grades(tsm_lane *lane, int sura, int ayah_number, int from, int cursor, const tsm_ayah_result *g,
+                       bool is_final) {
+    if (is_final) {
+        line_t l = {0};
+        line_fmt(&l, "grades %d:%d cursor=%d ", sura, ayah_number, cursor);
+        bool first = true;
+        for (int i = 0; i < from; i++, first = false) line_fmt(&l, "%sSETTLED", first ? "" : ",");
+        for (int i = 0; i < g->n_words; i++, first = false)
+            line_fmt(&l, "%s%s", first ? "" : ",", tsm_grade_name(g->words[i].grade));
+        line_send(lane, 0, &l);
+    }
+    line_t l = {0};
+    for (int i = 0; i < g->n_words; i++) {
+        const tsm_word_result *w = &g->words[i];
+        if (w->grade != TSM_GRADE_HARAKAT && w->grade != TSM_GRADE_MADD) continue;
+        line_fmt(&l, "%s%s expected=", l.p ? ", " : "phoneme notes: ", tsm_grade_name(w->grade));
+        line_cps(&l, g->expected + w->exp_from, w->exp_to - w->exp_from);
+        line_fmt(&l, " heard=");
+        line_cps(&l, g->heard + w->heard_from, w->heard_to - w->heard_from);
+    }
+    if (l.p) line_send(lane, 0, &l);
+}
+
+/* ---- grading one ayah --------------------------------------------------------------------- */
+
+static int skeleton_length(const tsm_cp *s, int n) {
+    tsm_skel k = tsm_skeleton(s, n);
+    int len = k.n;
+    tsm_skel_free(&k);
+    return len;
+}
+
+/*
+ * Grade heard against ayah from word `from` onward, or NULL when the span table cannot
+ * supply a row that agrees with the session on word count: grading the wrong word is worse
+ * than not grading.
+ */
+static tsm_ayah_result *grade(tsm_lane *lane, int sura, const tsm_ayah *ayah, int from, const tsm_cp *heard,
+                              int n_heard, bool complete) {
+    tsm_span span;
+    if (!lane->spans(lane->spans_ctx, sura, ayah->number, &span)) return NULL;
+    if (span.n_cuts != ayah->n_words) {
+        if (lane->log) {
+            line_t l = {0};
+            line_fmt(&l, "phoneme span/word mismatch at %d:%d: %d vs %d", sura, ayah->number, span.n_cuts, ayah->n_words);
+            line_send(lane, 1, &l);
+        }
+        return NULL;
+    }
+    if (from >= span.n_cuts) return NULL;
+
+    /* The table writes a ta marbuta with tanween fath at the end of an ayah as a ta and the
+     * alif of the tanween. It is stopped on as any ta marbuta is: with a ha. */
+    bool stops_on_ta = span.n >= TA_FATH_LEN && tsm_cp_eq(span.phonemes + span.n - TA_FATH_LEN, TA_FATH_LEN, TA_FATH, TA_FATH_LEN) &&
+                       ayah->words[ayah->n_words - 1].ta_end;
+    tsm_buf phonemes = {0};
+    if (stops_on_ta) {
+        tsm_buf_append(&phonemes, span.phonemes, span.n - TA_FATH_LEN);
+        tsm_buf_push(&phonemes, 0x0647);
+    } else {
+        tsm_buf_append(&phonemes, span.phonemes, span.n);
+    }
+    int start = from == 0 ? 0 : span.cuts[from - 1];
+    int exp_from = start < phonemes.n ? start : phonemes.n;
+    if (exp_from < 0) exp_from = 0;
+    int n_cuts = span.n_cuts - from;
+    int *cuts = tsm_xalloc((size_t)n_cuts * sizeof(int));
+    for (int i = 0; i < n_cuts; i++) {
+        int c = span.cuts[from + i];
+        cuts[i] = (c < phonemes.n ? c : phonemes.n) - start;
+    }
+    /* What a run-up repeats: the words before the cursor, in this ayah and the one before
+     * it, so going back over a settled word or over the boundary still reads as recitation.
+     * (The row is copied before the callback is asked for the previous ayah.) */
+    int head = start < span.n ? start : span.n;
+    if (head < 0) head = 0;
+    tsm_buf own_head = {0};
+    tsm_buf_append(&own_head, span.phonemes, head);
+    tsm_buf before = {0};
+    tsm_span prev;
+    if (lane->spans(lane->spans_ctx, sura, ayah->number - 1, &prev)) tsm_buf_append(&before, prev.phonemes, prev.n);
+    tsm_buf_append(&before, own_head.p, own_head.n);
+
+    tsm_ayah_result *r = tsm_matcher_grade(phonemes.p + exp_from, phonemes.n - exp_from, cuts, n_cuts, heard, n_heard,
+                                           complete, before.p, before.n);
+    tsm_buf_free(&before);
+    tsm_buf_free(&own_head);
+    free(cuts);
+    tsm_buf_free(&phonemes);
+    return r;
+}
+
+/*
+ * What a segment has left after prev, as the head of next (appended to out).
+ *
+ * The skeleton keeps one place for a run of one letter, and a hamza is an alif in it. So
+ * when prev ends on the letter next begins with, the first letter of next went to prev with
+ * the run, and the short first word after it was marked wrong for the lack of it. It is
+ * given back.
+ */
+static void hand_on(tsm_lane *lane, int sura, const tsm_ayah *prev, const tsm_ayah *next, const tsm_cp *remainder,
+                    int n, tsm_buf *out) {
+    tsm_span span;
+    if (lane->spans(lane->spans_ctx, sura, next->number, &span) && span.n > 0) {
+        tsm_cp first = span.phonemes[0];
+        tsm_skel fk = tsm_skeleton(&first, 1);
+        bool has_first = fk.n > 0;
+        tsm_cp first_skel = has_first ? fk.s[0] : 0;
+        tsm_skel_free(&fk);
+        if (has_first && lane->spans(lane->spans_ctx, sura, prev->number, &span)) {
+            tsm_skel pk = tsm_skeleton(span.phonemes, span.n);
+            if (pk.n > 0 && pk.s[pk.n - 1] == first_skel) tsm_buf_push(out, first);
+            tsm_skel_free(&pk);
+        }
+    }
+    tsm_buf_append(out, remainder, n);
+}
+
+static bool said(tsm_grade g) { return g == TSM_GRADE_CORRECT || g == TSM_GRADE_HARAKAT || g == TSM_GRADE_MADD; }
+
+/* text without a leading isti'adha and basmala (appended to out). 1:1 is the basmala itself
+ * and keeps it. */
+static void strip_openings(tsm_lane *lane, int sura, int ayah_number, const tsm_cp *text, int n, tsm_buf *out) {
+    tsm_buf rest = {0};
+    tsm_buf_append(&rest, text, n);
+    for (int k = 0; k < 2; k++) {
+        tsm_buf opening = {0};
+        if (k == 0) {
+            tsm_buf_append(&opening, TSM_ISTIADHA, TSM_ISTIADHA_LEN);
+        } else {
+            tsm_span basmala;
+            if ((sura == 1 && ayah_number == 1) || !lane->spans(lane->spans_ctx, 1, 1, &basmala)) continue;
+            tsm_buf_append(&opening, basmala.phonemes, basmala.n);
+        }
+        int cut = opening.n;
+        tsm_ayah_result *r = tsm_matcher_grade(opening.p, opening.n, &cut, 1, rest.p, rest.n, true, NULL, 0);
+        if (r->n_words == 1 && said(r->words[0].grade) && r->prefix_length == 0)
+            tsm_buf_set(&rest, r->heard + r->remainder_start, r->heard_len - r->remainder_start);
+        tsm_ayah_result_free(r);
+        tsm_buf_free(&opening);
+    }
+    tsm_buf_append(out, rest.p, rest.n);
+    tsm_buf_free(&rest);
+}
+
+/* ---- chain -------------------------------------------------------------------------------- */
+
+static void links_free(links_t *links) {
+    for (int i = 0; i < links->n; i++) tsm_ayah_result_free(links->v[i].result);
+    free(links->v);
+    links->v = NULL;
+    links->n = 0;
+}
+
+static bool accepts(accept_t accept, const tsm_ayah_result *r) {
+    switch (accept) {
+    case ACCEPT_ANCHORED: return tsm_result_anchored(r);
+    case ACCEPT_ANCHORED_FIRST: return tsm_result_anchored(r) && tsm_result_starts_at_first_word(r);
+    default: return tsm_result_strong_anchor(r) && tsm_result_starts_at_first_word(r);
+    }
+}
+
+/*
+ * Grade heard against ayah_idx from word `from`, then whatever it leaves past the end of
+ * that ayah against the next, and so on while it keeps reading as recitation.
+ *
+ * The per-ayah stream reset waits for a gap between words, and a reciter who runs one ayah
+ * straight into the next gives it none for seconds, so both the partials and the final of
+ * the first ayah carry the head of the second.
+ *
+ * The first link must pass `accept`; every later one must anchor and start at its first
+ * word, and a link only hands its remainder on when its own ayah is finished. A remainder
+ * nobody recognizes is let go when short and otherwise counted against the segment, so a
+ * long unmatched tail cannot get the words before it marked. Empty when not even the first
+ * link holds.
+ */
+static links_t chain(tsm_lane *lane, const tsm_session *session, int sura, int ayah_idx, int from, const tsm_cp *heard,
+                     int n_heard, bool judge_tail, accept_t accept) {
+    links_t links = {NULL, 0};
+    int idx = ayah_idx, start = from;
+    tsm_ayah_result *result = grade(lane, sura, &session->ayahs[idx], start, heard, n_heard, judge_tail);
+    if (!result) return links;
+    for (;;) {
+        bool holds = links.n == 0 ? accepts(accept, result) : accepts(ACCEPT_ANCHORED_FIRST, result);
+        if (!holds) break;
+        int next_idx = idx + 1;
+        tsm_ayah_result *next = NULL;
+        if (tsm_result_finished(result) && result->remainder_length > 0 && next_idx < session->n) {
+            tsm_buf handed = {0};
+            hand_on(lane, sura, &session->ayahs[idx], &session->ayahs[next_idx], result->heard + result->remainder_start,
+                    result->heard_len - result->remainder_start, &handed);
+            next = grade(lane, sura, &session->ayahs[next_idx], 0, handed.p, handed.n, judge_tail);
+            tsm_buf_free(&handed);
+            if (next && !accepts(ACCEPT_ANCHORED_FIRST, next)) {
+                tsm_ayah_result_free(next);
+                next = NULL;
+            }
+        }
+        if (!next && result->remainder_length > REMAINDER_SLACK && !tsm_result_anchored_with_remainder(result)) break;
+        links.v = tsm_xrealloc(links.v, ((size_t)links.n + 1) * sizeof(link_t));
+        links.v[links.n].ayah_idx = idx;
+        links.v[links.n].from = start;
+        links.v[links.n].result = result;
+        links.n++;
+        result = NULL;
+        if (!next) break;
+        idx = next_idx;
+        start = 0;
+        result = next;
+    }
+    tsm_ayah_result_free(result);
+    return links;
+}
+
+/* ---- writing verdicts --------------------------------------------------------------------- */
+
+static tsm_word_status to_status(tsm_grade g) {
+    switch (g) {
+    case TSM_GRADE_CORRECT: return TSM_WORD_CORRECT;
+    /* Madd length is informational, so it is not allowed to mark a word wrong. */
+    case TSM_GRADE_MADD: return TSM_WORD_CORRECT;
+    case TSM_GRADE_HARAKAT: return TSM_WORD_HARAKAT;
+    case TSM_GRADE_WRONG: case TSM_GRADE_SKIPPED: return TSM_WORD_WRONG;
+    default: return TSM_WORD_PENDING;
+    }
+}
+
+/* A correct word is shown as written; only a verdict against it needs what was actually
+ * heard, in readable Arabic. */
+static void set_graded(tsm_word *w, const tsm_ayah_result *g, const tsm_word_result *r) {
+    w->status = to_status(r->grade);
+    if (w->status == TSM_WORD_CORRECT) {
+        tsm_word_set_spoken(w, NULL, 0);
+    } else {
+        tsm_buf readable = {0};
+        tsm_text_readable(g->heard + r->heard_from, r->heard_to - r->heard_from, &readable);
+        tsm_word_set_spoken(w, readable.p, readable.n);
+        tsm_buf_free(&readable);
+    }
+}
+
+/*
+ * Write graded (whose word 0 is `from`) onto ayah_idx.
+ *
+ * With tentative_tail the tail word was judged on a settled partial rather than a final. A
+ * CORRECT tail is shown at once (that is the point), but a WRONG or SKIPPED one is left
+ * PENDING: the reciter may simply be pausing inside the word. So is a tail whose last
+ * consonant has not been heard, whatever its grade: the grader passes a word on three
+ * consonants in four, which is right for a final with a recognition error in it and wrong
+ * for a partial that has stopped growing because the reciter is holding a madd.
+ */
+static void apply_one(tsm_lane *lane, tsm_session *session, int sura, int ayah_idx, int from, const tsm_ayah_result *g,
+                      bool is_final, bool tentative_tail) {
+    tsm_ayah *ayah = &session->ayahs[ayah_idx];
+    int tail_idx = -1;
+    if (tentative_tail)
+        for (int i = g->n_words - 1; i >= 0; i--)
+            if (g->words[i].grade != TSM_GRADE_PENDING) {
+                tail_idx = i;
+                break;
+            }
+    int withheld_tail = -1;
+    for (int i = 0; i < g->n_words; i++) {
+        const tsm_word_result *r = &g->words[i];
+        tsm_word *w = &ayah->words[from + r->word_index];
+        if (r->word_index == tail_idx && (r->grade == TSM_GRADE_WRONG || r->grade == TSM_GRADE_SKIPPED || !r->end_heard)) {
+            withheld_tail = r->word_index;
+            w->status = TSM_WORD_PENDING;
+            tsm_word_set_spoken(w, NULL, 0);
+            continue;
+        }
+        set_graded(w, g, r);
+    }
+    int cursor = from + (withheld_tail >= 0 && withheld_tail < g->cursor ? withheld_tail : g->cursor);
+    if (cursor >= 0 && cursor < ayah->n_words) ayah->words[cursor].status = TSM_WORD_CURRENT;
+    bool done = cursor >= ayah->n_words;
+    ayah->complete = done;
+    /* Closing an ayah must hand the cursor to the next one; the grader has none left to place. */
+    if (done) tsm_session_seed_cursor(session, ayah_idx + 1);
+
+    if (lane->log && lane->debug) log_grades(lane, sura, ayah->number, from, cursor, g, is_final);
+}
+
+static void set_carry(tsm_lane *lane, const tsm_cp *s, int n) {
+    if (s && skeleton_length(s, n) <= CARRY_MAX) tsm_buf_set(&lane->carry, s, n);
+    else lane->carry.n = 0;
+}
+
+/*
+ * Write every link of a chain onto the session. Only the last link can carry a tentative
+ * tail: the ones before it were finished by the reciter going on to the next ayah.
+ */
+static tsm_outcome apply(tsm_lane *lane, tsm_session *session, int sura, links_t *links, bool is_final,
+                         bool tentative_tail) {
+    for (int i = 0; i < links->n; i++)
+        apply_one(lane, session, sura, links->v[i].ayah_idx, links->v[i].from, links->v[i].result, is_final,
+                  tentative_tail && i == links->n - 1);
+    if (is_final) {
+        /* The word the segment ended inside: what was heard of it leads the next segment.
+         * So does what was heard past the end of the last ayah and not placed: the ayah
+         * reset cuts at a pause between two consonants, and after an ayah that ends in a
+         * vowel the first one is inside the next ayah, too short there to anchor alone. */
+        const tsm_ayah_result *last = links->v[links->n - 1].result;
+        int last_idx = links->v[links->n - 1].ayah_idx;
+        const tsm_cp *remainder = last->heard + last->remainder_start;
+        int n_remainder = last->heard_len - last->remainder_start;
+        if (last->remainder_length == 0) {
+            if (last->cursor >= 0 && last->cursor < last->n_words) {
+                const tsm_word_result *w = &last->words[last->cursor];
+                set_carry(lane, last->heard + w->heard_from, w->heard_to - w->heard_from);
+            } else {
+                set_carry(lane, NULL, 0);
+            }
+        } else if (!tsm_result_finished(last)) {
+            set_carry(lane, NULL, 0);
+        } else if (last_idx + 1 < session->n) {
+            tsm_buf handed = {0};
+            hand_on(lane, sura, &session->ayahs[last_idx], &session->ayahs[last_idx + 1], remainder, n_remainder, &handed);
+            set_carry(lane, handed.p ? handed.p : remainder, handed.n);
+            tsm_buf_free(&handed);
+        } else {
+            set_carry(lane, remainder, n_remainder);
+        }
+    }
+    links_free(links);
+    return TSM_OUTCOME_GRADED;
+}
+
+/* ---- judge -------------------------------------------------------------------------------- */
+
+static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, int ayah_idx, const tsm_cp *text, int n,
+                              bool is_final, bool judge_tail) {
+    int from = tsm_ayah_first_unjudged_index(&session->ayahs[ayah_idx]);
+    if (from < 0) from = 0;
+    /* Before the first word of a session a reciter says the isti'adha and the basmala. A
+     * long first ayah anchors past them; a short one does not, and stayed unmarked until
+     * the next ayah's final wrote it off. */
+    tsm_buf heard = {0};
+    if (ayah_idx == 0 && from == 0) strip_openings(lane, sura, session->ayahs[0].number, text, n, &heard);
+    else tsm_buf_append(&heard, text, n);
+    if (heard.n == 0) {
+        tsm_buf_free(&heard);
+        return TSM_OUTCOME_UNCHANGED;
+    }
+
+    /* A tail judged before the final says so is provisional: the reciter has only gone
+     * quiet, so a bad verdict on the word they just said is withheld. */
+    bool tentative_tail = judge_tail && !is_final;
+    tsm_outcome out = TSM_OUTCOME_UNCHANGED;
+
+    /* 1. Continue from where the last final left off. */
+    links_t links = chain(lane, session, sura, ayah_idx, from, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED);
+    if (links.n > 0) {
+        out = apply(lane, session, sura, &links, is_final, tentative_tail);
+        goto done;
+    }
+
+    /* 2. Re-read from the top of the ayah. */
+    if (from > 0) {
+        links = chain(lane, session, sura, ayah_idx, 0, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED_FIRST);
+        if (links.n > 0) {
+            out = apply(lane, session, sura, &links, is_final, tentative_tail);
+            goto done;
+        }
+    }
+
+    /* 3. Moved on to the next ayah, leaving the rest of this one unsaid. Finals only: a
+     *    partial that merely starts like the next ayah is not evidence enough to write off
+     *    the words still expected here. Nor is a short burst that merely lands densely:
+     *    this is the one branch that marks words the reciter never reached, so it asks for
+     *    the stronger anchor. */
+    int next = ayah_idx + 1;
+    if (is_final && next < session->n) {
+        links = chain(lane, session, sura, next, 0, heard.p, heard.n, true, ACCEPT_STRONG_FIRST);
+        if (links.n > 0) {
+            tsm_ayah *current = &session->ayahs[ayah_idx];
+            /* The segment may hold words of this ayah too, said before the reciter moved
+             * on: those are graded as said. Only the words after them were left out. */
+            tsm_ayah_result *own = grade(lane, sura, current, from, heard.p, heard.n, false);
+            if (own && own->matched >= OWN_MIN) {
+                for (int i = 0; i < own->n_words && said(own->words[i].grade); i++)
+                    set_graded(&current->words[from + own->words[i].word_index], own, &own->words[i]);
+            }
+            tsm_ayah_result_free(own);
+            for (int w = 0; w < current->n_words; w++) {
+                tsm_word *word = &current->words[w];
+                if (word->status == TSM_WORD_PENDING || word->status == TSM_WORD_CURRENT) {
+                    word->status = TSM_WORD_WRONG;
+                    tsm_word_set_spoken(word, NULL, 0);
+                }
+            }
+            current->complete = true;
+            out = apply(lane, session, sura, &links, true, false);
+            goto done;
+        }
+    }
+
+    /* 4. Noise. The page stays as it is. */
+    if (lane->log && lane->debug && is_final) {
+        line_t l = {0};
+        line_fmt(&l, "phoneme segment dropped at %d:%d from=%d: \"", sura, session->ayahs[ayah_idx].number, from);
+        line_cps(&l, heard.p, heard.n);
+        line_fmt(&l, "\"");
+        line_send(lane, 0, &l);
+    }
+
+done:
+    tsm_buf_free(&heard);
+    return out;
+}
+
+tsm_outcome tsm_lane_judge(tsm_lane *lane, tsm_session *session, int sura, const tsm_cp *full_text, int n,
+                           bool is_final, bool judge_tail) {
+    if (lane->available && !lane->available(lane->available_ctx)) return TSM_OUTCOME_NOT_APPLICABLE;
+    int ayah_idx = tsm_session_first_incomplete_index(session);
+    if (ayah_idx < 0) return TSM_OUTCOME_NOT_APPLICABLE;
+
+    tsm_buf said_text = {0};
+    tsm_strip_whitespace(full_text, n, &said_text);
+    if (said_text.n == 0) {
+        tsm_buf_free(&said_text);
+        return TSM_OUTCOME_UNCHANGED;
+    }
+
+    /* With what was carried first; when that does not read as recitation, without it, so a
+     * carried stray sound can never cost the segment after it. */
+    tsm_outcome out = TSM_OUTCOME_UNCHANGED;
+    bool graded = false;
+    if (lane->carry.n > 0) {
+        tsm_buf with = {0};
+        tsm_buf_append(&with, lane->carry.p, lane->carry.n);
+        tsm_buf_append(&with, said_text.p, said_text.n);
+        graded = judge_text(lane, session, sura, ayah_idx, with.p, with.n, is_final, judge_tail) == TSM_OUTCOME_GRADED;
+        tsm_buf_free(&with);
+        if (graded) out = TSM_OUTCOME_GRADED;
+    }
+    if (!graded) {
+        out = judge_text(lane, session, sura, ayah_idx, said_text.p, said_text.n, is_final, judge_tail);
+        if (is_final && out == TSM_OUTCOME_UNCHANGED) set_carry(lane, said_text.p, said_text.n);
+    }
+    tsm_buf_free(&said_text);
+    return out;
+}

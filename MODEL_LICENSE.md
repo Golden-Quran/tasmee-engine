@@ -1,6 +1,7 @@
 # Model licence
 
-The model weights in `Sources/TasmeeEngine/Resources/tasmee/model.int8.onnx` are licensed under
+The model weights in `Sources/TasmeeEngine/Model/tasmee/model.tsm` (the same weights as ONNX:
+`model/model.int8.onnx`) are licensed under
 **Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)**:
 https://creativecommons.org/licenses/by-sa/4.0/legalcode
 

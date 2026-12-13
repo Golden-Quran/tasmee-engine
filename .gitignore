@@ -11,3 +11,5 @@ DerivedData/
 tools/data/
 __pycache__/
 .private-tests/
+*.map.json
+.cxx/

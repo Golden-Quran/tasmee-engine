@@ -5,12 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
-import com.k2fsa.sherpa.onnx.FeatureConfig
-import com.k2fsa.sherpa.onnx.OnlineModelConfig
-import com.k2fsa.sherpa.onnx.OnlineRecognizer
-import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
-import com.k2fsa.sherpa.onnx.OnlineStream
-import com.k2fsa.sherpa.onnx.OnlineZipformer2CtcModelConfig
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,21 +19,22 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Tasmee's recognizer: our own phoneme model (tasmee-asr run 4: a streaming zipformer2 CTC, 47
- * one-character tokens, 16 kHz), run by sherpa-onnx straight out of the APK's assets
- * (assets/tasmee). Cumulative partials in the span table's phoneme script ([TasmeeScript]) go
- * to [TasmeePhonemeLane] as they are; a final at each endpoint; and an ayah reset posts the
- * segment up to the next pause between two consonants as a final and goes on from there.
+ * Tasmee's recognizer: our own phoneme model (tasmee-asr: a streaming zipformer2 CTC, 47
+ * one-character tokens, 16 kHz), run by the library's own C engine (c/, through
+ * [TasmeeNative]) from the model file in the APK's assets (assets/tasmee/model.tsm).
+ * Cumulative partials in the span table's phoneme script go to [TasmeePhonemeLane] as they
+ * are; a final at each endpoint; and an ayah reset posts the segment up to the next pause
+ * between two consonants as a final and goes on from there.
  *
- * A take is one sherpa stream. It ends at [ENDPOINT_CHUNKS] of quiet after text, by the energy
- * gate and not by CTC blanks: a held madd is one token and then blanks, but it is loud. The end
- * pads [TAIL_SECONDS] of silence before input_finished, as the model was measured (per_eval.py).
- * The next take opens on the very next chunk, so it hears the reciter's onset from the quiet
- * before it; a pre-roll replaying the last chunks gave the tail of the take
- * just ended back as a stray ن.
+ * The take rules are the C engine's (c/src/tsm_engine.c). A take ends after about a second
+ * of quiet following text, by the energy gate and not by CTC blanks: a held madd is one token
+ * and then blanks, but it is loud. The end pads a second of silence, as the model was
+ * measured. The next take opens on the very next chunk, so it hears the reciter's onset from
+ * the quiet before it.
  *
- * The mic loop never waits for the model: chunks go through [Channel.UNLIMITED] to one decoder
- * coroutine, which owns every stream and all take state.
+ * This class is what is left for Kotlin: the microphone, the threads and the main-thread
+ * callbacks. The mic loop never waits for the model: chunks go through [Channel.UNLIMITED] to
+ * one decoder coroutine, which makes every call into the native engine.
  */
 class TasmeeEngine(
     private val context: Context,
@@ -53,34 +49,7 @@ class TasmeeEngine(
         private const val TAG = "TasmeeEngine"
         private const val RATE = 16000
         private const val CHUNK = RATE / 10
-        private const val TAIL_SECONDS = 1.0f
-
-        /** Chunks the gate calls quiet after text that end a take: it needs 4 to call it, so ~1 s. */
-        private const val ENDPOINT_CHUNKS = 6
-
-        /** Quiet chunks with no text after which an empty take is dropped (it only holds the room). */
-        private const val IDLE_CHUNKS = 30
-
-        /** Gap between two consonant tokens that may be a pause between words, for an ayah reset. */
-        private const val CUT_GAP_SEC = 0.2f
-
-        /**
-         * The recognizer as tasmee-asr's per_eval.py ran it when its error rates were measured:
-         * one thread, greedy, no endpointing of its own. Read from the APK (stored, not deflated).
-         */
-        fun recognizer(context: Context): OnlineRecognizer = OnlineRecognizer(
-            assetManager = context.assets,
-            config = OnlineRecognizerConfig(
-                featConfig = FeatureConfig(sampleRate = RATE, featureDim = 80),
-                modelConfig = OnlineModelConfig(
-                    zipformer2Ctc = OnlineZipformer2CtcModelConfig(model = "tasmee/model.int8.onnx"),
-                    tokens = "tasmee/tokens.txt",
-                    numThreads = 1,
-                ),
-                enableEndpoint = false,
-                decodingMethod = "greedy_search",
-            ),
-        )
+        private const val ASSET = "tasmee/model.tsm"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -95,27 +64,59 @@ class TasmeeEngine(
     private var prepareJob: Job? = null
 
     // Decoder-owned from here down.
-    private var recognizer: OnlineRecognizer? = null
+    private var model = 0L
+    private var engine = 0L
     private var loadFailed = false
-    private var stream: OnlineStream? = null
-    private val levels = TasmeeLevelTracker(TasmeeSpeechGate(), MainThreadLevelPoster(onLevel))
-    private var quiet = 0
-    private var cutAt = 0
-    private var tokenCount = 0
-    private var resetFloor = 0
-    private var resetPending = false
-    private var posted = ""
+    private val levels = MainThreadLevelPoster(onLevel)
+
+    /** What the native engine reports after a chunk, on the decoder thread. */
+    private val events = object : TasmeeNative.Events {
+        override fun onPartial(text: String) {
+            Log.d(TAG, "partial: $text")
+            main.post { this@TasmeeEngine.onPartial(text) }
+        }
+
+        override fun onFinal(text: String) {
+            Log.i(TAG, "final: $text")
+            main.post { this@TasmeeEngine.onFinal(text) }
+        }
+
+        override fun onLevel(level: Float, speech: Boolean) = levels.post(level, speech)
+
+        // mic-silent: some devices open an AudioRecord that only ever yields silence (seen on
+        // HONOR/Huawei with certain source/encoding combos).
+        override fun onError(reason: String) {
+            if (running) fail(reason)
+        }
+    }
 
     val isRunning: Boolean get() = running
 
-    private fun load(): OnlineRecognizer? {
-        recognizer?.let { return it }
-        if (loadFailed) return null
+    /** The native engine, loading the model on first use (about a tenth of a second). */
+    private fun load(): Long {
+        if (engine != 0L) return engine
+        if (loadFailed) return 0L
         val t0 = SystemClock.elapsedRealtime()
-        return runCatching { recognizer(context) }
-            .onFailure { Log.e(TAG, "model load failed", it); loadFailed = true }
-            .getOrNull()
-            ?.also { recognizer = it; Log.i(TAG, "model loaded in ${SystemClock.elapsedRealtime() - t0} ms") }
+        runCatching {
+            model = loadModel()
+            engine = TasmeeNative.engineNew(model)
+            check(engine != 0L) { "out of memory" }
+        }.onFailure {
+            Log.e(TAG, "model load failed", it)
+            loadFailed = true
+            return 0L
+        }
+        Log.i(TAG, "model loaded in ${SystemClock.elapsedRealtime() - t0} ms")
+        return engine
+    }
+
+    /** Straight from the APK when the asset is stored (the usual case), else through a stream. */
+    private fun loadModel(): Long {
+        val stored = runCatching { context.assets.openFd(ASSET) }.getOrNull()
+        if (stored != null) {
+            return stored.use { TasmeeNative.modelLoadFd(it.parcelFileDescriptor.fd, it.startOffset, it.length) }
+        }
+        return TasmeeNative.modelLoadBytes(context.assets.open(ASSET).use { it.readBytes() })
     }
 
     fun prepare() {
@@ -169,9 +170,11 @@ class TasmeeEngine(
         val lastDecoding = decoding
         decoding = scope.launch(decoder) {
             lastDecoding?.join()
-            val rec = load() ?: return@launch fail("model-load-failed")
-            for (chunk in queue) feed(rec, chunk)
-            endTake(rec)
+            val native = load()
+            if (native == 0L) return@launch fail("model-load-failed")
+            for (chunk in queue) TasmeeNative.engineFeed(native, chunk, chunk.size, events)
+            // The source closed: what was still being heard is the last final.
+            TasmeeNative.engineEnd(native, events)
         }
         source = scope.launch(Dispatchers.IO) {
             // One AudioRecord at a time.
@@ -199,93 +202,46 @@ class TasmeeEngine(
         source?.cancel()
     }
 
+    /** The reciter moved on to the next ayah: cut the take at the next pause between two consonants. */
     fun resetStream() {
         if (!running) return
-        scope.launch(decoder) {
-            // A take with no text yet started after the final that finished the ayah (an
-            // endpoint): it already begins on the next ayah, and a cut would split its first word.
-            if (posted.isEmpty()) return@launch
-            // The text that finished the ayah is already decoded: the cut goes after it.
-            if (!resetPending) resetFloor = tokenCount
-            resetPending = true
-        }
+        scope.launch(decoder) { if (engine != 0L) TasmeeNative.engineResetAyah(engine) }
     }
 
     fun release() {
         stop()
         scope.launch(decoder) {
             decoding?.join()
-            stream?.release()
-            stream = null
-            recognizer?.release()
-            recognizer = null
+            TasmeeNative.engineFree(engine)
+            engine = 0L
+            TasmeeNative.modelFree(model)
+            model = 0L
             scope.cancel()
         }
     }
+}
 
-    private fun feed(rec: OnlineRecognizer, chunk: FloatArray) {
-        val reading = levels.track(chunk)
-        if (levels.takeReportDue(RATE) && levels.micGaveUp(RATE) && running) return fail("mic-silent")
-        val s = stream ?: rec.createStream().also { fresh ->
-            stream = fresh
-            cutAt = 0
-            tokenCount = 0
-            resetFloor = 0
-            resetPending = false
-            posted = ""
-        }
-        s.acceptWaveform(chunk, RATE)
-        while (rec.isReady(s)) rec.decode(s)
+/**
+ * Hands a level to the UI without waiting for it. The decode path must
+ * never block on the main thread: a hop per chunk while the halo is
+ * animating measured 20x slower decoding on the emulator, and on a
+ * phone it would let the AudioRecord buffer fill. Posts coalesce, so a
+ * busy frame only ever sees the latest reading.
+ */
+internal class MainThreadLevelPoster(private val onLevel: (level: Float, speech: Boolean) -> Unit) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val queued = AtomicBoolean(false)
+    @Volatile private var pendingLevel = 0f
+    @Volatile private var pendingSpeech = false
 
-        val result = rec.getResult(s)
-        val tokens = result.tokens
-        tokenCount = tokens.size
-        if (resetPending) cut(tokens, result.timestamps)
-        val text = text(tokens, cutAt, tokens.size)
-        if (text != posted) {
-            posted = text
-            Log.d(TAG, "partial: $text")
-            main.post { onPartial(text) }
-        }
-        quiet = if (reading.speech) 0 else quiet + 1
-        if (text.isNotEmpty() && quiet >= ENDPOINT_CHUNKS) {
-            Log.d(TAG, "endpoint")
-            endTake(rec)
-        } else if (tokens.isEmpty() && quiet >= IDLE_CHUNKS) {
-            s.release()
-            stream = null
+    fun post(level: Float, speech: Boolean) {
+        pendingLevel = level
+        pendingSpeech = speech
+        if (queued.compareAndSet(false, true)) {
+            mainHandler.post {
+                queued.set(false)
+                onLevel(pendingLevel, pendingSpeech)
+            }
         }
     }
-
-    /** The ayah reset: a final up to the latest pause between two consonants since it was asked. */
-    private fun cut(tokens: Array<String>, times: FloatArray) {
-        val at = (tokens.size - 1 downTo maxOf(cutAt + 1, resetFloor)).firstOrNull {
-            times[it] - times[it - 1] >= CUT_GAP_SEC &&
-                TasmeeScript.isConsonant(tokens[it - 1]) && TasmeeScript.isConsonant(tokens[it])
-        } ?: return
-        val final = text(tokens, cutAt, at)
-        cutAt = at
-        resetPending = false
-        Log.i(TAG, "ayah reset; final: $final")
-        if (final.isNotEmpty()) main.post { onFinal(final) }
-    }
-
-    /** Pad, finish and post the take's final. */
-    private fun endTake(rec: OnlineRecognizer) {
-        val s = stream ?: return
-        stream = null
-        quiet = 0
-        s.acceptWaveform(FloatArray((RATE * TAIL_SECONDS).toInt()), RATE)
-        s.inputFinished()
-        while (rec.isReady(s)) rec.decode(s)
-        val tokens = rec.getResult(s).tokens
-        s.release()
-        val final = text(tokens, cutAt, tokens.size)
-        if (final.isEmpty()) return
-        Log.i(TAG, "final: $final")
-        main.post { onFinal(final) }
-    }
-
-    private fun text(tokens: Array<String>, from: Int, to: Int): String =
-        TasmeeScript.convert(buildString { for (i in from until to) append(tokens[i]) })
 }

@@ -5,6 +5,25 @@ on:
   pull_request:
 
 jobs:
+  c:
+    strategy:
+      matrix:
+        # x86-64 and arm64, clang and GCC: test_engine expects the same hashes from every
+        # compiler of a CPU family (c/NOTES.md, "Arithmetic").
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        cc: [clang, gcc]
+        exclude:
+          - os: macos-latest
+            cc: gcc
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S c -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.cc }} && cmake --build build -j4
+      - run: ctest --test-dir build --output-on-failure
+      # The same tests with AddressSanitizer and UBSan: the damaged-model check needs them.
+      - run: cmake -S c -B build-san -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.cc }} -DTASMEE_SANITIZE=ON && cmake --build build-san -j4
+      - run: ctest --test-dir build-san --output-on-failure
+
   android:
     runs-on: ubuntu-latest
     steps:

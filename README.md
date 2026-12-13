@@ -8,7 +8,10 @@ an ayah is not a mistake. Everything runs on the phone: no server, no account, n
 It is the engine behind Tasmee (التسميع) in the [Golden Quran](https://play.google.com/store/apps/details?id=org.goldenquran.freesoft) app.
 
 - **Model**: a streaming zipformer2 CTC that writes 47 tajweed phoneme tokens (Hafs 'an 'Asim),
-  26 MB int8, run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). 16 kHz mono.
+  25 MB int8. 16 kHz mono.
+- **Engine**: one small C library (`c/`, C11, nothing but libc and libm) that runs the model
+  and grades; about 0.1 MB of code on a phone. Kotlin and Swift are thin wrappers over it,
+  and it can be used [from C](#c) directly.
 - **Grader**: aligns what was heard with each ayah's expected phonemes and grades every mushaf
   word; follows the reciter across ayat, through breaths, repeats, and skipped words.
 - **Data**: the expected phonemes and word boundaries of all 6,236 ayat, built from the Tanzil
@@ -28,8 +31,9 @@ Measured on recordings the model never saw in training:
 | Words wrongly marked **wrong** for adults reading correctly (qdat, 11,664 words, through the grader) | 1.3% |
 | Swapped-word probes (تؤمنون / يؤمنون, رزقناكم / رزقناهم, ...) caught | 8 / 8 |
 
-On a mid-range phone (MediaTek Helio G99) one 0.64 s step of audio decodes in about 46 ms on one
-thread, and the model loads in about 3 s.
+On a low-end phone (MediaTek MT6769: two Cortex-A75, six Cortex-A55) one 0.64 s step of audio
+decodes in about 86 ms on one big core (127 ms in the 32-bit build), and the model loads in
+about 30 ms. On an Apple M-series Mac a step takes about 12 ms.
 
 Known limits: heavy/light ر and ل, qalqalah, and the exact length of a madd are not graded
 (a madd not said at all is); children's voices are noticeably harder than adults'; only the
@@ -51,20 +55,19 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.Golden-Quran.tasmee-engine:tasmee:0.1.0")        // code and data
-    implementation("com.github.Golden-Quran.tasmee-engine:tasmee-model:0.1.0")  // the model, 26 MB
+    implementation("com.github.Golden-Quran.tasmee-engine:tasmee:0.2.0")        // code and data
+    implementation("com.github.Golden-Quran.tasmee-engine:tasmee-model:0.2.0")  // the model, 25 MB
 }
 android {
     // Keep the model stored, so it is read straight out of the APK.
-    androidResources { noCompress += "onnx" }
+    androidResources { noCompress += "tsm" }
 }
 ```
 
-minSdk 24. `tasmee` carries sherpa-onnx's native library for arm64-v8a, armeabi-v7a and
-x86_64; with an App Bundle each phone downloads only its own ABI. It declares `RECORD_AUDIO`;
-ask for it before starting.
+minSdk 24. `tasmee` carries the engine as `libtasmee.so` (about 0.1 MB) for arm64-v8a,
+armeabi-v7a and x86_64. It declares `RECORD_AUDIO`; ask for it before starting.
 
-The model is its own artifact because it is only an asset, `assets/tasmee/model.int8.onnx`.
+The model is its own artifact because it is only an asset, `assets/tasmee/model.tsm`.
 An app near Play's 200 MB base limit can leave `tasmee-model` out and put that file at the
 same asset path in an install-time asset pack instead.
 
@@ -94,12 +97,24 @@ to carry your own mushaf text for display. The parts can also be used on their o
 against a session), `TasmeePhonemeMatcher` (one ayah), `TasmeeAyahLocator` /
 `TasmeeAutoDetector` (which ayah is being read, for starting anywhere).
 
+JVM unit tests: these classes call the C engine, so a test on the build machine (not on a
+device) needs `libtasmee` built for that machine. Build it from this repository, at the tag
+you depend on, and put it in your module's `src/test/jniLibs`, which Gradle adds to the
+tests' library path:
+
+```bash
+cmake -S android/tasmee/src/main/cpp -B build-jni -DCMAKE_BUILD_TYPE=Release \
+    "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"     # macOS; leave this line out on Linux
+cmake --build build-jni
+cp build-jni/libtasmee.* path/to/app/src/test/jniLibs/
+```
+
 ## iOS
 
 Swift Package Manager, iOS 15+ (and macOS 12+):
 
 ```swift
-.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.1.0")
+.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.2.0")
 // target: .product(name: "TasmeeEngine", package: "tasmee-engine")
 ```
 
@@ -128,8 +143,70 @@ final class Reciting: TasmeeCheckerDelegate {
 ```
 
 The Swift API mirrors the Android one type for type (`TasmeeEngine`, `TasmeePhonemeLane`,
-`TasmeePhonemeMatcher`, `TasmeeAyahLocator`, ...); it is a line-for-line port of the grader.
+`TasmeePhonemeMatcher`, `TasmeeAyahLocator`, ...); both call the same C code.
 On iOS the engine sets the audio session to `.record` while listening and releases it on stop.
+
+## C
+
+Everything the two wrappers do is in [`c/include/tasmee.h`](c/include/tasmee.h): load a model,
+feed it PCM, poll what was heard, grade it against a passage.
+
+```c
+#include "tasmee.h"
+
+tsm_model *model = tsm_model_load("model.tsm", NULL);
+tsm_engine *engine = tsm_engine_new(model);
+tsm_table *table = tsm_table_parse(json, json_bytes);             // word_spans.json
+tsm_session *session = tsm_session_of(tsm_table_spans, table, 1, 1, 7);   // Al-Fatiha 1-7
+tsm_lane *lane = tsm_lane_new(tsm_table_spans, table);
+
+while (read_100_ms(pcm)) {                                        // 1600 samples, 16 kHz, -1..1
+    tsm_engine_feed(engine, pcm, 1600);
+    tsm_event ev;
+    while (tsm_engine_poll(engine, &ev))
+        if (ev.kind == TSM_EVENT_FINAL)
+            tsm_lane_judge(lane, session, 1, ev.text, ev.n, true, false);
+}
+// session->ayahs[i].words[j].status is now TSM_WORD_CORRECT, _HARAKAT, _WRONG, ...
+```
+
+The engine is passive: it starts no thread, opens no microphone and keeps no global state.
+A loaded model and a parsed table are read-only and can be shared between threads; every
+other object belongs to one thread at a time. Strings are Unicode code points, pointer and
+length. The header says the rest.
+
+Build and test it alone (CMake 3.18+, any C11 compiler):
+
+```bash
+cmake -S c -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j8
+ctest --test-dir build --output-on-failure
+build/tsm_listen Sources/TasmeeEngine/Model/tasmee/model.tsm recitation.wav   # 16 kHz mono PCM16
+build/tsm_bench Sources/TasmeeEngine/Model/tasmee/model.tsm                   # speed on this machine
+```
+
+or add `c/src/*.c` to any build with `c/include` on the include path; there is nothing to
+configure. The Android library builds the same sources with the NDK
+(`android/tasmee/src/main/cpp`), the Swift package as its `CTasmee` target.
+
+The arithmetic is pinned down: a given input gives the same bits on every arm64 CPU, and the
+same bits on every other CPU (the two families differ in the last places, because arm64 uses
+fused multiply-add; 32-bit ARM is in the second family, except where a value falls below
+1.2e-38). `c/tests/test_engine.c` holds the hashes.
+
+### The model file
+
+`model.tsm` is the ONNX model (`model/model.int8.onnx`) rewritten for this engine by
+`tools/convert_model.py` (needs `onnx` and `numpy`): the same weights, the graph reduced to
+1,535 steps of 22 kinds, the feature tables included.
+
+```bash
+python3 tools/convert_model.py model/model.int8.onnx Sources/TasmeeEngine/Resources/tasmee/tokens.txt out.tsm
+```
+
+`tools/verify_model.py` with `c/tools/tsm_verify.c` checks the C runtime against onnxruntime
+step by step; `tools/compare_engines.py` compares whole recitations with sherpa-onnx, which
+ran the model in 0.1.
 
 ## Word boundaries in your own Quran text
 
@@ -152,20 +229,25 @@ python3 test_quran_phonemizer.py data/uthmani.txt
 
 `quran_phonemizer.py` turns Uthmani text into the model's tokens (rules and token set are
 documented at its top). `build_tables.py` writes `Tests/fixtures/phonemes.txt` and the
-grader's `word_spans.json`; the Android and Swift `TasmeeScript` tests check that both
-platforms convert tokens exactly as the table does.
+grader's `word_spans.json`; the `TasmeeScript` tests check that the engine converts tokens
+exactly as the table does.
 
 ## Layout
 
 ```
+c/include/tasmee.h                    the C API
+c/src/                                the engine: model runtime, features, recognizer, grader
+c/tests/, c/tools/                    C tests; command-line tools (listen, bench, verify)
 Package.swift                         Swift package (iOS 15+, macOS 12+)
-Sources/TasmeeEngine/                 Swift sources
+Sources/TasmeeEngine/                 Swift wrapper
 Sources/TasmeeEngine/Resources/tasmee tokens.txt, word_spans.json (both platforms)
-Sources/TasmeeEngine/Model/tasmee     model.int8.onnx (both platforms)
+Sources/TasmeeEngine/Model/tasmee     model.tsm (both platforms)
 Tests/                                Swift tests, shared fixtures
-android/tasmee/                       Android library (Kotlin)
+android/tasmee/                       Android library: Kotlin wrapper, JNI, NDK build
 android/tasmee-model/                 the model as its own Android artifact
-tools/                                phonemizer and table builder (Python 3, no dependencies)
+model/                                the model as ONNX, the converter's input
+tools/                                phonemizer and table builder (Python 3, no dependencies);
+                                      model converter and checks (onnx, numpy, onnxruntime)
 ```
 
 ## Licences

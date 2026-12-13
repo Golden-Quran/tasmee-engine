@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.2.0
+
+The engine is now one portable C library (`c/`, C11, libc and libm only): recognition and
+grading both. Kotlin and Swift are thin wrappers over it. sherpa-onnx and ONNX Runtime are no
+longer used at run time. Same model (`users-e27`), same grading, same public API with the
+exceptions below.
+
+- New: a C API, `c/include/tasmee.h` (load a model, feed PCM, poll events, grade, free).
+- The model ships as `model.tsm` (24.6 MB), written from the ONNX file by
+  `tools/convert_model.py`. The ONNX file stays in `model/` as the source.
+- Android: one native library, `libtasmee.so` (about 0.1 MB per ABI, was 24 MB), built with
+  the NDK from `c/`. The sherpa-onnx jar and libraries are gone.
+- Swift: a C target (`CTasmee`) in the package; the sherpa-onnx package dependency is gone.
+- The model loads in about 30 ms on a phone where 0.1 took about 3 s; a step of audio decodes
+  a little faster than in 0.1 (86 ms against 91 ms on a Cortex-A75 core; 127 ms against
+  171 ms in the 32-bit build).
+
+Changes an app has to make:
+
+- **Android, model asset**: `assets/tasmee/model.int8.onnx` is now `assets/tasmee/model.tsm`.
+  With `tasmee-model` nothing changes but `noCompress += "tsm"`; an app that delivers the
+  model itself (an asset pack) must ship the new file.
+- **Removed**: `TasmeeEngine.recognizer()` (Kotlin). It returned a sherpa-onnx object.
+- **Android, JVM unit tests**: the lane, matcher, locator and detector call the C engine, so
+  tests on the build machine need `libtasmee` built for it in `src/test/jniLibs` (README,
+  "Android").
+- `TasmeePhonemeSpans.parse` on malformed JSON throws `IllegalArgumentException` (Kotlin) /
+  `CocoaError(.fileReadCorruptFile)` (Swift) instead of the JSON library's error, and skips
+  keys that are not `sura:ayah`.
+
+Recognition is not bit-for-bit the same as 0.1 (no two runtimes are): on 83 minutes of
+recitation the phoneme strings of the two differ in 6 tokens of 23,408 (0.1 against itself
+with the audio one float step quieter: 7), and the phoneme error rate is the same, 0.869%.
+`c/NOTES.md` has the figures.
+
 ## 0.1.0
 
 First public release.

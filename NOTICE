@@ -2,14 +2,20 @@ Tasmee Engine
 Copyright 2026 Golden Quran
 
 The source code is licensed under the Apache License, Version 2.0 (LICENSE).
-The model weights (Sources/TasmeeEngine/Resources/tasmee/model.int8.onnx) are licensed
-under Creative Commons Attribution-ShareAlike 4.0 International (MODEL_LICENSE.md).
+The model weights (Sources/TasmeeEngine/Model/tasmee/model.tsm, and the same weights as ONNX
+in model/model.int8.onnx) are licensed under Creative Commons Attribution-ShareAlike 4.0
+International (MODEL_LICENSE.md).
 
 This product includes or was built with:
 
-- sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx), Apache License 2.0.
-  The Android library ships its Kotlin API jar and native libraries (static-link build
-  1.13.8, which contains ONNX Runtime, MIT License, https://github.com/microsoft/onnxruntime).
+- sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx) and kaldi-native-fbank
+  (https://github.com/csukuangfj/kaldi-native-fbank), Apache License 2.0. Nothing of either
+  ships since 0.2; the C engine's feature extraction, chunking and greedy search were written
+  to behave as theirs do, and are checked against them (tools/compare_engines.py).
+- ONNX Runtime (https://github.com/microsoft/onnxruntime), MIT License: the model was exported
+  to and quantized in its format, and the C runtime is checked against it. Nothing of it ships.
+- Cephes Mathematical Library by Stephen L. Moshier (https://www.netlib.org/cephes/): the
+  polynomials of exp, log and tanh in c/src/tsm_math.h.
 - icefall (https://github.com/k2-fsa/icefall), Apache License 2.0: the model was trained with
   its streaming zipformer recipe.
 - The Quran text of the Tanzil Project (https://tanzil.net), Creative Commons Attribution 3.0:

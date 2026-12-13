@@ -1,29 +1,45 @@
 # Working in this repository
 
-One engine, two ports that must stay the same: Kotlin in `android/tasmee`, Swift in
-`Sources/TasmeeEngine`. A change to the grader goes into both, with the same test in both.
+One engine in C (`c/`), two thin wrappers: Kotlin in `android/tasmee` (through
+`src/main/cpp/tasmee_jni.c`) and Swift in `Sources/TasmeeEngine` (over the `CTasmee` target).
+Recognition and grading live in C only. A change to the grader goes into `c/src`, with its
+test in `c/tests`; the wrappers change only when the C API does.
 
 ## Check before you commit
 
 ```
+cmake -S c -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j8 && ctest --test-dir build --output-on-failure
 ./gradlew :tasmee:testDebugUnitTest :tasmee:assembleRelease :tasmee-model:assembleRelease
 swift test
 python3 tools/test_quran_phonemizer.py
 ```
 
-The two whole-mushaf locator tests only run when `TASMEE_SPANS` points at
-`Sources/TasmeeEngine/Resources/tasmee/word_spans.json` (minutes in a debug build).
+The Gradle unit tests build the C code for the build machine (`cmake` and a C compiler on the
+PATH) and run through the real JNI layer. The two whole-mushaf locator tests only run when
+`TASMEE_SPANS` points at `Sources/TasmeeEngine/Resources/tasmee/word_spans.json`.
+
+`c/NOTES.md` holds the design decisions and what was measured; read it before touching the
+kernels.
 
 ## Rules
 
-- Swift string work is on `Unicode.Scalar` arrays, never `Character`: a letter and its harakat
-  are one `Character`, and the grader compares them apart. Cut offsets are scalar offsets.
+- Strings in the grader are code points (`tsm_cp` in C, `Unicode.Scalar` in Swift, never
+  `Character`): a letter and its harakat are one `Character`, and the grader compares them
+  apart. Cut offsets are code-point offsets.
+- The C code depends on libc and libm only, keeps no global state, and gives the same bits
+  for the same input on every CPU of a family (arm64; everything else). `c/tests/test_engine.c`
+  holds the expected hashes: a change that moves them is a change of arithmetic, and has to be
+  checked again against onnxruntime (`tools/verify_model.py`, `c/tools/tsm_verify.c`) and
+  against 0.1 (`tools/compare_engines.py`).
+- `model.tsm` is written by `tools/convert_model.py` from `model/model.int8.onnx`. Do not
+  edit it; a new model means running the converter and the checks above.
 - The data files exist once, under `Sources/TasmeeEngine`, and Android reads them from there.
   Do not copy them.
 - `word_spans.json` and `Tests/fixtures/phonemes.txt` are built by `tools/build_tables.py`.
   Without `--write` it only compares. Do not edit the tables by hand.
 - The mic is never blocked: audio is queued to one decoding worker, and callbacks reach the
-  app on the main thread, in order.
+  app on the main thread, in order. The C engine itself is passive: one thread feeds it and
+  polls its events.
 - The model is CC BY-SA 4.0, the code Apache-2.0 (see `MODEL_LICENSE.md`, `NOTICE`). Test data
   must be our own: no text or audio produced by someone else's model.
 - Public API changes go in `CHANGELOG.md`.

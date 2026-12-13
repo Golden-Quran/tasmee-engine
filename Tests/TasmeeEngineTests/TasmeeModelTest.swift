@@ -1,12 +1,14 @@
-import SherpaOnnxC
+import CTasmee
 import XCTest
 @testable import TasmeeEngine
 
-/// The bundled model and token list are found and load in sherpa-onnx.
+/// The bundled model and span table are found and load.
 final class TasmeeModelTest: XCTestCase {
     func testModelLoads() throws {
-        let recognizer = try XCTUnwrap(TasmeeEngine.recognizer())
-        SherpaOnnxDestroyOnlineRecognizer(recognizer)
+        let model = try XCTUnwrap(TasmeeEngine.loadModel())
+        let engine = try XCTUnwrap(tsm_engine_new(model))
+        tsm_engine_free(engine)
+        tsm_model_free(model)
     }
 
     func testSpanTableLoads() {

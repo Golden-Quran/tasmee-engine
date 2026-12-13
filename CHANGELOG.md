@@ -4,7 +4,9 @@
 
 - Android: one artifact. `tasmee` now carries the model (`assets/tasmee/model.tsm`) as the
   Swift package always has; `tasmee-model` is gone. An app that used both drops the
-  `tasmee-model` line. Nothing else changes: same engine, same model, same API.
+  `tasmee-model` line. With one module, JitPack names the artifact after the repository:
+  `com.github.Golden-Quran:tasmee-engine:0.3.0` (was `com.github.Golden-Quran.tasmee-engine:tasmee`).
+  Nothing else changes: same engine, same model, same API.
 
 ## 0.2.0
 

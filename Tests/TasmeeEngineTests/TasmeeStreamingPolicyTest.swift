@@ -1,7 +1,7 @@
 import XCTest
 @testable import TasmeeEngine
 
-/// The engine's mic rules and its per-chunk level bookkeeping.
+/// The engine's mic rules. (Its per-chunk level bookkeeping is checked in c/tests/test_engine.c.)
 final class TasmeeStreamingPolicyTest: XCTestCase {
 
     private let rate = 16_000
@@ -32,19 +32,5 @@ final class TasmeeStreamingPolicyTest: XCTestCase {
         // A failed read (negative count) leaves the buffer untouched.
         TasmeeStreamingPolicy.pcm16ToFloat([1, 1, 1, 1], -3, &out)
         XCTAssertEqual([0.5, -1, 9, 9], out)
-    }
-
-    func test_the_tracker_counts_samples_and_reports_once_per_interval() {
-        let tracker = TasmeeLevelTracker(TasmeeSpeechGate(), MainThreadLevelPoster { _, _ in })
-        let quiet = [Float](repeating: 0, count: 1_600)
-
-        for _ in 0..<49 { _ = tracker.track(quiet) }
-        XCTAssertEqual(49 * 1_600, tracker.fedSamples)
-        XCTAssertFalse(tracker.takeReportDue(rate))
-
-        _ = tracker.track(quiet)
-        XCTAssertTrue(tracker.takeReportDue(rate))
-        XCTAssertFalse(tracker.takeReportDue(rate))
-        XCTAssertEqual(0, tracker.sessionPeak)
     }
 }

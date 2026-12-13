@@ -6,7 +6,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The engine's mic rules and its per-chunk level bookkeeping. */
+/**
+ * The engine's mic rules. The level bookkeeping they feed is inside the C engine now and is
+ * tested there (c/tests/test_engine.c) and through it in [TasmeeNativeEngineTest].
+ */
 class TasmeeStreamingPolicyTest {
 
     private val rate = 16_000
@@ -41,20 +44,5 @@ class TasmeeStreamingPolicyTest {
         // A failed read (negative count) leaves the buffer untouched.
         TasmeeStreamingPolicy.pcm16ToFloat(shortArrayOf(1, 1, 1, 1), -3, out)
         assertArrayEquals(floatArrayOf(0.5f, -1f, 9f, 9f), out, 0f)
-    }
-
-    @Test
-    fun `the tracker counts samples and reports once per interval`() {
-        val tracker = TasmeeLevelTracker(TasmeeSpeechGate(), MainThreadLevelPoster { _, _ -> })
-        val quiet = FloatArray(1_600)
-
-        repeat(49) { tracker.track(quiet) }
-        assertEquals(49 * 1_600L, tracker.fedSamples)
-        assertFalse(tracker.takeReportDue(rate))
-
-        tracker.track(quiet)
-        assertTrue(tracker.takeReportDue(rate))
-        assertFalse(tracker.takeReportDue(rate))
-        assertEquals(0f, tracker.sessionPeak, 0f)
     }
 }

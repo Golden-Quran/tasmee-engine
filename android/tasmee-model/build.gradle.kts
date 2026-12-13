@@ -1,4 +1,4 @@
-// The recognition model alone (assets/tasmee/model.int8.onnx, 26 MB), apart from the code so
+// The recognition model alone (assets/tasmee/model.tsm, 25 MB), apart from the code so
 // an app can deliver it another way: an install-time asset pack, or its own download.
 plugins {
     id("com.android.library")
@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.github.Golden-Quran.tasmee-engine"
-version = providers.environmentVariable("VERSION").orElse("0.1.0").get()
+version = providers.environmentVariable("VERSION").orElse("0.2.0").get()
 
 android {
     namespace = "org.goldenquran.tasmee.model"

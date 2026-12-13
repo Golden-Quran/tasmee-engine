@@ -1,3 +1,4 @@
+import CTasmee
 import Foundation
 
 /// The phoneme/word-span table for [TasmeePhonemeMatcher]: each ayah's expected phonemes, in the
@@ -15,16 +16,16 @@ public enum TasmeePhonemeSpans {
     public struct Ayah: Equatable, Sendable {
         public let phonemes: String
         public let cuts: [Int]
-        /// [phonemes] as scalars, which is what every offset counts.
-        let scalars: Scalars
+        /// [phonemes] as code points, which is what every offset counts.
+        let codePoints: [UInt32]
 
         public init(_ phonemes: String, _ cuts: [Int]) {
             self.phonemes = phonemes
             self.cuts = cuts
-            self.scalars = phonemes.scalars
+            self.codePoints = phonemes.codePoints
         }
 
-        public static func == (a: Ayah, b: Ayah) -> Bool { a.scalars == b.scalars && a.cuts == b.cuts }
+        public static func == (a: Ayah, b: Ayah) -> Bool { a.codePoints == b.codePoints && a.cuts == b.cuts }
     }
 
     private static let log = Tasmee.logger("TasmeeSpans")
@@ -49,14 +50,21 @@ public enum TasmeePhonemeSpans {
         }
     }
 
-    private struct Row: Decodable {
-        let p: String
-        let cuts: [Int]
-    }
-
-    /// A table in the format above.
+    /// A table in the format above (read by c/src/tsm_spans.c).
     public static func parse(_ json: Data) throws -> [String: Ayah] {
-        try JSONDecoder().decode([String: Row].self, from: json).mapValues { Ayah($0.p, $0.cuts) }
+        let table = json.withUnsafeBytes { tsm_table_parse($0.bindMemory(to: CChar.self).baseAddress, $0.count) }
+        guard let table else { throw CocoaError(.fileReadCorruptFile) }
+        defer { tsm_table_free(table) }
+        let n = Int(tsm_table_size(table))
+        var out = [String: Ayah](minimumCapacity: n)
+        for i in 0..<n {
+            var sura: Int32 = 0, ayah: Int32 = 0
+            var span = tsm_span()
+            tsm_table_row(table, Int32(i), &sura, &ayah, &span)
+            let cuts = (0..<Int(span.n_cuts)).map { Int(span.cuts[$0]) }
+            out["\(sura):\(ayah)"] = Ayah(String(codePoints: span.phonemes, Int(span.n)), cuts)
+        }
+        return out
     }
 
     public static func get(sura: Int, ayah: Int) -> Ayah? { load()?["\(sura):\(ayah)"] }

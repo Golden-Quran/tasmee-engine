@@ -99,5 +99,17 @@ extension Unicode.Scalar {
     var isWhitespace: Bool { properties.isWhitespace }
 }
 
+// MARK: - Code points, as the C library takes them (c/include/tasmee.h)
+
+extension String {
+    var codePoints: [UInt32] { unicodeScalars.map(\.value) }
+
+    init(codePoints p: UnsafePointer<UInt32>?, _ n: Int) {
+        var view = String.UnicodeScalarView()
+        if let p { for i in 0..<Swift.max(n, 0) { view.append(Unicode.Scalar(p[i]) ?? "\u{FFFD}") } }
+        self.init(view)
+    }
+}
+
 /// [s] without whitespace.
 func withoutWhitespace(_ s: String) -> Scalars { s.unicodeScalars.filter { !$0.isWhitespace } }

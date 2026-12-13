@@ -1,62 +1,38 @@
 import AVFoundation
 import Foundation
-import SherpaOnnxC
+import CTasmee
 
 /// Tasmee's recognizer: our own phoneme model (tasmee-asr run 4: a streaming zipformer2 CTC, 47
-/// one-character tokens, 16 kHz), run by sherpa-onnx's C API straight out of the package's
-/// resources (tasmee/). Cumulative partials in the span table's phoneme script ([TasmeeScript])
+/// one-character tokens, 16 kHz), run by our own C engine (c/include/tasmee.h) straight out of
+/// the package's resources (model.tsm). Cumulative partials in the span table's phoneme script ([TasmeeScript])
 /// go to [TasmeePhonemeLane] as they are; a final at each endpoint; and an ayah reset posts the
 /// segment up to the next pause between two consonants as a final and goes on from there.
 ///
-/// A take is one sherpa stream. It ends at [ENDPOINT_CHUNKS] of quiet after text, by the energy
+/// A take is one recognizer stream. It ends at six chunks of quiet after text, by the energy
 /// gate and not by CTC blanks: a held madd is one token and then blanks, but it is loud. The end
-/// pads [TAIL_SECONDS] of silence before input_finished, as the model was measured (per_eval.py).
+/// pads a second of silence before the stream is finished, as the model was measured
+/// (per_eval.py). These rules live in the C engine (c/src/tsm_engine.c); this class owns the
+/// microphone, the queues and the callbacks.
 /// The next take opens on the very next chunk, so it hears the reciter's onset from the quiet
 /// before it; a pre-roll replaying the last chunks gave the tail of the take
 /// just ended back as a stray ن.
 ///
-/// The mic never waits for the model: chunks go onto one serial decoding queue, which owns every
-/// stream and all take state. Every callback arrives on the main queue, in order. Call the
+/// The mic never waits for the model: chunks go onto one serial decoding queue, which owns the
+/// C engine and with it all take state. Every callback arrives on the main queue, in order. Call the
 /// methods from the main thread.
 public final class TasmeeEngine {
 
     private static let RATE = 16000
     private static let CHUNK = RATE / 10
-    private static let TAIL_SECONDS: Float = 1.0
-
-    /// Chunks the gate calls quiet after text that end a take: it needs 4 to call it, so ~1 s.
-    private static let ENDPOINT_CHUNKS = 6
-
-    /// Quiet chunks with no text after which an empty take is dropped (it only holds the room).
-    private static let IDLE_CHUNKS = 30
-
-    /// Gap between two consonant tokens that may be a pause between words, for an ayah reset.
-    private static let CUT_GAP_SEC: Float = 0.2
-
     private static let log = Tasmee.logger("TasmeeEngine")
 
-    /// The recognizer as tasmee-asr's per_eval.py ran it when its error rates were measured:
-    /// one thread, greedy, no endpointing of its own. Nil when the model will not load.
-    static func recognizer() -> OpaquePointer? {
-        guard let dir = Bundle.module.url(forResource: "tasmee", withExtension: nil),
-              let model = Bundle.module.url(forResource: "model.int8", withExtension: "onnx") else { return nil }
-        var owned: [UnsafeMutablePointer<CChar>] = []
-        defer { owned.forEach { free($0) } }
-        func c(_ s: String) -> UnsafePointer<CChar> {
-            let p = strdup(s)!
-            owned.append(p)
-            return UnsafePointer(p)
-        }
-        var config = SherpaOnnxOnlineRecognizerConfig()      // zeroed: sherpa fills its defaults
-        config.feat_config.sample_rate = Int32(RATE)
-        config.feat_config.feature_dim = 80
-        config.model_config.zipformer2_ctc.model = c(model.path)
-        config.model_config.tokens = c(dir.appendingPathComponent("tokens.txt").path)
-        config.model_config.num_threads = 1
-        config.model_config.provider = c("cpu")
-        config.decoding_method = c("greedy_search")
-        config.enable_endpoint = 0
-        return SherpaOnnxCreateOnlineRecognizer(&config)
+    /// The bundled model (tsm_model), which any number of engines may share. Nil when it will not load.
+    static func loadModel() -> OpaquePointer? {
+        guard let url = Bundle.module.url(forResource: "model", withExtension: "tsm") else { return nil }
+        var error: UnsafePointer<CChar>?
+        let model = tsm_model_load(url.path, &error)
+        if model == nil { log.error("model load failed: \(error.map { String(cString: $0) } ?? "")") }
+        return model
     }
 
     private let onPartial: (String) -> Void
@@ -78,18 +54,12 @@ public final class TasmeeEngine {
     private var prepared = false
 
     // Decoder-owned from here down.
-    private var recognizer: OpaquePointer?
+    private var model: OpaquePointer?
+    private var engine: OpaquePointer?
     private var loadFailed = false
     private var released = false
-    private var stream: OpaquePointer?
-    private let levels: TasmeeLevelTracker
+    private let levels: MainThreadLevelPoster
     private var pending: [Float] = []
-    private var quiet = 0
-    private var cutAt = 0
-    private var tokenCount = 0
-    private var resetFloor = 0
-    private var resetPending = false
-    private var posted = ""
 
     public init(
         onPartial: @escaping (String) -> Void,
@@ -102,12 +72,12 @@ public final class TasmeeEngine {
         self.onFinal = onFinal
         self.onError = onError
         self.onListening = onListening
-        self.levels = TasmeeLevelTracker(TasmeeSpeechGate(), MainThreadLevelPoster(onLevel))
+        self.levels = MainThreadLevelPoster(onLevel)
     }
 
     deinit {
-        if let stream { SherpaOnnxDestroyOnlineStream(stream) }
-        if let recognizer { SherpaOnnxDestroyOnlineRecognizer(recognizer) }
+        tsm_engine_free(engine)
+        tsm_model_free(model)
     }
 
     private var running: Bool {
@@ -119,17 +89,18 @@ public final class TasmeeEngine {
 
     /// Decoder queue.
     private func load() -> OpaquePointer? {
-        if let recognizer { return recognizer }
+        if let engine { return engine }
         if loadFailed || released { return nil }
         let t0 = DispatchTime.now()
-        guard let rec = Self.recognizer() else {
+        model = Self.loadModel()
+        engine = model.flatMap { tsm_engine_new($0) }
+        guard let engine else {
             Self.log.error("model load failed")
             loadFailed = true
             return nil
         }
-        recognizer = rec
         Self.log.info("model loaded in \((DispatchTime.now().uptimeNanoseconds - t0.uptimeNanoseconds) / 1_000_000) ms")
-        return rec
+        return engine
     }
 
     /// Load the model ahead of [start] (a few seconds on a mid-range phone).
@@ -223,7 +194,7 @@ public final class TasmeeEngine {
         lock.withLock {
             guard source == id else { return }
             decoder.async {
-                guard let rec = self.recognizer else { return }
+                guard let rec = self.engine else { return }
                 if whole { return self.feed(rec, samples) }
                 self.pending += samples
                 while self.pending.count >= Self.CHUNK {
@@ -241,7 +212,10 @@ public final class TasmeeEngine {
             guard source != 0, id == nil || source == id else { return }
             source = 0
             decoder.async {
-                if let rec = self.recognizer { self.endTake(rec) }
+                if let rec = self.engine {
+                    tsm_engine_end(rec)
+                    self.post(rec)
+                }
             }
         }
     }
@@ -277,13 +251,10 @@ public final class TasmeeEngine {
     /// what has been decoded so far, and that much is posted as a final.
     public func resetStream() {
         if !running { return }
+        // The engine leaves a take with no text yet alone: it started after the final that
+        // finished the ayah (an endpoint), so it already begins on the next ayah.
         decoder.async {
-            // A take with no text yet started after the final that finished the ayah (an
-            // endpoint): it already begins on the next ayah, and a cut would split its first word.
-            if self.posted.isEmpty { return }
-            // The text that finished the ayah is already decoded: the cut goes after it.
-            if !self.resetPending { self.resetFloor = self.tokenCount }
-            self.resetPending = true
+            if let rec = self.engine { tsm_engine_reset_ayah(rec) }
         }
     }
 
@@ -292,101 +263,40 @@ public final class TasmeeEngine {
         stop()
         decoder.async {
             self.released = true
-            if let s = self.stream { SherpaOnnxDestroyOnlineStream(s) }
-            self.stream = nil
-            if let r = self.recognizer { SherpaOnnxDestroyOnlineRecognizer(r) }
-            self.recognizer = nil
+            tsm_engine_free(self.engine)
+            self.engine = nil
+            tsm_model_free(self.model)
+            self.model = nil
         }
     }
 
+    /// One 100 ms chunk into the engine, and what it led to out to the main queue.
     private func feed(_ rec: OpaquePointer, _ chunk: [Float]) {
-        let reading = levels.track(chunk)
-        if levels.takeReportDue(Self.RATE) && levels.micGaveUp(Self.RATE) && running { return fail("mic-silent") }
-        let s: OpaquePointer
-        if let current = stream {
-            s = current
-        } else {
-            guard let fresh = SherpaOnnxCreateOnlineStream(rec) else { return }
-            stream = fresh
-            s = fresh
-            cutAt = 0
-            tokenCount = 0
-            resetFloor = 0
-            resetPending = false
-            posted = ""
+        tsm_engine_feed(rec, chunk, chunk.count)
+        post(rec)
+    }
+
+    /// Decoder queue: everything the engine has queued, in order.
+    private func post(_ rec: OpaquePointer) {
+        var event = tsm_event()
+        while tsm_engine_poll(rec, &event) {
+            switch event.kind {
+            case TSM_EVENT_PARTIAL:
+                let text = String(codePoints: event.text, Int(event.n))
+                Self.log.debug("partial: \(text)")
+                DispatchQueue.main.async { self.onPartial(text) }
+            case TSM_EVENT_FINAL:
+                let text = String(codePoints: event.text, Int(event.n))
+                Self.log.info("final: \(text)")
+                DispatchQueue.main.async { self.onFinal(text) }
+            case TSM_EVENT_LEVEL:
+                levels.post(event.level, event.speech)
+            default:
+                let reason = event.reason.map { String(cString: $0) } ?? "engine-crashed"
+                // A silent mic only matters while someone is listening.
+                if reason != "mic-silent" || running { fail(reason) }
+            }
         }
-        accept(s, chunk)
-        while SherpaOnnxIsOnlineStreamReady(rec, s) != 0 { SherpaOnnxDecodeOnlineStream(rec, s) }
-
-        let (tokens, times) = result(rec, s)
-        tokenCount = tokens.count
-        if resetPending { cut(tokens, times) }
-        let text = text(tokens, cutAt, tokens.count)
-        if !text.unicodeScalars.elementsEqual(posted.unicodeScalars) {
-            posted = text
-            Self.log.debug("partial: \(text)")
-            DispatchQueue.main.async { self.onPartial(text) }
-        }
-        quiet = reading.speech ? 0 : quiet + 1
-        if !text.isEmpty && quiet >= Self.ENDPOINT_CHUNKS {
-            Self.log.debug("endpoint")
-            endTake(rec)
-        } else if tokens.isEmpty && quiet >= Self.IDLE_CHUNKS {
-            SherpaOnnxDestroyOnlineStream(s)
-            stream = nil
-        }
-    }
-
-    /// The ayah reset: a final up to the latest pause between two consonants since it was asked.
-    private func cut(_ tokens: [String], _ times: [Float]) {
-        guard times.count == tokens.count else { return }
-        let lower = max(cutAt + 1, resetFloor)
-        guard let at = stride(from: tokens.count - 1, through: lower, by: -1).first(where: {
-            times[$0] - times[$0 - 1] >= Self.CUT_GAP_SEC &&
-                TasmeeScript.isConsonant(tokens[$0 - 1]) && TasmeeScript.isConsonant(tokens[$0])
-        }) else { return }
-        let final = text(tokens, cutAt, at)
-        cutAt = at
-        resetPending = false
-        Self.log.info("ayah reset; final: \(final)")
-        if !final.isEmpty { DispatchQueue.main.async { self.onFinal(final) } }
-    }
-
-    /// Pad, finish and post the take's final.
-    private func endTake(_ rec: OpaquePointer) {
-        guard let s = stream else { return }
-        stream = nil
-        quiet = 0
-        accept(s, [Float](repeating: 0, count: Int(Float(Self.RATE) * Self.TAIL_SECONDS)))
-        SherpaOnnxOnlineStreamInputFinished(s)
-        while SherpaOnnxIsOnlineStreamReady(rec, s) != 0 { SherpaOnnxDecodeOnlineStream(rec, s) }
-        let tokens = result(rec, s).tokens
-        SherpaOnnxDestroyOnlineStream(s)
-        let final = text(tokens, cutAt, tokens.count)
-        if final.isEmpty { return }
-        Self.log.info("final: \(final)")
-        DispatchQueue.main.async { self.onFinal(final) }
-    }
-
-    private func accept(_ s: OpaquePointer, _ samples: [Float]) {
-        samples.withUnsafeBufferPointer {
-            SherpaOnnxOnlineStreamAcceptWaveform(s, Int32(Self.RATE), $0.baseAddress, Int32($0.count))
-        }
-    }
-
-    /// The stream's tokens so far and their timestamps (seconds; empty when the model gives none).
-    private func result(_ rec: OpaquePointer, _ s: OpaquePointer) -> (tokens: [String], times: [Float]) {
-        guard let r = SherpaOnnxGetOnlineStreamResult(rec, s) else { return ([], []) }
-        defer { SherpaOnnxDestroyOnlineRecognizerResult(r) }
-        let n = Int(r.pointee.count)
-        guard n > 0, let arr = r.pointee.tokens_arr else { return ([], []) }
-        let tokens = (0..<n).map { arr[$0].map { String(cString: $0) } ?? "" }
-        let times = r.pointee.timestamps.map { Array(UnsafeBufferPointer(start: $0, count: n)) } ?? []
-        return (tokens, times)
-    }
-
-    private func text(_ tokens: [String], _ from: Int, _ to: Int) -> String {
-        from < to ? TasmeeScript.convert(tokens[from..<to].joined()) : ""
     }
 
     private static func convert(_ buffer: AVAudioPCMBuffer, _ converter: AVAudioConverter, _ target: AVAudioFormat) -> [Float]? {
@@ -428,5 +338,39 @@ public final class TasmeeEngine {
             pos += 8 + size + (size & 1)
         }
         return nil
+    }
+}
+
+/// Hands a level to the UI without waiting for it. The decode path must
+/// never block on the main thread: a hop per chunk while the halo is
+/// animating measured 20x slower decoding on the emulator, and on a
+/// phone it would let the mic buffer fill. Posts coalesce, so a
+/// busy frame only ever sees the latest reading.
+final class MainThreadLevelPoster {
+    private let onLevel: (Float, Bool) -> Void
+    private let lock = NSLock()
+    private var queued = false
+    private var pendingLevel: Float = 0
+    private var pendingSpeech = false
+
+    init(_ onLevel: @escaping (Float, Bool) -> Void) {
+        self.onLevel = onLevel
+    }
+
+    func post(_ level: Float, _ speech: Bool) {
+        lock.lock()
+        pendingLevel = level
+        pendingSpeech = speech
+        let schedule = !queued
+        queued = true
+        lock.unlock()
+        guard schedule else { return }
+        DispatchQueue.main.async {
+            self.lock.lock()
+            self.queued = false
+            let (level, speech) = (self.pendingLevel, self.pendingSpeech)
+            self.lock.unlock()
+            self.onLevel(level, speech)
+        }
     }
 }

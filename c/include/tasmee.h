@@ -298,7 +298,8 @@ typedef struct {
 } tsm_word_ref;
 
 tsm_session *tsm_session_new(void);
-/* Appends an ayah of n_words PENDING words and returns its index. */
+/* Appends an ayah of n_words PENDING words and returns its index. The ayahs array may
+ * move: read s->ayahs again after this call. */
 int tsm_session_add_ayah(tsm_session *s, int number, int n_words);
 /* TrackedSession.ayahs: ayat from..to of sura, one word per cut of the table row (an ayah
  * without a row is left out), cursor on the very first word. */

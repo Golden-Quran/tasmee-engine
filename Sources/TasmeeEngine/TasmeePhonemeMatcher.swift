@@ -1,3 +1,5 @@
+import CTasmee
+
 /// Aligns a phoneme stream against one ayah and grades it.
 ///
 /// The model emits a continuous phoneme string with no word breaks
@@ -23,38 +25,10 @@
 /// Everything here works on Unicode scalars (see TasmeeModels.swift).
 public enum TasmeePhonemeMatcher {
 
-    /// Short vowels — graded, never aligned on.
-    private static let FATHA: Unicode.Scalar = "\u{064E}"
-    private static let DAMMA: Unicode.Scalar = "\u{064F}"
-    private static let KASRA: Unicode.Scalar = "\u{0650}"
-
-    static let VOWELS: Set<Unicode.Scalar> = [FATHA, DAMMA, KASRA]
-
-    /// Tajweed-only marks: qalqalah, and the two small positional signs.
-    static let DROPPED: Set<Unicode.Scalar> = ["\u{0687}", "\u{06EA}", "\u{06DC}", "\u{0640}"]
-
-    /// Written after a consonant the recognizer was not sure of (none writes it yet). One of [DROPPED],
-    /// so it is nothing to the alignment or to the text shown; [TasmeePhonemeAlignment.compare]
+    /// Written after a consonant the recognizer was not sure of (none writes it yet). One of the
+    /// dropped marks, so it is nothing to the alignment or to the text shown; the grader
     /// reads it before calling a word wrong over that one letter.
     public static let UNSURE: Unicode.Scalar = "\u{0640}"
-
-    /// Symbols that mean the same consonant on the two sides of the alignment.
-    /// Long vowels are written as a small waw/ya in the phonetic script, and an
-    /// assimilated noon as an ikhfaa or iqlab mark; none of those is a different
-    /// sound from the plain letter for the purpose of finding our place.
-    private static func fold(_ c: Unicode.Scalar) -> Unicode.Scalar {
-        switch c {
-        case "\u{06E5}": return "\u{0648}"   // ۥ  -> و
-        case "\u{06E6}": return "\u{064A}"   // ۦ  -> ي
-        case "\u{06BA}": return "\u{0646}"   // ں  -> ن  (ikhfaa)
-        // The م sounded before a ب, from a ن (iqlab) or a م (ikhfa shafawi). A model may
-        // write it as the م it is: folded to ن, ربهم بذنبهم never landed its م.
-        case "\u{06FE}": return "\u{0645}"
-        case "\u{0672}": return "\u{0627}"   // ٲ  -> ا
-        case "\u{0621}": return "\u{0627}"   // ء  -> ا  (wasl alif is written, then elided)
-        default: return c
-        }
-    }
 
     public enum Grade: String, Sendable {
         /// Said as written.
@@ -194,39 +168,6 @@ public enum TasmeePhonemeMatcher {
     /// ...spread over at least this many words of the ayah it claims.
     private static let STRONG_MIN_WORDS = 2
 
-    /// Shortest stretch of consonants treated as a repeat. One or two are a
-    /// breath or a recognition slip and cost nothing either way, and match
-    /// somewhere in any text by chance.
-    private static let REPEAT_MIN = 3
-
-    /// Longest stretch tried as a repeat: four or five words.
-    private static let REPEAT_MAX = 24
-
-    /// Edits allowed, per consonant, between a stretch and its repeat.
-    private static let TANDEM_SLACK = 0.25
-
-    /// Skeleton of [s] plus, for each kept scalar, its index in [s].
-    static func skeleton(_ s: Scalars) -> (skel: Scalars, idx: [Int]) {
-        var sb = Scalars()
-        sb.reserveCapacity(s.count)
-        var idx = [Int]()
-        idx.reserveCapacity(s.count)
-        for i in s.indices {
-            let c = s[i]
-            if VOWELS.contains(c) || DROPPED.contains(c) || c.isWhitespace { continue }
-            let f = fold(c)
-            // Collapse runs: gemination and madd length are not identity, and
-            // letting them into the skeleton makes a 6-count madd outweigh a
-            // whole short word in the alignment.
-            if let last = sb.last, last == f { continue }
-            sb.append(f)
-            idx.append(i)
-        }
-        return (sb, idx)
-    }
-
-    static func skeleton(_ s: String) -> (skel: Scalars, idx: [Int]) { skeleton(s.scalars) }
-
     /// Grade [heard] against one ayah.
     ///
     /// - Parameters:
@@ -250,309 +191,37 @@ public enum TasmeePhonemeMatcher {
     /// without them, so إن مع العسر يسرا said twice because the text says
     /// it twice stays.
     public static func grade(_ expected: String, _ cuts: [Int], _ heard: String, complete: Bool, before: String = "") -> AyahResult {
-        grade(expected.scalars, cuts, heard.scalars, complete: complete, before: before.scalars)
+        grade(expected.codePoints, cuts.map { Int32(clamping: $0) }, heard.codePoints, complete: complete, before: before.codePoints)
     }
 
-    static func grade(_ expected: Scalars, _ cuts: [Int], _ heardIn: Scalars, complete: Bool, before: Scalars = []) -> AyahResult {
-        let (eSkel, eIdx) = skeleton(expected)
-        if eSkel.isEmpty { return AyahResult(cursor: 0, words: []) }
-        let reduced = reduceRepeats(eSkel, heardIn, before, complete)
-        let repeated = reduced.1
-        let heard = reduced.0
-        let (hSkel, hIdx) = skeleton(heard)
-
-        let alignment = TasmeePhonemeAlignment.alignTo(eSkel, hSkel)
-        let land = alignment.land
-        let end = alignment.end
-        let remainder = end < hSkel.count ? heard.slice(from: hIdx[end]) : []
-        let remainderLength = hSkel.count - end
-
-        // A consonant sounded after the last one that landed means the
-        // reciter has left the word they were in, partial or not: there is
-        // nothing left to wait for on it. Without this the last word of an
-        // ayah stayed PENDING — and held the cursor — while the next ayah was
-        // already being said.
-        let spoken = complete || remainderLength > 0
-
-        // How far the reciter got, as a SKELETON position. Char offsets are
-        // the wrong unit here: a word's span ends after its final short vowel,
-        // which is not in the skeleton, so comparing raw offsets left every
-        // completed word looking like it was still being spoken.
-        var lastMatched = -1
-        var firstMatched = -1
-        var matched = 0
-        // Landings are the alignment's monotone pairing; only exact ones
-        // count for anchoring, and the span runs between exact ones.
-        var lastExact = -1
-        for k in land.indices {
-            let h = land[k]
-            if h < 0 { continue }
-            lastMatched = k
-            if h < hSkel.count && eSkel[k] == hSkel[h] {
-                matched += 1
-                lastExact = k
-                if firstMatched < 0 { firstMatched = k }
-            }
+    /// The grading itself is c/src/tsm_matcher.c.
+    static func grade(_ expected: [UInt32], _ cuts: [Int32], _ heard: [UInt32], complete: Bool, before: [UInt32] = []) -> AyahResult {
+        let r = tsm_matcher_grade(expected, Int32(expected.count), cuts, Int32(cuts.count), heard, Int32(heard.count), complete, before, Int32(before.count))!
+        defer { tsm_ayah_result_free(r) }
+        let res = r.pointee
+        let words = (0..<Int(res.n_words)).map { i -> WordResult in
+            let w = res.words[i]
+            return WordResult(
+                wordIndex: Int(w.word_index),
+                grade: grades[Int(w.grade.rawValue)],
+                expected: String(codePoints: res.expected.map { $0 + Int(w.exp_from) }, Int(w.exp_to - w.exp_from)),
+                heard: String(codePoints: res.heard.map { $0 + Int(w.heard_from) }, Int(w.heard_to - w.heard_from)),
+                endHeard: w.end_heard
+            )
         }
-        let spanLength = firstMatched < 0 ? 0 : lastExact - firstMatched + 1
-
-        // Skeleton range each word covers, and the heard positions its
-        // consonants landed on.
-        var los = [Int](repeating: -1, count: cuts.count)
-        var his = [Int](repeating: -1, count: cuts.count)
-        var firstLand = [Int](repeating: -1, count: cuts.count)
-        var lastLand = [Int](repeating: -1, count: cuts.count)
-        do {
-            var from = 0
-            for w in cuts.indices {
-                let to = cuts[w]
-                // eIdx is strictly increasing, so the skeleton positions in
-                // [from, to) are one contiguous run: start at its head rather
-                // than scanning the whole skeleton again for every word.
-                var k = lowerBound(eIdx, from)
-                while k < eIdx.count && eIdx[k] < to {
-                    if los[w] < 0 { los[w] = k }
-                    his[w] = k
-                    let h = land[k]
-                    if h >= 0 {
-                        if firstLand[w] < 0 { firstLand[w] = h }
-                        lastLand[w] = h
-                    }
-                    k += 1
-                }
-                from = to
-            }
-        }
-
-        var words = [WordResult]()
-        words.reserveCapacity(cuts.count)
-        var cursor = cuts.count
-        var from = 0
-        // The first slot starts where the ayah began in the heard stream,
-        // not at whatever was said before it.
-        var prevLast = alignment.start - 1
-        for w in cuts.indices {
-            let to = cuts[w]
-            let expWord = expected.slice(min(from, expected.count), min(to, expected.count))
-            let lo = los[w]
-            let hi = his[w]
-
-            // What was heard in this word's slot: from after the previous
-            // word's last landed consonant through this word's own last one —
-            // or, when nothing landed, up to the next word's first. A slot
-            // owns the consonants before it that nobody matched: the onset of
-            // a wrong word used to fall into the correct word before it, and
-            // مَلِكِ said for رَبِّ came back as لِكِ.
-            let slotEnd: Int
-            if lastLand[w] >= 0 {
-                slotEnd = lastLand[w] + 1
-            } else {
-                slotEnd = ((w + 1)..<cuts.count).first { firstLand[$0] >= 0 }.map { firstLand[$0] } ?? -1
-            }
-            let heardWord = TasmeePhonemeAlignment.heardSlice(hSkel, hIdx, heard, prevLast, slotEnd)
-            if lastLand[w] >= 0 { prevLast = lastLand[w] }
-
-            let grade: Grade
-            if lo < 0 {
-                grade = .correct                 // no skeleton (marks only)
-            } else if lo > lastMatched {
-                grade = .pending                 // not reached yet
-            } else if !spoken && hi >= lastMatched {
-                // Still inside the word being spoken: judging a half-said word
-                // paints it red for the length of a breath.
-                grade = .pending
-            } else if heardWord.isEmpty {
-                grade = .skipped
-            } else {
-                let g = TasmeePhonemeAlignment.compare(expected, heard, eSkel, hSkel, eIdx, hIdx, land, lo, hi)
-                // The segment ends inside this word: a pause for breath (an endpoint
-                // is one second of silence), or the one consonant two words share
-                // (فيهِ هُدى is a single ه, and the table gives it to هدى). Not a wrong
-                // word: it stays open, and [TasmeePhonemeLane] carries what was heard
-                // of it into the next segment.
-                grade = (g == .wrong && remainderLength == 0 && hi > lastMatched) ? .pending : g
-            }
-            if grade == .pending && cursor == cuts.count { cursor = w }
-            var endHeard = false
-            if hi >= 0 {
-                let h = land[hi]
-                endHeard = h >= 0 && h < hSkel.count && eSkel[hi] == hSkel[h]
-            }
-            words.append(WordResult(wordIndex: w, grade: grade, expected: expWord.string, heard: heardWord.string, endHeard: endHeard))
-            from = to
-        }
-
         return AyahResult(
-            cursor: cursor,
+            cursor: Int(res.cursor),
             words: words,
-            matched: matched,
-            heardLength: end - alignment.start,
-            spanLength: spanLength,
-            remainder: remainder.string,
-            remainderLength: remainderLength,
-            prefixLength: alignment.start,
-            repeated: repeated
+            matched: Int(res.matched),
+            heardLength: Int(res.heard_length),
+            spanLength: Int(res.span_length),
+            remainder: String(codePoints: res.heard.map { $0 + Int(res.remainder_start) }, Int(res.heard_len - res.remainder_start)),
+            remainderLength: Int(res.remainder_length),
+            prefixLength: Int(res.prefix_length),
+            repeated: Int(res.repeated)
         )
     }
 
-    /// First index of the sorted [a] whose value is at least [x] (Kotlin's binarySearch insertion point).
-    private static func lowerBound(_ a: [Int], _ x: Int) -> Int {
-        var lo = 0
-        var hi = a.count
-        while lo < hi {
-            let mid = (lo + hi) / 2
-            if a[mid] < x { lo = mid + 1 } else { hi = mid }
-        }
-        return lo
-    }
-
-    /// [heard] with the reciter's repeats set aside, and how many consonants
-    /// that was. See [grade]. Two kinds, in this order:
-    ///
-    ///  1. A stretch said twice in a row — the first copy goes, so the second
-    ///     attempt is the one graded. Also catches a word restarted (رب العا
-    ///     رب العالمين) and a repeat still in progress on a partial.
-    ///  2. A leading run-up: a prefix that is a copy of something in
-    ///     [before], longest first.
-    ///
-    /// Each is kept only if aligning the reduced string to [eSkel] costs
-    /// no more than aligning the full one — a real repeat is pure surplus,
-    /// so taking it out pays for itself — and a tie goes to the full string
-    /// on a final: the text itself can say a thing twice (إن مع العسر يسرا,
-    /// 94:5–6), and then the second copy is the next ayah, which the lane
-    /// grades from the remainder. On a partial the tie goes the other way,
-    /// since the second copy may simply not have got past the first yet
-    /// (رب العا… رب العا), and a partial is re-judged on the next chunk
-    /// anyway. A run-up must pay for itself outright: a first word that
-    /// happens to occur earlier in the sura is not one.
-    private static func reduceRepeats(_ eSkel: Scalars, _ heard: Scalars, _ before: Scalars, _ complete: Bool) -> (Scalars, Int) {
-        var cur = heard
-        var (curSkel, curIdx) = skeleton(heard)
-        if curSkel.count < 2 * REPEAT_MIN { return (heard, 0) }
-        var cost = alignCost(eSkel, curSkel)
-        var repeated = 0
-
-        // Of every stretch that reads as said twice, take out the one that
-        // leaves the cheapest alignment, and go again: a word said three
-        // times, or two different words each said twice. Chosen over all
-        // of them rather than the first found, because a repeat offset by a
-        // consonant (اهربلع ≈ اربلعا, one letter into the word before) also
-        // passes the test, and taking THAT out loses the ه.
-        while true {
-            var best: Tandem?
-            var bestCost = cost
-            var a = 0
-            while a + 2 * REPEAT_MIN <= curSkel.count {
-                let len = tandemAt(curSkel, a)
-                if len == 0 { a += 1; continue }
-                let cut = a + len < curIdx.count ? curIdx[a + len] : cur.count
-                let candidate = cur.slice(0, curIdx[a]) + cur.slice(from: cut)
-                let c = alignCost(eSkel, skeleton(candidate).skel)
-                // Two rotations of the same repeat (بلاري at 8, لاريب at 9)
-                // leave the same consonants; the one whose copy also agrees
-                // on the vowels is the one that starts on a word.
-                let removed = cur.slice(curIdx[a], cut)
-                let vowels = TasmeePhonemeAlignment.prefixCost(removed, cur.slice(cut, min(cur.count, cut + removed.count + 4)))
-                let better: Bool
-                if c < bestCost {
-                    better = true
-                } else if c == bestCost {
-                    if let b = best { better = len > b.len || (len == b.len && vowels < b.vowels) } else { better = !complete }
-                } else {
-                    better = false
-                }
-                if better { bestCost = c; best = Tandem(len: len, vowels: vowels, candidate: candidate) }
-                a += 1
-            }
-            guard let b = best else { break }
-            cost = bestCost
-            cur = b.candidate
-            (curSkel, curIdx) = skeleton(cur)
-            repeated += b.len
-        }
-
-        // A restart still being said. Partials only: the reciter has gone
-        // back and the second attempt has not caught up with the first, and
-        // graded as one pass the surplus read as "moved on" — the last word
-        // was judged on the restart's opening and the ayah closed. A final
-        // keeps the full-copy rule above; a partial is re-judged on the next
-        // chunk, so a wrong guess here does not stick.
-        if !complete, let restart = restartInProgress(curSkel) {
-            let (a, len) = restart
-            let cut = a + len < curIdx.count ? curIdx[a + len] : cur.count
-            let candidate = cur.slice(0, curIdx[a]) + cur.slice(from: cut)
-            let (cSkel, cIdx) = skeleton(candidate)
-            if prefixAlignCost(eSkel, cSkel) < prefixAlignCost(eSkel, curSkel) {
-                cur = candidate; curSkel = cSkel; curIdx = cIdx
-                cost = alignCost(eSkel, curSkel)
-                repeated += len
-            }
-        }
-
-        // The run-up: the shortest prefix that is a copy of earlier text and
-        // leaves the cheapest alignment. Shortest, because a longer copy
-        // can only be the run-up plus the start of the ayah itself.
-        if !before.isEmpty {
-            let bSkel = skeleton(before).skel
-            var bestP = 0
-            for p in stride(from: REPEAT_MIN, through: min(REPEAT_MAX, curSkel.count - REPEAT_MIN), by: 1) {
-                if TasmeePhonemeAlignment.substringCost(curSkel.slice(0, p), bSkel) > Int(Double(p) * TANDEM_SLACK) { continue }
-                let c = alignCost(eSkel, curSkel.slice(from: p))
-                if c < cost { cost = c; bestP = p }
-            }
-            if bestP > 0 {
-                repeated += bestP
-                cur = cur.slice(from: curIdx[bestP])
-            }
-        }
-        return (cur, repeated)
-    }
-
-    private struct Tandem {
-        let len: Int
-        let vowels: Int
-        let candidate: Scalars
-    }
-
-    /// Length of the stretch of [h] starting at [a] that is said again right
-    /// after itself, longest first, or 0. The copies must match nearly
-    /// exactly — the first attempt at a word is the same consonants, not
-    /// merely similar ones — but not necessarily in their first consonant:
-    /// a restart often drops its onset (the hamza of ٱلحمد) or has it merged
-    /// into the consonant before it (ربِل|لحمد). Every candidate is only
-    /// kept if it makes the alignment cheaper, which is what stops a loose
-    /// match inside ordinary text.
-    private static func tandemAt(_ h: Scalars, _ a: Int) -> Int {
-        for len in stride(from: min(REPEAT_MAX, (h.count - a) / 2 + 1), through: REPEAT_MIN, by: -1) {
-            let b = a + len
-            if h.count - b < REPEAT_MIN { continue }
-            let rest = h.slice(b, min(h.count, b + len + 2))
-            if TasmeePhonemeAlignment.prefixCost(h.slice(a, b), rest) <= Int(Double(len) * TANDEM_SLACK) { return len }
-        }
-        return 0
-    }
-
-    /// A restart the heard text ends inside: a stretch from [a] whose re-say
-    /// runs to the end of [h] but is still shorter than the stretch itself
-    /// (at least [REPEAT_MIN]), so [tandemAt] cannot see it. Returns the
-    /// first copy's start and length, or nil.
-    private static func restartInProgress(_ h: Scalars) -> (Int, Int)? {
-        for b in stride(from: h.count - REPEAT_MIN, through: 2 * REPEAT_MIN, by: -1) {
-            let rest = h.slice(from: b)
-            for a in stride(from: max(0, b - REPEAT_MAX), through: b - rest.count - 1, by: 1) {
-                if TasmeePhonemeAlignment.prefixCost(rest, h.slice(a, b)) <= Int(Double(rest.count) * TANDEM_SLACK) { return (a, b - a) }
-            }
-        }
-        return nil
-    }
-
-    /// Cost of the best alignment of ALL of [hSkel] against SOME prefix of
-    /// [eSkel]: how well a recitation that stops part-way reads, where
-    /// [alignCost] would charge for every word not reached yet.
-    // Unit-cost edit distance is symmetric, so the last column of
-    // matrix(e, h) is the last row of matrix(h, e): prefixCost's rolling rows.
-    private static func prefixAlignCost(_ eSkel: Scalars, _ hSkel: Scalars) -> Int { TasmeePhonemeAlignment.prefixCost(hSkel, eSkel) }
-
-    /// Cost of the free-end alignment of [eSkel] onto [hSkel]: see [TasmeePhonemeAlignment.alignTo].
-    private static func alignCost(_ eSkel: Scalars, _ hSkel: Scalars) -> Int { TasmeePhonemeAlignment.prefixCost(eSkel, hSkel) }
+    /// tsm_grade, in its order.
+    private static let grades: [Grade] = [.correct, .harakat, .madd, .wrong, .skipped, .pending]
 }

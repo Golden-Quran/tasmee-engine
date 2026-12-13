@@ -4,15 +4,22 @@ plugins {
 }
 
 group = "com.github.Golden-Quran.tasmee-engine"
-version = providers.environmentVariable("VERSION").orElse("0.1.0").get()
+version = providers.environmentVariable("VERSION").orElse("0.2.0").get()
 
 android {
     namespace = "org.goldenquran.tasmee"
     compileSdk = 37
 
+    ndkVersion = "30.0.16248370"
+
     defaultConfig {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+    }
+    // The C engine (../../c) and its JNI layer, as libtasmee.so.
+    externalNativeBuild {
+        cmake { path = file("src/main/cpp/CMakeLists.txt") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -31,13 +38,31 @@ android {
     }
 }
 
+// The same C code for the build machine, so the JVM unit tests run through the real JNI layer.
+// Needs cmake and a C compiler on the PATH.
+val hostJniDir = layout.buildDirectory.dir("host-jni")
+val buildHostJni = tasks.register<Exec>("buildHostJni") {
+    val out = hostJniDir.get().asFile
+    inputs.dir("../../c/src")
+    inputs.dir("../../c/include")
+    inputs.dir("src/main/cpp")
+    outputs.dir(out)
+    environment("JAVA_HOME", System.getProperty("java.home"))
+    commandLine(
+        "sh", "-c",
+        "cmake -S src/main/cpp -B '${out.absolutePath}' -DCMAKE_BUILD_TYPE=Release && cmake --build '${out.absolutePath}' -j 4",
+    )
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(buildHostJni)
+    systemProperty("java.library.path", hostJniDir.get().asFile.absolutePath)
+    // The engine test reads the shipped model.
+    systemProperty("tasmee.model", rootProject.file("Sources/TasmeeEngine/Model/tasmee/model.tsm").absolutePath)
+}
+
 dependencies {
-    // sherpa-onnx (Apache-2.0) is not on Maven: its Kotlin API jar ships here, its native
-    // libraries in src/main/jniLibs (static-link build 1.13.8, onnxruntime inside).
-    api(files("libs/sherpa-onnx-1.13.8.jar"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20250517")
 }
 
 publishing {

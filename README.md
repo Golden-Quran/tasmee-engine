@@ -55,7 +55,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.Golden-Quran.tasmee-engine:tasmee:0.3.0")   // code, data and model
+    implementation("com.github.Golden-Quran:tasmee-engine:0.3.0")   // code, data and model
 }
 android {
     // Keep the model stored, so it is read straight out of the APK.

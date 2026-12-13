@@ -3,7 +3,7 @@ plugins {
     `maven-publish`
 }
 
-group = "com.github.Golden-Quran.tasmee-engine"
+group = "com.github.Golden-Quran"
 version = providers.environmentVariable("VERSION").orElse("0.3.0").get()
 
 android {
@@ -72,7 +72,7 @@ publishing {
     publications {
         register<MavenPublication>("release") {
             groupId = project.group.toString()
-            artifactId = "tasmee"
+            artifactId = "tasmee-engine"
             version = project.version.toString()
             afterEvaluate { from(components["release"]) }
         }

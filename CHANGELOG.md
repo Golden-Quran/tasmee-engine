@@ -23,6 +23,9 @@ Changes an app has to make:
   With `tasmee-model` nothing changes but `noCompress += "tsm"`; an app that delivers the
   model itself (an asset pack) must ship the new file.
 - **Removed**: `TasmeeEngine.recognizer()` (Kotlin). It returned a sherpa-onnx object.
+- **Android, JVM unit tests**: the lane, matcher, locator and detector call the C engine, so
+  tests on the build machine need `libtasmee` built for it in `src/test/jniLibs` (README,
+  "Android").
 - `TasmeePhonemeSpans.parse` on malformed JSON throws `IllegalArgumentException` (Kotlin) /
   `CocoaError(.fileReadCorruptFile)` (Swift) instead of the JSON library's error, and skips
   keys that are not `sura:ayah`.

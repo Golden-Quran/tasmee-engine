@@ -97,6 +97,18 @@ to carry your own mushaf text for display. The parts can also be used on their o
 against a session), `TasmeePhonemeMatcher` (one ayah), `TasmeeAyahLocator` /
 `TasmeeAutoDetector` (which ayah is being read, for starting anywhere).
 
+JVM unit tests: these classes call the C engine, so a test on the build machine (not on a
+device) needs `libtasmee` built for that machine. Build it from this repository, at the tag
+you depend on, and put it in your module's `src/test/jniLibs`, which Gradle adds to the
+tests' library path:
+
+```bash
+cmake -S android/tasmee/src/main/cpp -B build-jni -DCMAKE_BUILD_TYPE=Release \
+    "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"     # macOS; leave this line out on Linux
+cmake --build build-jni
+cp build-jni/libtasmee.* path/to/app/src/test/jniLibs/
+```
+
 ## iOS
 
 Swift Package Manager, iOS 15+ (and macOS 12+):

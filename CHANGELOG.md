@@ -7,6 +7,13 @@
   6,236 ayat: 99.3% within 1 s of the published Whisper timings, and of the 43 ends more than
   1 s apart the published one was wrong in 42 (it cut the ayah's last words), this one in 2.
 
+## 0.3.3
+
+- Android: `TasmeeEngine.recording` keeps what the engine hears in a `TasmeeRecording` (16 kHz
+  mono 16-bit PCM in a file of the app's choosing, across runs). Each partial and final says
+  where it was heard (`eventSample`, read inside the callback), every final ends a take
+  (`takeEnds()`), and `wav(from, to)` cuts a WAV. Off unless set; nothing is sent anywhere.
+
 ## 0.3.2
 
 - Keep a quiet recitation together while the model is still emitting phonemes. Automatic

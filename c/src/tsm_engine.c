@@ -14,6 +14,7 @@
 #define RATE 16000
 #define TAIL_SAMPLES RATE           /* a second of silence before the end of a take */
 #define ENDPOINT_CHUNKS 6           /* quiet chunks after text that end a take; the gate needs 4 to call it */
+#define ENDPOINT_BLANKS 7           /* 280 ms of decoded audio without a nonblank CTC frame */
 #define IDLE_CHUNKS 30              /* quiet chunks with no text after which an empty take is dropped */
 #define CUT_GAP_SEC 0.2f            /* gap between two consonants that may be a pause between words */
 
@@ -289,7 +290,10 @@ void tsm_engine_feed(tsm_engine *e, const float *samples, size_t n) {
         push(e, TSM_EVENT_PARTIAL, e->text.p, e->text.n, 0, false, NULL);
     }
     e->quiet = speech ? 0 : e->quiet + 1;
-    if (e->text.n && e->quiet >= ENDPOINT_CHUNKS) end_take(e);
+    /* The energy gate can hear a quiet reciter or a sustained opening as room noise.
+     * Keep the model's context while it is still emitting phonemes. */
+    if (e->text.n && e->quiet >= ENDPOINT_CHUNKS &&
+        tsm_recognizer_trailing_blanks(e->rec) >= ENDPOINT_BLANKS) end_take(e);
     else if (e->token_count == 0 && e->quiet >= IDLE_CHUNKS) e->open = false;    /* it only held the room */
 }
 

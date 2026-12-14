@@ -27,8 +27,8 @@ import kotlinx.coroutines.launch
  * between two consonants as a final and goes on from there.
  *
  * The take rules are the C engine's (c/src/tsm_engine.c). A take ends after about a second
- * of quiet following text, by the energy gate and not by CTC blanks: a held madd is one token
- * and then blanks, but it is loud. The end pads a second of silence, as the model was
+ * of quiet following text once the model has also stopped emitting phonemes. A held madd
+ * can be loud even during CTC blanks. The end pads a second of silence, as the model was
  * measured. The next take opens on the very next chunk, so it hears the reciter's onset from
  * the quiet before it.
  *
@@ -47,7 +47,7 @@ class TasmeeEngine(
 
     companion object {
         private const val TAG = "TasmeeEngine"
-        private const val RATE = 16000
+        private const val RATE = TasmeeMicPcm.RATE
         private const val CHUNK = RATE / 10
         private const val ASSET = "tasmee/model.tsm"
     }
@@ -129,17 +129,17 @@ class TasmeeEngine(
         listen { send ->
             val mic = TasmeeMic.open(RATE) ?: return@listen fail("mic-unavailable")
             val reader = TasmeeMicReader.start(mic) ?: return@listen fail("mic-unavailable")
-            if (mic.rate != RATE) Log.w(TAG, "mic at ${mic.rate} Hz; the model wants $RATE")
+            if (mic.rate != RATE) Log.i(TAG, "resampling mic from ${mic.rate} Hz to $RATE Hz")
             main.post(onListening)
             try {
                 while (isActive && running) {
                     val n = reader.read()
                     if (n < 0) return@listen fail("mic-unavailable")
-                    // The reader reuses its buffer: the decoder gets a copy.
-                    if (n > 0) send(reader.chunk(n).copyOf(n))
+                    if (n > 0) reader.chunk(n)?.let(send)
                 }
             } finally {
                 reader.close()
+                reader.finish(send)
             }
         }
     }

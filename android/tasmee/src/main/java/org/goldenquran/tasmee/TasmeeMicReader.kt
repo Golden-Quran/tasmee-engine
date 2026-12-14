@@ -36,8 +36,8 @@ internal class TasmeeMicReader private constructor(private val mic: MicSession) 
         }
     }
 
-    // 100ms at whatever rate the device handed us.
-    private val floats = FloatArray(TasmeeStreamingPolicy.chunkSamples(mic.rate))
+    private val pcm = TasmeeMicPcm(mic.rate)
+    private val floats = FloatArray(pcm.needed)
     private val shorts =
         if (mic.encoding == AudioFormat.ENCODING_PCM_16BIT) ShortArray(floats.size) else null
 
@@ -45,16 +45,17 @@ internal class TasmeeMicReader private constructor(private val mic: MicSession) 
     fun read(): Int {
         val record = mic.record
         return if (shorts != null) {
-            val read = record.read(shorts, 0, shorts.size, AudioRecord.READ_BLOCKING)
+            val read = record.read(shorts, 0, pcm.needed, AudioRecord.READ_BLOCKING)
             TasmeeStreamingPolicy.pcm16ToFloat(shorts, read, floats)
             read
         } else {
-            record.read(floats, 0, floats.size, AudioRecord.READ_BLOCKING)
+            record.read(floats, 0, pcm.needed, AudioRecord.READ_BLOCKING)
         }
     }
 
-    /** The last [read]'s [n] samples: the shared buffer when full, a copy when short. */
-    fun chunk(n: Int): FloatArray = if (n == floats.size) floats else floats.copyOf(n)
+    fun chunk(n: Int): FloatArray? = pcm.accept(floats, n)
+
+    fun finish(send: (FloatArray) -> Unit) = pcm.finish(send)
 
     fun close() {
         runCatching { mic.record.stop() }

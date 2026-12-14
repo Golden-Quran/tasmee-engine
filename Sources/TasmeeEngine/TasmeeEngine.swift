@@ -8,8 +8,8 @@ import CTasmee
 /// go to [TasmeePhonemeLane] as they are; a final at each endpoint; and an ayah reset posts the
 /// segment up to the next pause between two consonants as a final and goes on from there.
 ///
-/// A take is one recognizer stream. It ends at six chunks of quiet after text, by the energy
-/// gate and not by CTC blanks: a held madd is one token and then blanks, but it is loud. The end
+/// A take ends after six quiet chunks following text and seven trailing blank CTC frames.
+/// A held madd can be loud even during CTC blanks, so both checks matter. The end
 /// pads a second of silence before the stream is finished, as the model was measured
 /// (per_eval.py). These rules live in the C engine (c/src/tsm_engine.c); this class owns the
 /// microphone, the queues and the callbacks.

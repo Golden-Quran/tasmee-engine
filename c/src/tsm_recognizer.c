@@ -59,6 +59,7 @@ int tsm_recognizer_count(const tsm_recognizer *r) { return r->count; }
 const int32_t *tsm_recognizer_tokens(const tsm_recognizer *r) { return r->tokens; }
 const float *tsm_recognizer_times(const tsm_recognizer *r) { return r->times; }
 const float *tsm_recognizer_confidences(const tsm_recognizer *r) { return r->confidences; }
+int tsm_recognizer_trailing_blanks(const tsm_recognizer *r) { return r->trailing_blanks; }
 int tsm_recognizer_chunks(const tsm_recognizer *r) { return r->chunks; }
 
 static int push(tsm_recognizer *r, int token, int frame, float log_prob) {

@@ -7,6 +7,13 @@
   6,236 ayat: 99.3% within 1 s of the published Whisper timings, and of the 43 ends more than
   1 s apart the published one was wrong in 42 (it cut the ayah's last words), this one in 2.
 
+## 0.3.2
+
+- Keep a quiet recitation together while the model is still emitting phonemes. Automatic
+  endpoints now require seven trailing blank frames (280 ms) as well as a quiet energy gate.
+- Android tries all microphone sources at 16 kHz first. It filters and resamples 44.1 and
+  48 kHz fallback audio to 16 kHz and combines short reads into 100 ms chunks.
+
 ## 0.3.1
 
 - Fix: an opening letter followed by more words in the same ayah (نٓ ۚ وَٱلۡقَلَمِ, قٓ, صٓ, طسٓ, الٓر,

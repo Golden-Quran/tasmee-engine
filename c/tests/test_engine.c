@@ -200,6 +200,27 @@ static void test_takes(const tsm_model *m, const float *pcm, size_t n) {
     tsm_engine_free(e);
 }
 
+/* Start with sound so the gate initially takes the voice for the noise floor.
+ * At 2.8 s the decoder has just emitted text with only four blank frames after it.
+ * The next model step sees the pause. Only then should the take close. */
+static void test_quiet_opening(const tsm_model *m, const float *pcm) {
+    tsm_engine *e = tsm_engine_new(m);
+    int partials = 0, finals = 0;
+    for (int i = 0; i < 34; i++) {
+        /* Repeat the first 300 ms to move the pause across a model step. */
+        tsm_engine_feed(e, pcm + (i < 3 ? i : i - 3) * 1600, 1600);
+        tsm_event ev;
+        while (tsm_engine_poll(e, &ev)) {
+            if (ev.kind == TSM_EVENT_PARTIAL) partials++;
+            if (ev.kind == TSM_EVENT_FINAL) finals++;
+            CHECK(ev.kind != TSM_EVENT_ERROR);
+        }
+        if (i == 27) CHECK(partials > 0 && finals == 0);
+    }
+    CHECK(finals == 1);
+    tsm_engine_free(e);
+}
+
 static void test_damage(const char *path, const float *pcm) {
     FILE *f = fopen(path, "rb");
     fseek(f, 0, SEEK_END);
@@ -258,6 +279,7 @@ int main(void) {
     test_watchdog(m);
     test_determinism(m, pcm, n);
     test_takes(m, pcm, n);
+    test_quiet_opening(m, pcm);
     test_damage(MODEL_PATH, pcm);
     free(pcm);
     tsm_model_free(m);

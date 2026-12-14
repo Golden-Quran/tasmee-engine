@@ -103,9 +103,9 @@ void tsm_model_free(tsm_model *model);
 
 /*
  * The recognizer and its take rules. Audio is 16 kHz mono, -1..1. A take opens on the first
- * chunk fed and ends after about a second of quiet following text (the energy gate decides,
- * not the model); its text then arrives as a final. While it is open every change of the
- * text arrives as a cumulative partial, in the span table's phoneme script.
+ * chunk fed and ends after about a second of quiet following text once the model has
+ * also stopped emitting phonemes. Its text then arrives as a final. While the take is
+ * open every change arrives as a cumulative partial in the span table's phoneme script.
  */
 typedef struct tsm_engine tsm_engine;
 

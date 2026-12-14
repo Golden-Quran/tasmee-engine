@@ -32,8 +32,9 @@ Written with 0.2.0 (2026-12-13). The public description is in the README and in
   shift 64, zero initial state, greedy CTC, time = `(float)(10/1000.*4) * frame`.
 - **The engine is passive and single-threaded**: feed one 100 ms chunk, poll events. The mic,
   the decode thread, main-thread callbacks and the checker's 350 ms settle timer stay in
-  Kotlin/Swift. Take rules: endpoint after 6 quiet chunks with text, idle drop after 30 quiet
-  chunks with no tokens, 1 s zero tail, ayah reset at a gap of 0.2 s or more between two
+  Kotlin/Swift. A take with text ends after 6 quiet chunks and at least 7 trailing blank
+  CTC frames. Other rules include an idle drop after 30 quiet chunks with no tokens,
+  1 s zero tail, ayah reset at a gap of 0.2 s or more between two
   consonant tokens, mic-silent error when the 5 s report is due, the session peak is below
   0.005 and 10 s were fed.
 - **Wrappers keep the value types**: `TrackedSession`, `TrackedAyah`, `TrackedWord`, `WordRef`

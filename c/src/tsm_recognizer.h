@@ -33,6 +33,9 @@ const int32_t *tsm_recognizer_tokens(const tsm_recognizer *r);
 const float *tsm_recognizer_times(const tsm_recognizer *r);
 const float *tsm_recognizer_confidences(const tsm_recognizer *r);
 
+/* Consecutive blank CTC frames at the end of the decoded audio (40 ms each). */
+int tsm_recognizer_trailing_blanks(const tsm_recognizer *r);
+
 /* Chunks decoded since the last reset. */
 int tsm_recognizer_chunks(const tsm_recognizer *r);
 

@@ -27,8 +27,8 @@ internal object TasmeeMic {
      * on that device at all — a failed mic open means Tasmee simply cannot
      * work.
      *
-     * The rate does not have to be 16k: the session is opened at the
-     * device's rate (TajweedSessionOptions.sampleRate) and the SDK resamples.
+     * Try all sources at the model rate first. TasmeeMicPcm resamples
+     * if the device only accepts 48 kHz or 44.1 kHz.
      *
      * No NoiseSuppressor/AutomaticGainControl effects on purpose: the model
      * was trained on unprocessed recitation audio, and both effects distort
@@ -46,7 +46,7 @@ internal object TasmeeMic {
         val encodings = intArrayOf(AudioFormat.ENCODING_PCM_16BIT, AudioFormat.ENCODING_PCM_FLOAT)
         val rates = intArrayOf(preferredRate, 48000, 44100)
 
-        for (source in sources) for (rate in rates) for (encoding in encodings) {
+        for (rate in rates) for (source in sources) for (encoding in encodings) {
             val bytesPerSample = if (encoding == AudioFormat.ENCODING_PCM_FLOAT) 4 else 2
             val minBuf = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, encoding)
             if (minBuf <= 0) continue

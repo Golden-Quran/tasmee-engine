@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.7
+
 - Grading: a و or ف with a fatha at the head of a word (وَ "and", فَ "so") is now part of the
   word. Said where the ayah has none, left out, or one said for the other, the word is WRONG;
   before, any word of four consonants passed with one missing, and an added letter was never

@@ -26,14 +26,14 @@
  * give the same events either way. */
 #if TSM_FUSED
 #define EXPECTED_FEATURES 0xd35c4f42d92fe508ull
-#define EXPECTED_LOG_PROBS 0xeab1d6ce74caea3aull
+#define EXPECTED_LOG_PROBS 0x77d06f61708d2b5full
 #else
 #define EXPECTED_FEATURES 0xc9aaa52918212345ull
-#define EXPECTED_LOG_PROBS 0x37c526fb841bda25ull
+#define EXPECTED_LOG_PROBS 0x88ff5bdeb8ef7498ull
 #endif
-#define EXPECTED_PARTIALS 2
-#define EXPECTED_FINALS 2
-#define EXPECTED_TRACE 0x72eba258fa7ed581ull
+#define EXPECTED_PARTIALS 1
+#define EXPECTED_FINALS 1
+#define EXPECTED_TRACE 0x99545e7b21b1b8fcull
 
 #define MODEL_PATH "Sources/TasmeeEngine/Model/tasmee/model.tsm"
 

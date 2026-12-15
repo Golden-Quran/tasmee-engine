@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.3.4
+
+- New model `users-e29`: `users-e27` trained two more epochs (28-29) on Tarteel user clips
+  checked by listening (learner slips, cut and restarted clips and duplicate audio taken out;
+  15,530 clips, 40.1 h). Phoneme error rate on 1,497 held-out user clips 3.76% -> 3.31%,
+  continuous studio recitation with noise 1.21% -> 1.04%, single studio clips 0.83% -> 0.92%.
+  Same tokens, size and speed; no API change.
 - `tools/tsm_time`: where each ayah ends in a recording of a whole surah, for a reciter's audio
   timings (CTC forced alignment of the ayah text, the next ayah as context). On reciter 351, all
   6,236 ayat: 99.3% within 1 s of the published Whisper timings, and of the 43 ends more than

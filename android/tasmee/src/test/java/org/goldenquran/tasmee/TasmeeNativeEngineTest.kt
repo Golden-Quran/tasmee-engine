@@ -79,10 +79,10 @@ class TasmeeNativeEngineTest {
         TasmeeNative.modelFree(model)
 
         assertEquals(emptyList<String>(), trace.errors)
-        assertEquals(2, trace.partials)
-        assertEquals(2, trace.finals)
+        assertEquals(1, trace.partials)
+        assertEquals(1, trace.finals)
         assertTrue(trace.levels > 0)
-        assertEquals(0x72eba258fa7ed581uL, trace.hash)
+        assertEquals(0x99545e7b21b1b8fcuL, trace.hash)
     }
 
     @Test

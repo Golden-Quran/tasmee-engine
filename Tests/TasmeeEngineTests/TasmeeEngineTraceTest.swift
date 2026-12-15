@@ -61,8 +61,8 @@ final class TasmeeEngineTraceTest: XCTestCase {
         drain()
 
         XCTAssertEqual(0, errors)
-        XCTAssertEqual(2, partials)
-        XCTAssertEqual(2, finals)
-        XCTAssertEqual(0x72eba258fa7ed581, trace)
+        XCTAssertEqual(1, partials)
+        XCTAssertEqual(1, finals)
+        XCTAssertEqual(0x99545e7b21b1b8fc, trace)
     }
 }

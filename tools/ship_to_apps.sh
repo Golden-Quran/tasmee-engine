@@ -29,5 +29,8 @@ if [ "$IOS" != - ]; then
     sed -e "/exclude: \[\"CMakeLists.txt\"/d" \
         -e '/\.testTarget(/,/^        ),$/d' Package.swift > "$DEST/Package.swift"
     echo "$VERSION" > "$DEST/VERSION"
+    # The version in code too: the app sends it with shared Tasmee clips.
+    printf '// Written by tools/ship_to_apps.sh.\npublic extension TasmeeEngine { static let version = "%s" }\n' "$VERSION" \
+        > "$DEST/Sources/TasmeeEngine/TasmeeVersion.swift"
     echo "iOS: GoldenQuranSwift/Packages/TasmeeEngine ($VERSION)"
 fi

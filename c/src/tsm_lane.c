@@ -30,6 +30,9 @@
 #define CARRY_MAX 10
 /* Matched consonants before an ayah the reciter left early gets its first words graded. */
 #define OWN_MIN 3
+/* Consonants a final must go on for, past the last word it matched, before they count as a
+ * word said in place of the next one. Fewer are a breath or a stray sound (REMAINDER_SLACK). */
+#define SAID_INSTEAD_MIN 3
 
 /* How the span table ends an ayah whose last word is a ta marbuta with tanween fath. */
 static const tsm_cp TA_FATH[] = {0x062A, 0x064E, 0x0627, 0x0627};
@@ -425,6 +428,26 @@ static void apply_one(tsm_lane *lane, tsm_session *session, int sura, int ayah_i
     if (lane->log && lane->debug) log_grades(lane, sura, ayah->number, from, cursor, g, is_final);
 }
 
+/*
+ * The last word of a session, when a final matches everything before it and then goes on
+ * with something else: the reciter said another word in its place, and it is WRONG.
+ *
+ * Anywhere else such a word waits. It is written off when the next ayah lands (judge_text,
+ * step 3) or graded when the reciter goes back to it. After the last word of the session
+ * nothing follows, so it stayed pending for good: a wrong last word was never marked.
+ */
+static void close_last_word(const tsm_session *session, links_t *links) {
+    link_t *last = &links->v[links->n - 1];
+    tsm_ayah_result *r = last->result;
+    if (last->ayah_idx != session->n - 1 || r->n_words == 0 || r->cursor != r->n_words - 1) return;
+    tsm_word_result *w = &r->words[r->n_words - 1];
+    if (w->grade != TSM_GRADE_PENDING || r->remainder_length < SAID_INSTEAD_MIN) return;
+    w->grade = TSM_GRADE_WRONG;
+    w->heard_from = r->remainder_start;
+    w->heard_to = r->heard_len;
+    r->cursor = r->n_words;
+}
+
 static void set_carry(tsm_lane *lane, const tsm_cp *s, int n) {
     if (s && skeleton_length(s, n) <= CARRY_MAX) tsm_buf_set(&lane->carry, s, n);
     else lane->carry.n = 0;
@@ -495,6 +518,7 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
     /* 1. Continue from where the last final left off. */
     links_t links = chain(lane, session, sura, ayah_idx, from, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED);
     if (links.n > 0) {
+        if (is_final) close_last_word(session, &links);
         out = apply(lane, session, sura, &links, is_final, tentative_tail);
         goto done;
     }
@@ -503,6 +527,7 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
     if (from > 0) {
         links = chain(lane, session, sura, ayah_idx, 0, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED_FIRST);
         if (links.n > 0) {
+            if (is_final) close_last_word(session, &links);
             out = apply(lane, session, sura, &links, is_final, tentative_tail);
             goto done;
         }

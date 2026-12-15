@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Grading: a wrong last word of a session is now marked WRONG. When a final matched every
+  word before the last one and then went on with something else (three consonants or more),
+  the word stayed pending for good, since nothing follows it; it is now WRONG with what was
+  heard, and the session completes. Elsewhere such a word still waits for the reciter to go
+  on or go back. No stored grader vector changes; on 1,446 held-out user clips no word is
+  marked that was not before.
+- `tools/tsm_score` and `tools/fetch_bench.sh`: a benchmark of false alarms and of mistakes
+  pointed to (README, "Benchmark"). Mistakes pointed to: 69.0% -> 78.3% with the change above.
+
 ## 0.3.5
 
 - iOS/macOS: `TasmeeEngine.recording` and `TasmeeRecording`, as on Android since 0.3.3: the

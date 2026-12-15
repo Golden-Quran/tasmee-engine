@@ -22,6 +22,8 @@
  * the edit distance between what was heard and the ayah's expected phonemes, in the symbols of
  * the phoneme script (a long madd is several).
  *
+ * TSM_SCORE_DEBUG=1 writes the grader's own notes for every grading to stderr.
+ *
  * What it does not show: a mistake that is no Quranic word (a learner's slip of the tongue),
  * a madd of the wrong length, ghunnah, qalqalah. The audio is always a correct recitation.
  */
@@ -73,11 +75,20 @@ static int twins(const tsm_table *t, int sura, int ayah, const tsm_span *a, twin
     return found;
 }
 
+static void on_log(void *ctx, int level, const char *text) {
+    (void)ctx;
+    fprintf(stderr, "    %d|%s\n", level, text);
+}
+
 /* Grades the finals of one recitation as sura:ayah. marked[j] says word j was marked WRONG or
  * HARAKAT; line receives the statuses, comma separated. Returns the number of words. */
 static int grade(tsm_table *table, const tsm_buf *finals, int n_finals, int sura, int ayah, bool *marked, char *line, size_t line_size) {
     tsm_session *s = tsm_session_of(tsm_table_spans, table, sura, ayah, ayah);
     tsm_lane *lane = tsm_lane_new(tsm_table_spans, table);
+    if (getenv("TSM_SCORE_DEBUG")) {
+        fprintf(stderr, "  as %d:%d\n", sura, ayah);
+        tsm_lane_set_log(lane, on_log, NULL, true);
+    }
     for (int i = 0; i < n_finals; i++) tsm_lane_judge(lane, s, sura, finals[i].p, finals[i].n, true, true);
     const int n = s->n ? s->ayahs[0].n_words : 0;
     static const char *names[] = {"PENDING", "PENDING", "CORRECT", "HARAKAT", "WRONG"};   /* CURRENT is still unjudged */

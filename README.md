@@ -48,17 +48,18 @@ against its own ayah, and against every twin ayah: one with the same number of w
 exactly one differs (1:2 and 37:182, 26:105 and 26:160; 167 such pairs). To the grader the
 reciter then slipped into the similar ayah, so that one word is a known mistake in a real voice.
 
-| users-e29, engine 0.3.5 | Result |
+| users-e29 | Result |
 |---|---|
 | Sound error on correct recitation (symbols of the phoneme script) | 0.89% |
 | Correct recitations with any word marked | 2.0% (0.4% of words) |
-| Mistakes pointed to (that word marked, no other) | 69.0% of 1,670 |
-| the mistake is the ayah's first / a middle / its last word | 41.8% / 80.9% / 73.6% |
-| Agreement between words marked and words mistaken (0 to 100) | 79.8 |
+| Mistakes pointed to (that word marked, no other) | 78.3% of 1,670 |
+| the mistake is the ayah's first / a middle / its last word | 41.8% / 80.9% / 90.9% |
+| Agreement between words marked and words mistaken (0 to 100) | 85.9 |
 
-The misses are the grader's, the same for every reciter: a wrong last word is left unjudged
-(it waits for more), and a و or ف added or dropped at the start of a word is forgiven. It says
-nothing about slips that are not Quranic words, madd length, ghunnah or qalqalah.
+Most misses are the grader's, the same for every reciter: a و or ف added or dropped at the
+start of a word is forgiven, and a three-word ayah with one word wrong is too short to place.
+(0.3.5 pointed to 69.0%: it never marked a wrong last word of a session.) It says nothing
+about slips that are not Quranic words, madd length, ghunnah or qalqalah.
 
 ```bash
 tools/fetch_bench.sh build/tsm_score      # the audio, once; needs curl and ffmpeg

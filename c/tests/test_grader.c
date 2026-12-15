@@ -179,6 +179,51 @@ static void on_log(void *ctx, int level, const char *line) {
     sb_bytes(&l->lines, "\n", 1);
 }
 
+/*
+ * A wrong last word. 37:48 and 38:52 differ in their last word only, so 37:48 read where
+ * 38:52 is expected is that mistake. When the session ends there the word is marked; when
+ * another ayah follows it waits, as it always did, for the reciter to go on or go back.
+ */
+static void test_lane_last_word(const tsm_table *table) {
+    tsm_span span;
+    CHECK(tsm_table_get(table, 37, 48, &span));
+    tsm_buf heard = {0};
+    tsm_buf_append(&heard, span.phonemes, span.n);
+
+    tsm_lane *lane = tsm_lane_new(tsm_table_spans, (void *)table);
+    tsm_session *s = tsm_session_of(tsm_table_spans, (void *)table, 38, 52, 52);
+    CHECK(s->n == 1 && s->ayahs[0].n_words == 4);
+    /* A partial that has only gone quiet does not mark it yet. */
+    CHECK(tsm_lane_judge(lane, s, 38, heard.p, heard.n, false, true) == TSM_OUTCOME_GRADED);
+    CHECK(s->ayahs[0].words[3].status != TSM_WORD_WRONG && !s->ayahs[0].complete);
+    CHECK(tsm_lane_judge(lane, s, 38, heard.p, heard.n, true, true) == TSM_OUTCOME_GRADED);
+    CHECK(s->ayahs[0].words[0].status == TSM_WORD_CORRECT && s->ayahs[0].words[2].status == TSM_WORD_CORRECT &&
+          s->ayahs[0].words[3].status == TSM_WORD_WRONG && s->ayahs[0].words[3].spoken_len > 0 &&
+          s->ayahs[0].complete && tsm_session_all_complete(s));
+    tsm_session_free(s);
+
+    /* A stray sound after the third word is not a word said in its place. */
+    tsm_lane_reset(lane);
+    s = tsm_session_of(tsm_table_spans, (void *)table, 38, 52, 52);
+    tsm_buf stray = {0};
+    tsm_buf_append(&stray, span.phonemes, span.cuts[2]);
+    tsm_buf_push(&stray, 0x0647);
+    CHECK(tsm_lane_judge(lane, s, 38, stray.p, stray.n, true, true) == TSM_OUTCOME_GRADED);
+    CHECK(s->ayahs[0].words[2].status == TSM_WORD_CORRECT && s->ayahs[0].words[3].status != TSM_WORD_WRONG &&
+          !s->ayahs[0].complete);
+    tsm_buf_free(&stray);
+    tsm_session_free(s);
+
+    tsm_lane_reset(lane);
+    s = tsm_session_of(tsm_table_spans, (void *)table, 38, 52, 53);
+    CHECK(tsm_lane_judge(lane, s, 38, heard.p, heard.n, true, true) == TSM_OUTCOME_GRADED);
+    CHECK(s->ayahs[0].words[2].status == TSM_WORD_CORRECT && s->ayahs[0].words[3].status != TSM_WORD_WRONG &&
+          !s->ayahs[0].complete);
+    tsm_session_free(s);
+    tsm_lane_free(lane);
+    tsm_buf_free(&heard);
+}
+
 static void test_lane_switches(const tsm_table *table) {
     tsm_lane *lane = tsm_lane_new(tsm_table_spans, (void *)table);
     tsm_session *s = tsm_session_of(tsm_table_spans, (void *)table, 1, 2, 3);
@@ -926,6 +971,7 @@ int main(void) {
     test_script(table);
     test_text();
     test_lane_switches(table);
+    test_lane_last_word(table);
     test_locator_small();
     test_locator_whole_mushaf();
     test_vectors(table);

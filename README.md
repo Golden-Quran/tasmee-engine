@@ -72,7 +72,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.Golden-Quran:tasmee-engine:0.3.2")   // code, data and model
+    implementation("com.github.Golden-Quran:tasmee-engine:0.3.3")   // code, data and model
 }
 android {
     // Keep the model stored, so it is read straight out of the APK.
@@ -106,7 +106,8 @@ checker.release()
 
 `TrackedSession.of` builds the words from the span table; pass `text = { ayah, word -> ... }`
 to carry your own mushaf text for display. The parts can also be used on their own:
-`TasmeeEngine` (mic → phoneme text, partials and finals), `TasmeePhonemeLane` (grades text
+`TasmeeEngine` (mic → phoneme text, partials and finals; set `recording` to a
+`TasmeeRecording` to keep the audio it hears, with where each event was heard), `TasmeePhonemeLane` (grades text
 against a session), `TasmeePhonemeMatcher` (one ayah), `TasmeeAyahLocator` /
 `TasmeeAutoDetector` (which ayah is being read, for starting anywhere).
 

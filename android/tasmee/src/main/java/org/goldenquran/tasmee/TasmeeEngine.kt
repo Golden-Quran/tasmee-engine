@@ -68,17 +68,37 @@ class TasmeeEngine(
     private var engine = 0L
     private var loadFailed = false
     private val levels = MainThreadLevelPoster(onLevel)
+    /** The run's [recording], as the decoder took it when the run began. */
+    private var hearing: TasmeeRecording? = null
+
+    /**
+     * Set before [start] to keep what the engine hears; null (the default) keeps nothing. A
+     * change applies from the next run.
+     */
+    @Volatile
+    var recording: TasmeeRecording? = null
 
     /** What the native engine reports after a chunk, on the decoder thread. */
     private val events = object : TasmeeNative.Events {
         override fun onPartial(text: String) {
             Log.d(TAG, "partial: $text")
-            main.post { this@TasmeeEngine.onPartial(text) }
+            val rec = hearing
+            val at = rec?.samples ?: 0L
+            main.post {
+                rec?.eventSample = at
+                this@TasmeeEngine.onPartial(text)
+            }
         }
 
         override fun onFinal(text: String) {
             Log.i(TAG, "final: $text")
-            main.post { this@TasmeeEngine.onFinal(text) }
+            val rec = hearing
+            val at = rec?.samples ?: 0L
+            rec?.markTakeEnd()
+            main.post {
+                rec?.eventSample = at
+                this@TasmeeEngine.onFinal(text)
+            }
         }
 
         override fun onLevel(level: Float, speech: Boolean) = levels.post(level, speech)
@@ -168,11 +188,16 @@ class TasmeeEngine(
         val queue = Channel<FloatArray>(Channel.UNLIMITED)
         val lastSource = source
         val lastDecoding = decoding
+        val rec = recording
         decoding = scope.launch(decoder) {
             lastDecoding?.join()
+            hearing = rec
             val native = load()
             if (native == 0L) return@launch fail("model-load-failed")
-            for (chunk in queue) TasmeeNative.engineFeed(native, chunk, chunk.size, events)
+            for (chunk in queue) {
+                rec?.append(chunk)
+                TasmeeNative.engineFeed(native, chunk, chunk.size, events)
+            }
             // The source closed: what was still being heard is the last final.
             TasmeeNative.engineEnd(native, events)
         }

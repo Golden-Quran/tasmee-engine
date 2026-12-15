@@ -299,6 +299,23 @@ static void links_free(links_t *links) {
     links->n = 0;
 }
 
+/* Every word of the ayah has a verdict and none is against it: the ayah was read, whatever
+ * came after it. */
+static bool read_whole(const tsm_ayah_result *r) {
+    if (!tsm_result_finished(r)) return false;
+    for (int i = 0; i < r->n_words; i++)
+        if (!said(r->words[i].grade)) return false;
+    return true;
+}
+
+/* A later link: the ayah from its first word, or from its second when the first went
+ * unheard. A reciter who joins two ayat gives the first word of the second no onset of its
+ * own, and a short one (عَنِ after يَتَسَاءَلُونَ) is then heard a consonant short. */
+static bool follows_on(const tsm_ayah_result *r) {
+    if (!tsm_result_anchored(r)) return false;
+    return tsm_result_starts_at_first_word(r) || (r->n_words > 1 && said(r->words[1].grade));
+}
+
 static bool accepts(accept_t accept, const tsm_ayah_result *r) {
     switch (accept) {
     case ACCEPT_ANCHORED: return tsm_result_anchored(r);
@@ -320,16 +337,20 @@ static bool accepts(accept_t accept, const tsm_ayah_result *r) {
  * nobody recognizes is let go when short and otherwise counted against the segment, so a
  * long unmatched tail cannot get the words before it marked. Empty when not even the first
  * link holds.
+ *
+ * run_on is the reading for a take that went on past an ayah into audio the model heard
+ * badly: an ayah read whole is kept whatever its remainder, and the ayah after it may start
+ * at its second word (see follows_on).
  */
 static links_t chain(tsm_lane *lane, const tsm_session *session, int sura, int ayah_idx, int from, const tsm_cp *heard,
-                     int n_heard, bool judge_tail, accept_t accept) {
+                     int n_heard, bool judge_tail, accept_t accept, bool run_on) {
     links_t links = {NULL, 0};
     int idx = ayah_idx, start = from;
     tsm_ayah_result *result = grade(lane, sura, &session->ayahs[idx], start, heard, n_heard, judge_tail);
     if (!result) return links;
     for (;;) {
-        bool holds = links.n == 0 ? accepts(accept, result) : accepts(ACCEPT_ANCHORED_FIRST, result);
-        if (!holds) break;
+        /* A later link was held to its own rule before it became `result`. */
+        if (links.n == 0 && !accepts(accept, result)) break;
         int next_idx = idx + 1;
         tsm_ayah_result *next = NULL;
         if (tsm_result_finished(result) && result->remainder_length > 0 && next_idx < session->n) {
@@ -338,12 +359,16 @@ static links_t chain(tsm_lane *lane, const tsm_session *session, int sura, int a
                     result->heard_len - result->remainder_start, &handed);
             next = grade(lane, sura, &session->ayahs[next_idx], 0, handed.p, handed.n, judge_tail);
             tsm_buf_free(&handed);
-            if (next && !accepts(ACCEPT_ANCHORED_FIRST, next)) {
+            /* Only an ayah read whole lets the next one start a word late: where it has a
+             * word against it, that word may have taken the head of the next ayah for its
+             * own, and the next ayah's first word would be marked for it. */
+            if (next && !(run_on && read_whole(result) ? follows_on(next) : accepts(ACCEPT_ANCHORED_FIRST, next))) {
                 tsm_ayah_result_free(next);
                 next = NULL;
             }
         }
-        if (!next && result->remainder_length > REMAINDER_SLACK && !tsm_result_anchored_with_remainder(result)) break;
+        if (!next && result->remainder_length > REMAINDER_SLACK && !tsm_result_anchored_with_remainder(result) &&
+            !(run_on && read_whole(result))) break;
         links.v = tsm_xrealloc(links.v, ((size_t)links.n + 1) * sizeof(link_t));
         links.v[links.n].ayah_idx = idx;
         links.v[links.n].from = start;
@@ -458,9 +483,13 @@ static void set_carry(tsm_lane *lane, const tsm_cp *s, int n) {
 /*
  * Write every link of a chain onto the session. Only the last link can carry a tentative
  * tail: the ones before it were finished by the reciter going on to the next ayah.
+ *
+ * rest receives what a final leaves past the last ayah it finished when that is too long to
+ * carry: more recitation that did not follow on as a link, for judge_text to take as a
+ * segment of its own.
  */
 static tsm_outcome apply(tsm_lane *lane, tsm_session *session, int sura, links_t *links, bool is_final,
-                         bool tentative_tail) {
+                         bool tentative_tail, tsm_buf *rest) {
     for (int i = 0; i < links->n; i++)
         apply_one(lane, session, sura, links->v[i].ayah_idx, links->v[i].from, links->v[i].result, is_final,
                   tentative_tail && i == links->n - 1);
@@ -486,6 +515,7 @@ static tsm_outcome apply(tsm_lane *lane, tsm_session *session, int sura, links_t
             tsm_buf handed = {0};
             hand_on(lane, sura, &session->ayahs[last_idx], &session->ayahs[last_idx + 1], remainder, n_remainder, &handed);
             set_carry(lane, handed.p ? handed.p : remainder, handed.n);
+            if (lane->carry.n == 0) tsm_buf_set(rest, handed.p, handed.n);
             tsm_buf_free(&handed);
         } else {
             set_carry(lane, remainder, n_remainder);
@@ -516,21 +546,22 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
      * quiet, so a bad verdict on the word they just said is withheld. */
     bool tentative_tail = judge_tail && !is_final;
     tsm_outcome out = TSM_OUTCOME_UNCHANGED;
+    tsm_buf rest = {0};
 
     /* 1. Continue from where the last final left off. */
-    links_t links = chain(lane, session, sura, ayah_idx, from, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED);
+    links_t links = chain(lane, session, sura, ayah_idx, from, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED, false);
     if (links.n > 0) {
         if (is_final) close_last_word(session, &links);
-        out = apply(lane, session, sura, &links, is_final, tentative_tail);
+        out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);
         goto done;
     }
 
     /* 2. Re-read from the top of the ayah. */
     if (from > 0) {
-        links = chain(lane, session, sura, ayah_idx, 0, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED_FIRST);
+        links = chain(lane, session, sura, ayah_idx, 0, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED_FIRST, false);
         if (links.n > 0) {
             if (is_final) close_last_word(session, &links);
-            out = apply(lane, session, sura, &links, is_final, tentative_tail);
+            out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);
             goto done;
         }
     }
@@ -542,7 +573,7 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
      *    the stronger anchor. */
     int next = ayah_idx + 1;
     if (is_final && next < session->n) {
-        links = chain(lane, session, sura, next, 0, heard.p, heard.n, true, ACCEPT_STRONG_FIRST);
+        links = chain(lane, session, sura, next, 0, heard.p, heard.n, true, ACCEPT_STRONG_FIRST, false);
         if (links.n > 0) {
             tsm_ayah *current = &session->ayahs[ayah_idx];
             /* The segment may hold words of this ayah too, said before the reciter moved
@@ -562,12 +593,24 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
                 }
             }
             current->complete = true;
-            out = apply(lane, session, sura, &links, true, false);
+            out = apply(lane, session, sura, &links, true, false, &rest);
             goto done;
         }
     }
 
-    /* 4. Noise. The page stays as it is. */
+    /* 4. Ran on past the end of this ayah into something no reading above places: the next
+     *    ayah heard from its second word, or not recognized at all. The model is trained on
+     *    single ayat and hears the head of a joined one badly, so the ayah that was read
+     *    whole keeps its verdict whatever came after it. Last, because it lets a tail go
+     *    that every reading above counts against the segment. */
+    links = chain(lane, session, sura, ayah_idx, from, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED, true);
+    if (links.n > 0) {
+        if (is_final) close_last_word(session, &links);
+        out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);
+        goto done;
+    }
+
+    /* 5. Noise. The page stays as it is. */
     if (lane->log && lane->debug && is_final) {
         line_t l = {0};
         line_fmt(&l, "phoneme segment dropped at %d:%d from=%d: \"", sura, session->ayahs[ayah_idx].number, from);
@@ -577,6 +620,15 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
     }
 
 done:
+    /* A take that ran on: the reciter went on past an ayah this segment finished, and the
+     * rest did not start where a link must. It is no less a recitation for that: it gets
+     * every reading a segment of its own would, from the ayah the session is now on. Losing
+     * it left the session an ayah or more behind the reciter, with nothing after it placed. */
+    if (rest.n > 0) {
+        int at = tsm_session_first_incomplete_index(session);
+        if (at >= 0) judge_text(lane, session, sura, at, rest.p, rest.n, true, judge_tail);
+    }
+    tsm_buf_free(&rest);
     tsm_buf_free(&heard);
     return out;
 }

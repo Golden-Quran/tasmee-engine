@@ -236,6 +236,62 @@ static tsm_grade grade_read_as(const tsm_table *table, int es, int ea, int ss, i
 }
 
 /*
+ * A take that runs on. The model is trained on single ayat, and of an ayah joined to the
+ * one before it it hears the head badly or not at all. The ayah that was read whole keeps
+ * its verdict. 0.4.0 dropped the whole segment for the tail nobody recognized: the session
+ * stayed on an ayah the page had shown as read, and the next final wrote it off as unsaid.
+ */
+static void test_lane_run_on(const tsm_table *table) {
+    tsm_span first, second;
+    CHECK(tsm_table_get(table, 36, 8, &first) && tsm_table_get(table, 36, 9, &second));
+    tsm_lane *lane = tsm_lane_new(tsm_table_spans, (void *)table);
+
+    /* 36:8, then 36:9 from its second word. */
+    tsm_buf heard = {0};
+    tsm_buf_append(&heard, first.phonemes, first.n);
+    tsm_buf_append(&heard, second.phonemes + second.cuts[0], second.n - second.cuts[0]);
+    for (int is_final = 0; is_final <= 1; is_final++) {
+        tsm_session *s = tsm_session_of(tsm_table_spans, (void *)table, 36, 8, 10);
+        tsm_lane_reset(lane);
+        CHECK(s->n == 3);
+        CHECK(tsm_lane_judge(lane, s, 36, heard.p, heard.n, is_final, true) == TSM_OUTCOME_GRADED);
+        CHECK(s->ayahs[0].complete && s->ayahs[1].complete && tsm_session_current_ayah_index(s) == 2);
+        for (int w = 0; w < s->ayahs[0].n_words; w++) CHECK(s->ayahs[0].words[w].status == TSM_WORD_CORRECT);
+        CHECK(s->ayahs[1].words[0].status == TSM_WORD_WRONG && s->ayahs[1].words[1].status == TSM_WORD_CORRECT);
+        tsm_session_free(s);
+    }
+
+    /* 36:8, then a sound that is no ayah's: 36:9 backwards. */
+    heard.n = 0;
+    tsm_buf_append(&heard, first.phonemes, first.n);
+    for (int i = second.n - 1; i >= 0; i--) tsm_buf_push(&heard, second.phonemes[i]);
+    tsm_session *s = tsm_session_of(tsm_table_spans, (void *)table, 36, 8, 10);
+    tsm_lane_reset(lane);
+    CHECK(tsm_lane_judge(lane, s, 36, heard.p, heard.n, true, true) == TSM_OUTCOME_GRADED);
+    CHECK(s->ayahs[0].complete && tsm_session_current_ayah_index(s) == 1);
+    for (int w = 0; w < s->ayahs[0].n_words; w++) CHECK(s->ayahs[0].words[w].status == TSM_WORD_CORRECT);
+    for (int w = 0; w < s->ayahs[1].n_words; w++) CHECK(s->ayahs[1].words[w].status != TSM_WORD_WRONG);
+    tsm_session_free(s);
+
+    /* An ayah with a word against it gets no such leave: the reciter who skips the end of
+     * 1:4 and goes on is read as before, 1:5 from its first word. */
+    tsm_span four, five;
+    CHECK(tsm_table_get(table, 1, 4, &four) && tsm_table_get(table, 1, 5, &five));
+    heard.n = 0;
+    tsm_buf_append(&heard, four.phonemes, four.cuts[0]);
+    tsm_buf_append(&heard, five.phonemes, five.n);
+    s = tsm_session_of(tsm_table_spans, (void *)table, 1, 4, 5);
+    tsm_lane_reset(lane);
+    CHECK(tsm_lane_judge(lane, s, 1, heard.p, heard.n, true, true) == TSM_OUTCOME_GRADED);
+    CHECK(s->ayahs[0].words[0].status == TSM_WORD_CORRECT && s->ayahs[0].words[1].status == TSM_WORD_WRONG &&
+          s->ayahs[0].words[2].status == TSM_WORD_WRONG && s->ayahs[1].words[0].status == TSM_WORD_CORRECT &&
+          s->ayahs[1].words[3].status == TSM_WORD_CORRECT);
+    tsm_session_free(s);
+    tsm_lane_free(lane);
+    tsm_buf_free(&heard);
+}
+
+/*
  * A و or ف added, left out or swapped at the head of a word: the slip between ayat that
  * differ in nothing else. Each pair below is two such ayat, one read where the other is.
  */
@@ -1147,6 +1203,7 @@ int main(void) {
     test_text();
     test_lane_switches(table);
     test_lane_last_word(table);
+    test_lane_run_on(table);
     test_conjunction(table);
     test_madd_held(table);
     test_locator_small();

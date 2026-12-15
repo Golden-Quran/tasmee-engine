@@ -221,6 +221,30 @@ static void test_quiet_opening(const tsm_model *m, const float *pcm) {
     tsm_engine_free(e);
 }
 
+/* Ten seconds of voice with no pause in them. The gate's floor then holds nothing but
+ * voice and takes its quietest for the room: 0.4.0 ended the take 4.7 s in, inside the
+ * sound, and what was said across the cut was heard as two broken halves. The take closes
+ * when the voice does. */
+static void test_held_voice(const tsm_model *m, const float *pcm) {
+    tsm_engine *e = tsm_engine_new(m);
+    int partials = 0, finals = 0;
+    for (int i = 0; i < 152; i++) {
+        /* As test_quiet_opening up to its first text, half a second of pause, the sound
+         * again without a break, and at last the quiet. */
+        const int chunk = i < 3 ? i : i < 28 ? i - 3 : i < 140 ? (i - 28) % 20 : 20 + (i - 140) % 10;
+        tsm_engine_feed(e, pcm + chunk * 1600, 1600);
+        tsm_event ev;
+        while (tsm_engine_poll(e, &ev)) {
+            if (ev.kind == TSM_EVENT_PARTIAL) partials++;
+            if (ev.kind == TSM_EVENT_FINAL) finals++;
+            CHECK(ev.kind != TSM_EVENT_ERROR);
+        }
+        if (i == 139) CHECK(partials > 0 && finals == 0);
+    }
+    CHECK(finals == 1);
+    tsm_engine_free(e);
+}
+
 static void test_damage(const char *path, const float *pcm) {
     FILE *f = fopen(path, "rb");
     fseek(f, 0, SEEK_END);
@@ -280,6 +304,7 @@ int main(void) {
     test_determinism(m, pcm, n);
     test_takes(m, pcm, n);
     test_quiet_opening(m, pcm);
+    test_held_voice(m, pcm);
     test_damage(MODEL_PATH, pcm);
     free(pcm);
     tsm_model_free(m);

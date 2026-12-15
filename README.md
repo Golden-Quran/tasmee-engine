@@ -72,6 +72,38 @@ build/tsm_score Sources/TasmeeEngine/Model/tasmee/model.tsm \
 
 Every failing case is printed, then the scores.
 
+### Tajweed score
+
+`c/tools/tsm_tajweed.c` asks a third thing: when an ordinary reader breaks a rule of tajweed,
+does the engine hear it? Its clips are 1,505 people, children among them, reading the end of
+5:109 (قالوا لا علم لنا إنك أنت علام الغيوب), with what a hafiz heard marked by hand: on all of
+them whether the ghunnah of إنّك and the ikhfa of أنت were said, and on 159 also the length of
+every madd and the qalqalah of الغيوب ([obadx/qdat](https://huggingface.co/datasets/obadx/qdat),
+MIT, and [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench), Apache-2.0).
+"Heard" means the model wrote the mistake itself at that spot.
+
+| users-e29 | Said wrong | Heard | Heard where it was said right | Score (0 to 100) |
+|---|---|---|---|---|
+| Natural madd cut short | 13 | 15.4% | 0.8% of 623 | 19.8 |
+| Ghunnah left out | 298 | 0.7% | 0.0% of 1,206 | 7.3 |
+| Ikhfa left out | 717 | 0.0% | 0.0% of 787 | 0.0 |
+| Qalqalah left out | 58 | 0.0% | 0.0% of 101 | 0.0 |
+| **Tajweed score** (the mean) | | | | **6.8** |
+
+The engine does not grade tajweed yet, and this is why: the model writes the ghunnah, the
+ikhfa and the madd as the mushaf has them, whatever was said, and has no sign for qalqalah.
+The madd it writes is off by 0.72 counts on the munfasil and 0.97 at the stop, close to what
+always writing 4 gives (0.72 and 0.99). The grader marks 3.9% of these readers' words (adults 3.4%, children
+under 13 8.8%), for letters, not for the rules above. The marks are one person's ear: on the
+159 clips marked twice, the two disagree on the ghunnah of 9% and the ikhfa of 17%. One ayah,
+and nothing on heavy and light letters.
+
+```bash
+tools/fetch_tajweed.sh                    # the clips, once (870 MB); needs curl, duckdb and ffmpeg
+build/tsm_tajweed Sources/TasmeeEngine/Model/tasmee/model.tsm \
+    Sources/TasmeeEngine/Resources/tasmee/word_spans.json tools/data/tajweed
+```
+
 ## In our apps
 
 The Golden Quran apps keep a copy of the engine in their own repositories:

@@ -145,7 +145,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.Golden-Quran:tasmee-engine:0.3.7")   // code, data and model
+    implementation("com.github.Golden-Quran:tasmee-engine:0.4.0")   // code, data and model
 }
 android {
     // Keep the model stored, so it is read straight out of the APK.
@@ -202,7 +202,7 @@ cp build-jni/libtasmee.* path/to/app/src/test/jniLibs/
 Swift Package Manager, iOS 15+ (and macOS 12+):
 
 ```swift
-.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.3.7")
+.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.4.0")
 // target: .product(name: "TasmeeEngine", package: "tasmee-engine")
 ```
 

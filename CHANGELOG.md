@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0
+
 - `tools/tsm_tajweed` and `tools/fetch_tajweed.sh`: a score of the tajweed mistakes heard, on
   1,505 hand-marked clips of ordinary readers (README, "Tajweed score"). Nothing in the engine
   changes; it scores 6.8 of 100, the starting point for grading tajweed.

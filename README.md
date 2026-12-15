@@ -51,15 +51,18 @@ reciter then slipped into the similar ayah, so that one word is a known mistake 
 | users-e29 | Result |
 |---|---|
 | Sound error on correct recitation (symbols of the phoneme script) | 0.89% |
-| Correct recitations with any word marked | 2.0% (0.4% of words) |
-| Mistakes pointed to (that word marked, no other) | 78.3% of 1,670 |
-| the mistake is the ayah's first / a middle / its last word | 41.8% / 80.9% / 90.9% |
-| Agreement between words marked and words mistaken (0 to 100) | 85.9 |
+| Correct recitations with any word marked | 2.6% (0.6% of words) |
+| Mistakes pointed to (that word marked, no other) | 86.2% of 1,670 |
+| the mistake is the ayah's first / a middle / its last word | 74.4% / 86.0% / 90.8% |
+| Agreement between words marked and words mistaken (0 to 100) | 90.7 |
 
-Most misses are the grader's, the same for every reciter: a و or ف added or dropped at the
-start of a word is forgiven, and a three-word ayah with one word wrong is too short to place.
-(0.3.5 pointed to 69.0%: it never marked a wrong last word of a session.) It says nothing
-about slips that are not Quranic words, madd length, ghunnah or qalqalah.
+Most misses are the grader's, the same for every reciter: a و or ف left out of the first word
+of a take is forgiven (a take that starts late loses it the same way), and a three-word ayah
+with one word wrong is too short to place. (0.3.5 pointed to 69.0%: it never marked a wrong
+last word of a session; 0.3.6 to 78.3%: it forgave a و or ف added, left out or swapped at the
+head of a word.) Five of the six recitations marked since 0.3.6 are one reciter's, whose
+files are cut from live prayer and open on the sound before the ayah. It says nothing about
+slips that are not Quranic words, madd length, ghunnah or qalqalah.
 
 ```bash
 tools/fetch_bench.sh build/tsm_score      # the audio, once; needs curl and ffmpeg

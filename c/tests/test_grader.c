@@ -224,6 +224,38 @@ static void test_lane_last_word(const tsm_table *table) {
     tsm_buf_free(&heard);
 }
 
+/* The grade of word `w` when ayah `said` is read where `expected` is. */
+static tsm_grade grade_read_as(const tsm_table *table, int es, int ea, int ss, int sa, int w) {
+    tsm_span expected, said;
+    CHECK(tsm_table_get(table, es, ea, &expected) && tsm_table_get(table, ss, sa, &said));
+    tsm_ayah_result *r = tsm_matcher_grade(expected.phonemes, expected.n, expected.cuts, expected.n_cuts,
+                                           said.phonemes, said.n, true, NULL, 0);
+    tsm_grade g = r->words[w].grade;
+    tsm_ayah_result_free(r);
+    return g;
+}
+
+/*
+ * A و or ف added, left out or swapped at the head of a word: the slip between ayat that
+ * differ in nothing else. Each pair below is two such ayat, one read where the other is.
+ */
+static void test_conjunction(const tsm_table *table) {
+    /* Added at the start of the take: فَإِنَّكَ (30:52) for إِنَّكَ (27:80). */
+    CHECK(grade_read_as(table, 27, 80, 30, 52, 0) == TSM_GRADE_WRONG);
+    /* Left out there, a take that starts late loses it the same way: not marked. */
+    CHECK(grade_read_as(table, 30, 52, 27, 80, 0) != TSM_GRADE_WRONG);
+    /* One for the other: وَأُلۡقِيَ (7:120) for فَأُلۡقِيَ (26:46), and back. */
+    CHECK(grade_read_as(table, 26, 46, 7, 120, 0) == TSM_GRADE_WRONG);
+    CHECK(grade_read_as(table, 7, 120, 26, 46, 0) == TSM_GRADE_WRONG);
+    /* In the middle of a take, both ways: قَالَ إِنَّكَ (7:15) and قَالَ فَإِنَّكَ (15:37). */
+    CHECK(grade_read_as(table, 15, 37, 7, 15, 1) == TSM_GRADE_WRONG);
+    CHECK(grade_read_as(table, 7, 15, 15, 37, 1) == TSM_GRADE_WRONG);
+    /* Read as written, nothing is marked. */
+    static const int own[][2] = {{27, 80}, {30, 52}, {26, 46}, {7, 120}, {15, 37}, {7, 15}};
+    for (size_t i = 0; i < sizeof own / sizeof own[0]; i++)
+        for (int w = 0; w < 2; w++) CHECK(grade_read_as(table, own[i][0], own[i][1], own[i][0], own[i][1], w) == TSM_GRADE_CORRECT);
+}
+
 static void test_lane_switches(const tsm_table *table) {
     tsm_lane *lane = tsm_lane_new(tsm_table_spans, (void *)table);
     tsm_session *s = tsm_session_of(tsm_table_spans, (void *)table, 1, 2, 3);
@@ -972,6 +1004,7 @@ int main(void) {
     test_text();
     test_lane_switches(table);
     test_lane_last_word(table);
+    test_conjunction(table);
     test_locator_small();
     test_locator_whole_mushaf();
     test_vectors(table);

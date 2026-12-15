@@ -192,10 +192,61 @@ static bool still_noon_before_waw(const tsm_cp *s, int n, int at) {
     return s[at] == 0x0646 && at + 1 < n && s[at + 1] == 0x0648;
 }
 
+static bool is_conjunction(tsm_cp c) { return c == 0x0648 || c == 0x0641; }
+
+static bool unsure_at(const tsm_cp *heard, int n_heard, const tsm_skel *h, int at) {
+    const int after = h->idx[at] + 1;
+    return after < n_heard && heard[after] == UNSURE;
+}
+
+/*
+ * A و or ف with a fatha at the head of a word is a word of its own ("and", "so"). Said where
+ * the ayah has none, left out, or one said for the other, it is the slip into a similar ayah
+ * (وَإِنَّ for إِنَّ, فَأُلۡقِيَ for وَأُلۡقِيَ). The share test forgives one in any word of four
+ * consonants, and never sees a letter that was added.
+ *
+ * prev is the heard consonant the word before last landed on (-1 at the start of what was
+ * heard). One stray consonant directly before the word is all that counts: more is a run-up
+ * or another word, and those have their own rules. A letter the model was not sure of does
+ * not count. Nor does one left out where the heard text begins: a take that starts late, or
+ * a run-up taken off, loses it the same way and may leave any sound in its place, so there
+ * only the other of the two counts.
+ *
+ * The letters are read from the text, not the skeleton, which folds a long vowel into its
+ * consonant and a run into one position.
+ */
+static bool conjunction_slip(const tsm_cp *expected, int n_expected, const tsm_cp *heard, int n_heard,
+                             const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi, int prev) {
+    const int at = land[lo];
+    if (at >= 0 && at < h->n && e->s[lo] == h->s[at]) {
+        /* Added: the word is whole, and one و or ف stands before it. */
+        const int stray = at - 1;
+        return stray >= 0 && stray == prev + 1 && is_conjunction(heard[h->idx[stray]]) &&
+               !unsure_at(heard, n_heard, h, stray) && vowel_after(heard, n_heard, h->idx[stray]) == FATHA;
+    }
+    const tsm_cp own = expected[e->idx[lo]];
+    if (at >= 0 || hi <= lo || !is_conjunction(own) || vowel_after(expected, n_expected, e->idx[lo]) != FATHA) return false;
+    const int next = land[lo + 1];
+    if (next < 0 || next >= h->n || e->s[lo + 1] != h->s[next]) return false;
+    /* It may be there after all, inside the run the skeleton made one position of. */
+    for (int i = prev < 0 ? 0 : h->idx[prev]; i < h->idx[next]; i++)
+        if (heard[i] == own) return false;
+    if (next - prev - 1 == 1) {
+        /* One other letter said in its place. */
+        const tsm_cp other = heard[h->idx[next - 1]];
+        if (unsure_at(heard, n_heard, h, next - 1) || is_long(other)) return false;
+        return prev >= 0 || is_conjunction(other);
+    }
+    /* Left out: the rest of the word follows the word before. */
+    return next - prev - 1 == 0 && next > 0;
+}
+
 tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp *heard, int n_heard,
-                            const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi) {
+                            const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi, int prev) {
     int matched = 0, total = 0, madd_dropped = 0;
     bool harakat = false, madd = false;
+
+    if (conjunction_slip(expected, n_expected, heard, n_heard, e, h, land, lo, hi, prev)) return TSM_GRADE_WRONG;
 
     /* Position by position, pairing each expected consonant with the heard consonant the
      * alignment matched it to. Comparing the two word SLICES looks simpler and is wrong: a

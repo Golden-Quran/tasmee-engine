@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Grading: a و or ف with a fatha at the head of a word (وَ "and", فَ "so") is now part of the
+  word. Said where the ayah has none, left out, or one said for the other, the word is WRONG;
+  before, any word of four consonants passed with one missing, and an added letter was never
+  looked at. Not marked: one left out of the first word of a take (a take that starts late
+  loses it the same way), and a letter the model was not sure of. `tsm_score`: mistakes
+  pointed to 78.3% -> 86.2% (first word 41.8% -> 74.4%, middle 80.9% -> 86.0%); correct
+  recitations with a word marked 22 -> 28 of 1,075. On 1,446 held-out user clips 17 more
+  words are WRONG (589 -> 603 marked), 14 of them a first word heard with another و or ف than
+  the ayah's. Three stored grader vectors changed (25 lines): an added ف, a و left out
+  mid-take, and a و before a word of a repeated phrase.
+
 ## 0.3.6
 
 - Grading: a wrong last word of a session is now marked WRONG. When a final matched every

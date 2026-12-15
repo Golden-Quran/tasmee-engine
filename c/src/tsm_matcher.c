@@ -454,6 +454,8 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
             }
         }
         tsm_heard_slice(&h, n_heard, prev_last, slot_end, &word->heard_from, &word->heard_to);
+        /* The first word looks at the whole of what was heard before it. */
+        const int prev = w == 0 ? -1 : prev_last;
         if (last_land[w] >= 0) prev_last = last_land[w];
 
         tsm_grade grade;
@@ -468,7 +470,7 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
         } else if (word->heard_from == word->heard_to) {
             grade = TSM_GRADE_SKIPPED;
         } else {
-            grade = tsm_align_compare(expected, n_expected, heard, n_heard, &e, &h, land, lo, hi);
+            grade = tsm_align_compare(expected, n_expected, heard, n_heard, &e, &h, land, lo, hi, prev);
             /* The segment ends inside this word: a pause for breath, or the one consonant
              * two words share. Not a wrong word: it stays open, and the lane carries what
              * was heard of it into the next segment. */

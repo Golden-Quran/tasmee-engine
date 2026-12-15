@@ -72,7 +72,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.Golden-Quran:tasmee-engine:0.3.4")   // code, data and model
+    implementation("com.github.Golden-Quran:tasmee-engine:0.3.5")   // code, data and model
 }
 android {
     // Keep the model stored, so it is read straight out of the APK.
@@ -157,7 +157,7 @@ final class Reciting: TasmeeCheckerDelegate {
 ```
 
 The Swift API mirrors the Android one type for type (`TasmeeEngine`, `TasmeePhonemeLane`,
-`TasmeePhonemeMatcher`, `TasmeeAyahLocator`, ...); both call the same C code.
+`TasmeePhonemeMatcher`, `TasmeeAyahLocator`, `TasmeeRecording`, ...); both call the same C code.
 On iOS the engine sets the audio session to `.record` while listening and releases it on stop.
 
 ## C

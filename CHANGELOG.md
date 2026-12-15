@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.3.5
+
+- iOS/macOS: `TasmeeEngine.recording` and `TasmeeRecording`, as on Android since 0.3.3: the
+  engine keeps what it hears in a file of the app's choosing (16 kHz mono 16-bit PCM, across
+  runs), `eventSample` says where the partial or final being delivered was heard (read it inside
+  the callback), every final ends a take (`takeEnds()`), and `wav(from:to:)` cuts a WAV. Off
+  unless set; nothing is sent anywhere. No change on Android.
+
 ## 0.3.4
 
 - New model `users-e29`: `users-e27` trained two more epochs (28-29) on Tarteel user clips

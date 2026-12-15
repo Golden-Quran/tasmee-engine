@@ -14,5 +14,5 @@ You may use the model in any app, free or paid, and change or retrain it, provid
 As we read CC BY-SA 4.0, shipping the unchanged model inside an app is a collection, not an
 adaptation: the app's own code keeps its own licence.
 
-The code of this repository is licensed separately, under the Apache License 2.0 ([LICENSE](LICENSE)).
+The code of this repository is licensed separately: it is public domain under the Unlicense ([LICENSE](LICENSE)).
 `tokens.txt` and `word_spans.json` are data derived from the Tanzil Quran text (CC BY 3.0, see NOTICE).

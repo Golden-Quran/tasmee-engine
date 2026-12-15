@@ -124,6 +124,7 @@ void tsm_session_mark(tsm_session *s, tsm_word_ref ref, const tsm_cp *spoken, in
     tsm_word *w = &s->ayahs[ref.ayah_idx].words[ref.word_idx];
     tsm_word_set_spoken(w, spoken, n);
     w->status = status;
+    w->reason = TSM_REASON_NONE;
 }
 
 /* Pass over the word at ref ungraded: it was never heard. */
@@ -131,6 +132,7 @@ void tsm_session_exclude(tsm_session *s, tsm_word_ref ref) {
     tsm_word *w = &s->ayahs[ref.ayah_idx].words[ref.word_idx];
     tsm_word_set_spoken(w, NULL, 0);
     w->status = TSM_WORD_CORRECT;
+    w->reason = TSM_REASON_NONE;
     w->excluded = true;
 }
 

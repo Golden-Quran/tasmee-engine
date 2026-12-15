@@ -13,8 +13,8 @@
 #define UNSURE 0x0640
 
 static bool is_vowel(tsm_cp c) { return c == FATHA || c == DAMMA || c == KASRA; }
-/* Tajweed-only marks: qalqalah, the two small positional signs, and UNSURE. */
-static bool is_dropped(tsm_cp c) { return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640; }
+/* Tajweed-only marks: qalqalah, the two small positional signs, UNSURE, and no ghunnah. */
+static bool is_dropped(tsm_cp c) { return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640 || c == TSM_NO_GHUNNAH; }
 /* The long-vowel letters of the phoneme script: a madd, never a consonant. */
 static bool is_long(tsm_cp c) { return c == 0x0627 || c == 0x06E6 || c == 0x06E5; }
 
@@ -242,9 +242,11 @@ static bool conjunction_slip(const tsm_cp *expected, int n_expected, const tsm_c
 }
 
 tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp *heard, int n_heard,
-                            const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi, int prev) {
+                            const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi, int prev,
+                            tsm_reason *why) {
     int matched = 0, total = 0, madd_dropped = 0;
-    bool harakat = false, madd = false;
+    bool harakat = false, madd = false, cut_short = false, no_ghunnah = false;
+    *why = TSM_REASON_NONE;
 
     if (conjunction_slip(expected, n_expected, heard, n_heard, e, h, land, lo, hi, prev)) return TSM_GRADE_WRONG;
 
@@ -280,16 +282,36 @@ tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp
          * next ayah a mistake, where the table has the stop. */
         bool joined = ev == 0 && k == hi && hi == e->n - 1;
         if (hv != 0 && ev != hv && !joined) harakat = true;
-        if (madd_run(expected, n_expected, e->idx[k]) != madd_run(heard, n_heard, h->idx[at])) madd = true;
+        const int want = madd_run(expected, n_expected, e->idx[k]), got = madd_run(heard, n_heard, h->idx[at]);
+        if (want != got) madd = true;
+        /* Muttasil (5) and lazim (6): no reading of Hafs holds them for less than four
+         * counts. A run of three is a madd the engine measured as held no longer than a
+         * natural one (tsm_script_convert_held). */
+        if (want >= 5 && got == 3) cut_short = true;
+        /* A doubled noon or meem always has its ghunnah. TSM_NO_GHUNNAH after it: it was
+         * measured as held too briefly for one. */
+        const int el = e->idx[k], hl = h->idx[at];
+        if ((expected[el] == 0x0646 || expected[el] == 0x0645) && el + 1 < n_expected && expected[el + 1] == expected[el] &&
+            hl + 2 < n_heard && heard[hl] == expected[el] && heard[hl + 1] == heard[hl] && heard[hl + 2] == TSM_NO_GHUNNAH) no_ghunnah = true;
     }
 
     /* A madd not said at all is a vowel cut short, not another word: in Hafs that is a clear
-     * mistake whatever its length, unlike a madd held 2 counts for 4, which stays MADD. A
-     * word of only its madd and one letter would otherwise fail the share test as WRONG. */
-    if (madd_dropped > 0 && matched + madd_dropped == total) return TSM_GRADE_HARAKAT;
+     * mistake whatever its length. So is a muttasil or lazim madd held no longer than a
+     * natural one, and a doubled noon or meem said with no ghunnah. A munfasil, or a madd
+     * before a stop, held 2 counts for 4 is a reading and stays MADD, and so does a long madd
+     * the model itself wrote as natural: it does that to a fast reader's. A word of only its
+     * madd and one letter would otherwise fail the share test as WRONG. */
+    const tsm_reason reason = harakat ? TSM_REASON_VOWEL : madd_dropped > 0 || cut_short ? TSM_REASON_MADD : TSM_REASON_GHUNNAH;
+    if (madd_dropped > 0 && matched + madd_dropped == total) {
+        *why = reason;
+        return TSM_GRADE_HARAKAT;
+    }
     /* A word whose consonants mostly did not land is a different word. */
     if (total > 0 && (double)matched / total < 0.75) return TSM_GRADE_WRONG;
-    if (harakat || madd_dropped > 0) return TSM_GRADE_HARAKAT;
+    if (harakat || madd_dropped > 0 || cut_short || no_ghunnah) {
+        *why = reason;
+        return TSM_GRADE_HARAKAT;
+    }
     if (madd) return TSM_GRADE_MADD;
     return TSM_GRADE_CORRECT;
 }

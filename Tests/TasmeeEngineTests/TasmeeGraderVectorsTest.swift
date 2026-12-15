@@ -31,6 +31,29 @@ final class TasmeeGraderVectorsTest: XCTestCase {
         }
     }
 
+    func test_the_reason_of_a_harakat_word_reaches_the_session() throws {
+        // 5:109 as written, but for the engine's sign of no ghunnah after the noon of إِنَّكَ, word 11.
+        let table = try XCTUnwrap(TasmeePhonemeSpans.load())
+        let ayah = try XCTUnwrap(table["5:109"])
+        var said = Array(ayah.phonemes.unicodeScalars)
+        var at = ayah.cuts[10]
+        while !(said[at] == "ن" && said[at + 1] == "ن") { at += 1 }
+        said.insert("\u{06E1}", at: at + 2)
+        var text = String.UnicodeScalarView()
+        text.append(contentsOf: said)
+        let session = TrackedSession(TrackedSession.ayahs(sura: 5, from: 109, to: 109) { table["5:\($0)"] })
+        let lane = TasmeePhonemeLane(spans: { table["\($0):\($1)"] })
+        XCTAssertEqual(.graded, lane.judge(session, sura: 5, text: String(text), isFinal: true, judgeTail: true))
+        XCTAssertEqual(.harakat, session[0].words[11].status)
+        XCTAssertEqual(.ghunnah, session[0].words[11].reason)
+        XCTAssertEqual(MistakeReason.none, session[0].words[10].reason)
+        // Kept through a call that does not touch the word, cleared when it is marked by hand.
+        _ = lane.judge(session, sura: 5, text: String(text), isFinal: true, judgeTail: true)
+        XCTAssertEqual(.ghunnah, session[0].words[11].reason)
+        session.mark(WordRef(0, 11), spokenText: "", status: .correct)
+        XCTAssertEqual(MistakeReason.none, session[0].words[11].reason)
+    }
+
     func test_the_grader_reproduces_the_shared_vectors() throws {
         let table = try XCTUnwrap(TasmeePhonemeSpans.load())
         XCTAssertEqual(6236, table.count)

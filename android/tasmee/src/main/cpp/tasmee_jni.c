@@ -232,10 +232,11 @@ static void lane_log(void *ctx, int level, const char *line) {
 #define WORD_STATUS 7
 #define WORD_EXCLUDED 8
 #define WORD_TA_END 16
+#define WORD_REASON_SHIFT 5    /* two bits: tsm_reason */
 
 /*
  * One TasmeePhonemeLane.judge. meta is the session: { ayahs, then per ayah: number, complete,
- * words, one int per word (status | WORD_EXCLUDED | WORD_TA_END) }, rewritten in place with
+ * words, one int per word (status | WORD_EXCLUDED | WORD_TA_END | reason << WORD_REASON_SHIFT) }, rewritten in place with
  * what the lane decided. spoken_out, one slot per word in session order, gets the spoken text
  * of every word the lane wrote one for (the others stay null). carry[0] is the lane's carry,
  * in and out. Returns the Outcome's ordinal.
@@ -269,6 +270,7 @@ JNI(jint, laneJudge)(JNIEnv *env, jclass cls, jobject spans, jobjectArray carry,
             word->status = (tsm_word_status)(f & WORD_STATUS);
             word->excluded = (f & WORD_EXCLUDED) != 0;
             word->ta_end = (f & WORD_TA_END) != 0;
+            word->reason = (tsm_reason)((f >> WORD_REASON_SHIFT) & 3);
             word->spoken_len = -1;
         }
         at += 3 + n_words;
@@ -295,7 +297,8 @@ JNI(jint, laneJudge)(JNIEnv *env, jclass cls, jobject spans, jobjectArray carry,
             m[at + 1] = ayah->complete;
             for (int w = 0; w < ayah->n_words; w++, flat++) {
                 const tsm_word *word = &ayah->words[w];
-                m[at + 3 + w] = (jint)word->status | (word->excluded ? WORD_EXCLUDED : 0) | (word->ta_end ? WORD_TA_END : 0);
+                m[at + 3 + w] = (jint)word->status | (word->excluded ? WORD_EXCLUDED : 0) | (word->ta_end ? WORD_TA_END : 0) |
+                                ((jint)word->reason << WORD_REASON_SHIFT);
                 if (word->spoken_len < 0) continue;
                 jstring s = to_jstring(env, word->spoken, word->spoken_len);
                 (*env)->SetObjectArrayElement(env, spoken_out, flat, s);

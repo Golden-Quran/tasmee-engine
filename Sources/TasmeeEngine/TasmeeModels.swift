@@ -23,13 +23,27 @@ public enum WordMatchStatus: String, Sendable {
     case current = "CURRENT"
     /// Said right.
     case correct = "CORRECT"
-    /// The right word with a wrong short vowel, or a madd not said at all. A mistake.
+    /// The right word with a wrong short vowel, a madd not said at all, a muttasil or lazim
+    /// madd held no longer than a natural one, or a doubled noon or meem said with no ghunnah.
+    /// A mistake.
     case harakat = "HARAKAT"
     /// Something else was said, or the word was left out.
     case wrong = "WRONG"
 
     /// Not yet given a verdict: still ahead of, or under, the cursor.
     public var isUnjudged: Bool { self == .pending || self == .current }
+}
+
+/// Why a word is [WordMatchStatus.harakat]. What was heard shows only the first of them.
+public enum MistakeReason: Int, Sendable {
+    /// The word is not HARAKAT.
+    case none
+    /// A wrong short vowel: [TrackedWord.spokenText] has it.
+    case vowel
+    /// A madd not said at all, or a muttasil or lazim madd held no longer than a natural one.
+    case madd
+    /// A doubled noon or meem said with no ghunnah.
+    case ghunnah
 }
 
 public struct TrackedWord: Equatable, Sendable {
@@ -41,12 +55,16 @@ public struct TrackedWord: Equatable, Sendable {
     /// Before where a session started, mid-ayah. Carried as CORRECT so the grader passes over
     /// it, but an app should neither draw it as recited nor count it in a score.
     public var excluded: Bool
+    /// Why the word is HARAKAT; none for every other status.
+    public var reason: MistakeReason
 
-    public init(_ text: String = "", spokenText: String = "", status: WordMatchStatus = .pending, excluded: Bool = false) {
+    public init(_ text: String = "", spokenText: String = "", status: WordMatchStatus = .pending, excluded: Bool = false,
+                reason: MistakeReason = .none) {
         self.text = text
         self.spokenText = spokenText
         self.status = status
         self.excluded = excluded
+        self.reason = reason
     }
 }
 

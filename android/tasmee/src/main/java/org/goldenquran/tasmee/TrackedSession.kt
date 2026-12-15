@@ -59,14 +59,14 @@ class TrackedSession(ayahs: List<TrackedAyah>) {
     /** Mark the word at [ref] in place. */
     fun mark(ref: WordRef, spokenText: String, status: WordMatchStatus) {
         val words = ayahs[ref.ayahIdx].words.toMutableList()
-        words[ref.wordIdx] = words[ref.wordIdx].copy(spokenText = spokenText, status = status)
+        words[ref.wordIdx] = words[ref.wordIdx].copy(spokenText = spokenText, status = status, reason = MistakeReason.NONE)
         ayahs[ref.ayahIdx] = ayahs[ref.ayahIdx].copy(words = words)
     }
 
     /** Pass over the word at [ref] ungraded: it was never heard. See [TrackedWord.excluded]. */
     fun exclude(ref: WordRef) {
         val words = ayahs[ref.ayahIdx].words.toMutableList()
-        words[ref.wordIdx] = words[ref.wordIdx].copy(spokenText = "", status = WordMatchStatus.CORRECT, excluded = true)
+        words[ref.wordIdx] = words[ref.wordIdx].copy(spokenText = "", status = WordMatchStatus.CORRECT, excluded = true, reason = MistakeReason.NONE)
         ayahs[ref.ayahIdx] = ayahs[ref.ayahIdx].copy(words = words)
     }
 
@@ -154,7 +154,7 @@ class TrackedSession(ayahs: List<TrackedAyah>) {
 
     private fun setStatus(ayahIdx: Int, wordIdx: Int, status: WordMatchStatus) {
         val words = ayahs[ayahIdx].words.toMutableList()
-        words[wordIdx] = words[wordIdx].copy(status = status)
+        words[wordIdx] = words[wordIdx].copy(status = status, reason = MistakeReason.NONE)
         ayahs[ayahIdx] = ayahs[ayahIdx].copy(words = words)
     }
 

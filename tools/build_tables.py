@@ -57,7 +57,7 @@ def convert(tokens: str) -> str:
         elif c.isdigit():
             d = int(c)
             v = "aiu"[(d - 1) % 3]
-            out.append(VOWEL[v] + LONG[v] * (6 if d >= 7 else 4))
+            out.append(VOWEL[v] + LONG[v] * (6 if d >= 7 else 4 if d >= 4 else 5))  # lazim, free, muttasil
         elif c in ":~":
             out.append(out[-1][-1])
         elif c == "N":

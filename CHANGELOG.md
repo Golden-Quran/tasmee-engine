@@ -5,6 +5,40 @@
 - `tools/tsm_tajweed` and `tools/fetch_tajweed.sh`: a score of the tajweed mistakes heard, on
   1,505 hand-marked clips of ordinary readers (README, "Tajweed score"). Nothing in the engine
   changes; it scores 6.8 of 100, the starting point for grading tajweed.
+- Grading: madd length, by time. The engine measures how long each token was held against the
+  take's own short syllables (new `tsm_script_hold`, `tsm_script_convert_held`; a take needs
+  four such syllables), and its text writes a munfasil, stop, muttasil or lazim madd held for
+  less than 1.5 of them, a natural madd being 1.3, as a run of three. A muttasil or lazim madd
+  heard so (after a plain letter; after a doubled one it is not measured) is HARAKAT: no reading of Hafs holds one for less than four counts. A munfasil or a
+  madd at a stop read short stays MADD (not a mistake), and so does a long madd the model
+  itself wrote as natural. A natural madd is not measured.
+- The phoneme script and `word_spans.json` now write a muttasil madd as a run of five (it was
+  four, the same as a munfasil); 1,486 ayat of the table change. An app must take the table
+  and the library together.
+- Grading: ghunnah, by time. A doubled noon or meem after a short vowel held, from that vowel
+  to the token after the letter, for less than 1.3 short syllables is followed in the
+  engine's text by the new sign `TSM_NO_GHUNNAH` (U+06E1, no letter and no vowel to the
+  grader), and the word is HARAKAT. It catches the plain cases only (83 of 298 on
+  `tsm_tajweed`); ikhfa and idgham are not measured.
+- Both are measured in a take's final only, and never from the first four tokens of a take.
+  A partial's pace is the take's so far, and a mark made on it was gone by the final for one
+  in six; a take's first tokens come late and together, which read as a ghunnah left out on
+  one clip in eight of those that open on one. So a word can go from CORRECT in a partial to
+  HARAKAT in the final.
+- `tsm_tajweed`: new row, long madd read short: 30 of 39 heard, none of 103 held long;
+  ghunnah left out 2 -> 83 of 298 heard, 1 of 1,206 said right; the score 6.8 -> 30.4.
+  `tsm_score`: 29 of 1,075 correct recitations marked (28; the one more is a ghunnah),
+  86.2% of mistakes pointed to as before, sound error 0.89% -> 1.01% (a munfasil read short
+  is now written short). On 1,497 held-out user clips 146 more words are marked (620 -> 766
+  of 15,449): 69 with a muttasil madd held about as long as that reader's short syllable
+  (about one such madd in four of these readers'), 81 with a نّ or مّ (4 with both). Ten
+  stored grader vector lines changed, all a muttasil heard short.
+- API: why a word is HARAKAT. A word marked for its madd or ghunnah has the same letters as
+  the ayah, so its spoken text says nothing. New `tsm_reason` (NONE, VOWEL, MADD, GHUNNAH) on
+  `tsm_word_result` and `tsm_word`; `MistakeReason` and `TrackedWord.reason` in Kotlin and
+  Swift (last in the constructor, NONE by default, so existing calls compile). The first that
+  holds is given: a wrong vowel, then a madd, then a ghunnah. Marking a word by hand clears
+  it. `tsm_align_compare` takes one more argument.
 
 ## 0.3.7
 

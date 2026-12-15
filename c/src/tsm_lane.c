@@ -376,6 +376,7 @@ static tsm_word_status to_status(tsm_grade g) {
  * heard, in readable Arabic. */
 static void set_graded(tsm_word *w, const tsm_ayah_result *g, const tsm_word_result *r) {
     w->status = to_status(r->grade);
+    w->reason = r->reason;
     if (w->status == TSM_WORD_CORRECT) {
         tsm_word_set_spoken(w, NULL, 0);
     } else {
@@ -413,6 +414,7 @@ static void apply_one(tsm_lane *lane, tsm_session *session, int sura, int ayah_i
         if (r->word_index == tail_idx && (r->grade == TSM_GRADE_WRONG || r->grade == TSM_GRADE_SKIPPED || !r->end_heard)) {
             withheld_tail = r->word_index;
             w->status = TSM_WORD_PENDING;
+            w->reason = TSM_REASON_NONE;
             tsm_word_set_spoken(w, NULL, 0);
             continue;
         }
@@ -555,6 +557,7 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
                 tsm_word *word = &current->words[w];
                 if (word->status == TSM_WORD_PENDING || word->status == TSM_WORD_CURRENT) {
                     word->status = TSM_WORD_WRONG;
+                    word->reason = TSM_REASON_NONE;
                     tsm_word_set_spoken(word, NULL, 0);
                 }
             }

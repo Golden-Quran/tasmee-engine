@@ -79,6 +79,25 @@ class TasmeeGraderVectorsTest {
     }
 
     @Test
+    fun `the reason of a harakat word reaches the session`() {
+        // 5:109 as written, but for the engine's sign of no ghunnah after the noon of إِنَّكَ, word 11.
+        val ayah = table.getValue("5:109")
+        val at = ayah.phonemes.indexOf("نن", ayah.cuts[10])
+        val said = ayah.phonemes.substring(0, at + 2) + "\u06E1" + ayah.phonemes.substring(at + 2)
+        val session = TrackedSession(TrackedSession.ayahs(5, 109, 109) { a -> table["5:$a"] })
+        val lane = TasmeePhonemeLane({ s, a -> table["$s:$a"] })
+        assertEquals(TasmeePhonemeLane.Outcome.GRADED, lane.judge(session, 5, said, isFinal = true, judgeTail = true))
+        assertEquals(WordMatchStatus.HARAKAT, session[0].words[11].status)
+        assertEquals(MistakeReason.GHUNNAH, session[0].words[11].reason)
+        assertEquals(MistakeReason.NONE, session[0].words[10].reason)
+        // Kept through a call that does not touch the word, cleared when it is marked by hand.
+        lane.judge(session, 5, said, isFinal = true, judgeTail = true)
+        assertEquals(MistakeReason.GHUNNAH, session[0].words[11].reason)
+        session.mark(WordRef(0, 11), "", WordMatchStatus.CORRECT)
+        assertEquals(MistakeReason.NONE, session[0].words[11].reason)
+    }
+
+    @Test
     fun `the grader reproduces the shared vectors`() {
         assertEquals(6236, rows.size)
         if (System.getenv("TASMEE_WRITE_VECTORS") == "1") {

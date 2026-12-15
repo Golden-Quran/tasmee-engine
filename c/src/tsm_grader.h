@@ -21,6 +21,7 @@ int tsm_prefix_cost(const tsm_cp *pattern, int n, const tsm_cp *text, int m);
 /* The heard slice as [*from, *to) offsets into heard; empty when *from == *to. */
 void tsm_heard_slice(const tsm_skel *h, int n_heard, int prev_last, int end, int *from, int *to);
 tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp *heard, int n_heard,
-                            const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi, int prev);
+                            const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi, int prev,
+                            tsm_reason *why);
 
 #endif

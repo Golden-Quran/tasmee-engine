@@ -12,8 +12,9 @@
  *
  * Each clip goes through the engine once. Two things are read at every spot:
  *
- *   heard   the model wrote the mistake itself there: a short vowel for a madd, a plain
- *           shadda for the ghunnah, a plain noon for the ikhfa. Anything else it wrote
+ *   heard   the engine wrote the mistake itself there: a short vowel for a madd, a natural
+ *           madd for a long one (it measures how long one was held, tsm_script_hold), a
+ *           plain shadda for the ghunnah, a plain noon for the ikhfa. Anything else it wrote
  *           instead ("other": a lost word, another letter) counts as not heard.
  *   marked  the grader marked the word WRONG or HARAKAT, graded as 5:109 from its eighth
  *           word, as the app would. A word is also marked for a wrong letter, which nobody
@@ -22,7 +23,10 @@
  * The score of a rule is the agreement between "heard" and the label, as in tsm_score: the
  * correlation over all its spots, times 100; hearing nothing, everything, or at random gives
  * 0. F1 is the mean of the two classes' F1, the figure the papers on this benchmark give.
- * The madd lengths are in counts (harakat): 1 for a short vowel, 2 natural, 4, 6.
+ * The madd lengths are in counts (harakat): 1 for a short vowel, 2 natural, 4, 6. The madd
+ * of لنآ إنك read in two counts is no mistake (a munfasil may be), but it is the one long madd
+ * with enough marks to tell whether a long madd read short is heard: 2 or fewer against 4 or
+ * more, the few marked 3 left out.
  *
  * What it does not show: the labels are one person's ear, and on the 159 clips two labellers
  * disagree on the ghunnah of 9% and the ikhfa of 17%. One ayah, so nothing here says how a
@@ -36,14 +40,14 @@
 
 /* The eight words in the model's tokens, as the mushaf has them (Tests/fixtures/phonemes.txt). */
 static const char TEXT[] = "قAلUلAعiلمaلaن4ءiن~aكaءaNتaعaل:Aمuلغuي6ب";
-enum { FIRST_WORD = 7, SPOTS = 9, RULES = 4 };
+enum { FIRST_WORD = 7, SPOTS = 9, RULES = 5 };
 
 /* The labelled spots, in the order of labels.tsv: where in TEXT, and in which word of the ayah. */
 static const struct { tsm_cp token; int at, word; } spot[SPOTS] = {
     {'A', 1, 7}, {'U', 3, 7}, {'A', 5, 8}, {'4', 14, 10}, {'~', 18, 11}, {'N', 24, 12}, {'A', 31, 13}, {'6', 38, 14}, {0x0628, 39, 14},
 };
-static const char *rule_name[RULES] = {"natural madd cut short", "ghunnah left out", "ikhfa left out", "qalqalah left out"};
-static int rule_of(int s) { return s == 4 ? 1 : s == 5 ? 2 : s == 8 ? 3 : s == 3 || s == 7 ? -1 : 0; }
+static const char *rule_name[RULES] = {"natural madd cut short", "long madd read short", "ghunnah left out", "ikhfa left out", "qalqalah left out"};
+static int rule_of(int s) { return s == 3 ? 1 : s == 4 ? 2 : s == 5 ? 3 : s == 8 ? 4 : s == 7 ? -1 : 0; }
 
 /* The counts a token holds its vowel for; 0 when it is no vowel. */
 static int counts(tsm_cp c) {
@@ -52,8 +56,22 @@ static int counts(tsm_cp c) {
     return c >= '1' && c <= '6' ? 4 : c >= '7' && c <= '9' ? 6 : 0;
 }
 
+/* The engine's own rules (tsm_script_convert_held): a long madd held no longer than a natural
+ * one is one, whatever class the model wrote, and a ghunnah held too briefly is a shadda. */
+static void shorten(tsm_cp *tokens, const float *times, int n) {
+    float *hold = tsm_xalloc(sizeof(float) * (size_t)(n > 0 ? n : 1));
+    tsm_script_hold(tokens, times, n, hold);
+    for (int i = 0; i < n; i++)
+        if (tokens[i] >= '1' && tokens[i] <= '9' && hold[i] > 0 && hold[i] < TSM_HOLD_SHORT && tsm_script_is_consonant(&tokens[i - 1], 1)) tokens[i] = (tsm_cp)"AIU"[(tokens[i] - '1') % 3];
+        else if (tokens[i] == '~' && hold[i] > 0 && hold[i] < TSM_HOLD_GHUNNAH && i >= 2 && (tokens[i - 1] == 0x0646 || tokens[i - 1] == 0x0645) &&
+                 (tokens[i - 2] == 'a' || tokens[i - 2] == 'i' || tokens[i - 2] == 'u')) tokens[i] = ':';
+    free(hold);
+}
+
 /* The mistake as the model would write it at a spot, for the three rules it has a sign for. */
-static bool is_mistake(int s, tsm_cp got) { return s == 4 ? got == ':' : s == 5 ? got == 0x0646 : s != 8 && counts(got) == 1; }
+static bool is_mistake(int s, tsm_cp got) {
+    return s == 4 ? got == ':' : s == 5 ? got == 0x0646 : s == 3 ? counts(got) == 1 || counts(got) == 2 : s != 8 && counts(got) == 1;
+}
 
 /* got[i] = the heard token matched to text[i] by the cheapest alignment, 0 when it was skipped. */
 static void align(const tsm_cp *text, int n, const tsm_cp *heard, int m, tsm_cp *got) {
@@ -128,6 +146,7 @@ int main(int argc, char **argv) {
             const char *token = tsm_model_token(m, tsm_recognizer_tokens(r)[t]);
             tsm_utf8_decode(token, strlen(token), &tokens);
         }
+        if (tokens.n == tsm_recognizer_count(r)) shorten(tokens.p, tsm_recognizer_times(r), tokens.n);
         align(text.p, text.n, tokens.p, tokens.n, got);
 
         /* What the app would show: the engine's finals, graded from the eighth word on. */
@@ -156,8 +175,8 @@ int main(int argc, char **argv) {
             const int rule = rule_of(k), kind = k == 3 ? 1 : k == 7 ? 2 : 0;
             if (label[k] < 0) continue;
             if (k != 4 && k != 5 && k != 8) { len_err[kind] += fabs((double)counts(g) - label[k]); len_n[kind]++; }
-            if (rule < 0 || (k == 5 && label[k] == 1)) continue;        /* a half ikhfa is neither */
-            const int wrong = rule == 0 ? label[k] < 2 : label[k] == 0, hit = is_mistake(k, g);
+            if (rule < 0 || (k == 5 && label[k] == 1) || (k == 3 && label[k] == 3)) continue;   /* a half ikhfa is neither */
+            const int wrong = rule == 0 ? label[k] < 2 : rule == 1 ? label[k] <= 2 : label[k] == 0, hit = is_mistake(k, g);
             heard[rule][wrong][hit]++;
             marked[rule][wrong][w[spot[k].word].status > TSM_WORD_CORRECT]++;
             other[rule][wrong] += !hit && g != spot[k].token;
@@ -201,7 +220,7 @@ int main(int argc, char **argv) {
     static const char *kinds[] = {"natural", "munfasil (لنآ إنك)", "at the stop (الغيوب)"};
     printf("\nMadd length, mean error in counts:");
     for (int k = 0; k < 3; k++) printf("  %s %.2f (%ld)", kinds[k], len_n[k] ? len_err[k] / (double)len_n[k] : 0, len_n[k]);
-    printf("\nTajweed score                 %5.1f  (0 to 100, the mean of the four rules)\n", total / RULES);
+    printf("\nTajweed score                 %5.1f  (0 to 100, the mean of the five rows)\n", total / RULES);
     tsm_recognizer_free(r);
     tsm_model_free(m);
     tsm_table_free(table);

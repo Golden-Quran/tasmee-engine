@@ -64,12 +64,14 @@ public final class TrackedSession {
     public func mark(_ ref: WordRef, spokenText: String, status: WordMatchStatus) {
         ayahs[ref.ayahIdx].words[ref.wordIdx].spokenText = spokenText
         ayahs[ref.ayahIdx].words[ref.wordIdx].status = status
+        ayahs[ref.ayahIdx].words[ref.wordIdx].reason = .none
     }
 
     /// Pass over the word at [ref] ungraded: it was never heard. See [TrackedWord.excluded].
     public func exclude(_ ref: WordRef) {
         ayahs[ref.ayahIdx].words[ref.wordIdx].spokenText = ""
         ayahs[ref.ayahIdx].words[ref.wordIdx].status = .correct
+        ayahs[ref.ayahIdx].words[ref.wordIdx].reason = .none
         ayahs[ref.ayahIdx].words[ref.wordIdx].excluded = true
     }
 

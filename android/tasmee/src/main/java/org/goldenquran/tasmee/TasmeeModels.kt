@@ -22,7 +22,11 @@ enum class WordMatchStatus {
     /** Said right. */
     CORRECT,
 
-    /** The right word with a wrong short vowel, or a madd not said at all. A mistake. */
+    /**
+     * The right word with a wrong short vowel, a madd not said at all, a muttasil or lazim
+     * madd held no longer than a natural one, or a doubled noon or meem said with no ghunnah.
+     * A mistake.
+     */
     HARAKAT,
 
     /** Something else was said, or the word was left out. */
@@ -30,6 +34,21 @@ enum class WordMatchStatus {
 
     /** Not yet given a verdict: still ahead of, or under, the cursor. */
     val isUnjudged: Boolean get() = this == PENDING || this == CURRENT
+}
+
+/** Why a word is [WordMatchStatus.HARAKAT]. What was heard shows only the first of them. */
+enum class MistakeReason {
+    /** The word is not HARAKAT. */
+    NONE,
+
+    /** A wrong short vowel: [TrackedWord.spokenText] has it. */
+    VOWEL,
+
+    /** A madd not said at all, or a muttasil or lazim madd held no longer than a natural one. */
+    MADD,
+
+    /** A doubled noon or meem said with no ghunnah. */
+    GHUNNAH,
 }
 
 data class TrackedWord(
@@ -45,6 +64,8 @@ data class TrackedWord(
     val excluded: Boolean = false,
     /** Anything the app wants to keep with the word (spellings, glyphs). The library never reads it. */
     val extra: Any? = null,
+    /** Why the word is HARAKAT; NONE for every other status. */
+    val reason: MistakeReason = MistakeReason.NONE,
 )
 
 data class TrackedAyah(

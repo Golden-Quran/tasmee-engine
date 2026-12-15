@@ -163,6 +163,25 @@ void tsm_policy_pcm16_to_float(const int16_t *in, int count, float *out);
 
 /* The model's tokens (one code point each) appended to out in the span table's script. */
 void tsm_script_convert(const tsm_cp *tokens, int n, tsm_buf *out);
+/* How long each token was held: the time from the token before it to the token after it
+ * (times as tsm_recognizer_times gives them), in the take's own short syllables: a letter, a
+ * short vowel, the next letter when it is not doubled; the median of them all. A shadda or
+ * ghunnah sign is measured with its letter: from the token before the letter. A natural madd
+ * comes out near 1.3, a madd of four counts near 3.5, of six near 6.5. 0 where it cannot be
+ * told: the last token, one measured from the first TSM_HOLD_LEAD tokens (a take's first
+ * tokens come late), and every token of a take with fewer than TSM_HOLD_MIN_SYLLABLES. */
+#define TSM_HOLD_MIN_SYLLABLES 4
+#define TSM_HOLD_LEAD 4
+void tsm_script_hold(const tsm_cp *tokens, const float *times, int n, float *hold);
+/* tsm_script_convert for a take with its times: a free, muttasil or lazim madd held for less
+ * than TSM_HOLD_SHORT is written as a run of three. What the engine's finals are; its partials
+ * are tsm_script_convert, since the pace is not known until the take is whole. */
+#define TSM_HOLD_SHORT 1.5f
+/* And a doubled noon or meem after a short vowel held for less than this is followed by
+ * TSM_NO_GHUNNAH: said with no ghunnah. The sign is no letter and no vowel to the grader. */
+#define TSM_HOLD_GHUNNAH 1.3f
+#define TSM_NO_GHUNNAH 0x06E1
+void tsm_script_convert_held(const tsm_cp *tokens, const float *times, int n, tsm_buf *out);
 /* A letter or a hidden nasal: where an ayah-reset cut between two tokens may fall. */
 bool tsm_script_is_consonant(const tsm_cp *token, int n);
 
@@ -206,7 +225,7 @@ bool tsm_table_spans(void *table, int sura, int ayah, tsm_span *out);
 
 typedef enum {                 /* Kotlin's Grade, in its order */
     TSM_GRADE_CORRECT,
-    TSM_GRADE_HARAKAT,         /* right consonants, wrong short vowel, or a madd not said */
+    TSM_GRADE_HARAKAT,         /* right consonants, and a mistake a tsm_reason names */
     TSM_GRADE_MADD,            /* madd length differs: informational */
     TSM_GRADE_WRONG,
     TSM_GRADE_SKIPPED,
@@ -215,11 +234,21 @@ typedef enum {                 /* Kotlin's Grade, in its order */
 
 const char *tsm_grade_name(tsm_grade g);        /* "CORRECT", ... */
 
+/* Why a word is HARAKAT; TSM_REASON_NONE for every other verdict. The first that holds: a
+ * wrong short vowel shows in what was heard, the other two do not. */
+typedef enum {
+    TSM_REASON_NONE,
+    TSM_REASON_VOWEL,          /* a wrong short vowel */
+    TSM_REASON_MADD,           /* a madd not said, or a muttasil or lazim madd cut short */
+    TSM_REASON_GHUNNAH,        /* a doubled noon or meem said with no ghunnah */
+} tsm_reason;
+
 /* One graded word. expected is result->expected[exp_from, exp_to), heard is
  * result->heard[heard_from, heard_to). */
 typedef struct {
     int word_index;
     tsm_grade grade;
+    tsm_reason reason;
     int exp_from, exp_to;
     int heard_from, heard_to;
     bool end_heard;            /* the word's last consonant was heard */
@@ -273,6 +302,7 @@ typedef enum {                 /* Kotlin's WordMatchStatus, in its order */
 
 typedef struct {
     tsm_word_status status;
+    tsm_reason reason;         /* of a HARAKAT word, as the lane wrote it */
     bool excluded;             /* before where a session started, mid-ayah */
     bool ta_end;               /* tsm_text_ends_in_ta_marbuta(the word's mushaf text) */
     tsm_cp *spoken;            /* what was heard instead, readable Arabic; owned */

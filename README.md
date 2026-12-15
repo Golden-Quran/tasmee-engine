@@ -2,7 +2,8 @@
 
 Offline Quran recitation checking for Android and iOS. The reciter reads aloud; the engine
 follows them word by word and marks each word **correct**, **wrong**, or **harakat** (the right
-word with a wrong short vowel, or a madd not said at all). Repeating a word or going back over
+word with a wrong short vowel, a madd not said at all, a muttasil or lazim madd cut to the
+length of a natural one, or a نّ or مّ plainly said with no ghunnah). Repeating a word or going back over
 an ayah is not a mistake. Everything runs on the phone: no server, no account, no network.
 
 It is the engine behind Tasmee (التسميع) in the [Golden Quran](https://play.google.com/store/apps/details?id=org.goldenquran.freesoft) app.
@@ -35,8 +36,10 @@ On a low-end phone (MediaTek MT6769: two Cortex-A75, six Cortex-A55) one 0.64 s 
 decodes in about 86 ms on one big core (127 ms in the 32-bit build), and the model loads in
 about 30 ms. On an Apple M-series Mac a step takes about 12 ms.
 
-Known limits: heavy/light ر and ل, qalqalah, and the exact length of a madd are not graded
-(a madd not said at all is); children's voices are noticeably harder than adults'; only the
+Known limits: heavy/light ر and ل, qalqalah, ikhfa and the exact length of a madd are not
+graded (a madd not said at all is, and so is a muttasil or lazim madd held no longer than a
+natural one); a ghunnah left out is caught only when it is plain, about one in four;
+children's voices are noticeably harder than adults'; only the
 Hafs riwayah.
 
 ### Benchmark
@@ -50,8 +53,8 @@ reciter then slipped into the similar ayah, so that one word is a known mistake 
 
 | users-e29 | Result |
 |---|---|
-| Sound error on correct recitation (symbols of the phoneme script) | 0.89% |
-| Correct recitations with any word marked | 2.6% (0.6% of words) |
+| Sound error on correct recitation (symbols of the phoneme script) | 1.01% |
+| Correct recitations with any word marked | 2.7% (0.6% of words) |
 | Mistakes pointed to (that word marked, no other) | 86.2% of 1,670 |
 | the mistake is the ayah's first / a middle / its last word | 74.4% / 86.0% / 90.8% |
 | Agreement between words marked and words mistaken (0 to 100) | 90.7 |
@@ -80,21 +83,30 @@ does the engine hear it? Its clips are 1,505 people, children among them, readin
 them whether the ghunnah of إنّك and the ikhfa of أنت were said, and on 159 also the length of
 every madd and the qalqalah of الغيوب ([obadx/qdat](https://huggingface.co/datasets/obadx/qdat),
 MIT, and [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench), Apache-2.0).
-"Heard" means the model wrote the mistake itself at that spot.
+"Heard" means the engine wrote the mistake itself at that spot.
 
 | users-e29 | Said wrong | Heard | Heard where it was said right | Score (0 to 100) |
 |---|---|---|---|---|
 | Natural madd cut short | 13 | 15.4% | 0.8% of 623 | 19.8 |
-| Ghunnah left out | 298 | 0.7% | 0.0% of 1,206 | 7.3 |
+| Long madd read short (the munfasil of لنآ إنك) | 39 | 76.9% | 0.0% of 103 | 84.1 |
+| Ghunnah left out | 298 | 27.9% | 0.1% of 1,206 | 48.2 |
 | Ikhfa left out | 717 | 0.0% | 0.0% of 787 | 0.0 |
 | Qalqalah left out | 58 | 0.0% | 0.0% of 101 | 0.0 |
-| **Tajweed score** (the mean) | | | | **6.8** |
+| **Tajweed score** (the mean) | | | | **30.4** |
 
-The engine does not grade tajweed yet, and this is why: the model writes the ghunnah, the
-ikhfa and the madd as the mushaf has them, whatever was said, and has no sign for qalqalah.
-The madd it writes is off by 0.72 counts on the munfasil and 0.97 at the stop, close to what
-always writing 4 gives (0.72 and 0.99). The grader marks 3.9% of these readers' words (adults 3.4%, children
-under 13 8.8%), for letters, not for the rules above. The marks are one person's ear: on the
+The model writes the ghunnah, the ikhfa and the class of a madd as the mushaf has them,
+whatever was said, and has no sign for qalqalah: two rows at nothing. The length of a long
+madd and of a نّ or مّ the engine measures itself, from the times of the tokens against the
+reader's own short syllables (`tsm_script_hold`), in a take's final only. The munfasil is off
+by 0.35 counts (0.72 by the model's token alone) and the madd at the stop by 0.83 (0.97). The
+ayah has no muttasil or lazim madd, the two the grader marks when cut short, so the second
+row is the measure itself, on a madd of the same four counts; on five studio reciters no
+muttasil or lazim madd is measured short. The ghunnah is caught only when it is plainly
+missing: a token's time is a step of 40 ms, and the cut is set where a ghunnah that was said
+is nearly never marked (1 of 1,206 here, 1 of 353 of the studio reciters': `tsm_score` marks
+29 of 1,075 correct recitations, one more than before, and its sound error is 1.01% for
+0.89% because a munfasil a reciter reads short is now written short). The grader marks 4.5% of these readers' words (adults 4.0%, children
+under 13 10.4%; 3.9% before it marked a madd or a ghunnah). The marks are one person's ear: on the
 159 clips marked twice, the two disagree on the ghunnah of 9% and the ikhfa of 17%. One ayah,
 and nothing on heavy and light letters.
 
@@ -153,6 +165,7 @@ val checker = TasmeeChecker(context, sura = 1, ayahs, object : TasmeeChecker.Lis
     override fun onProgress(ayahs: List<TrackedAyah>, currentAyah: Int) {
         // ayahs[i].words[j].status: PENDING, CURRENT, CORRECT, HARAKAT or WRONG;
         // spokenText says what was heard instead, in readable Arabic.
+        // reason says why a word is HARAKAT: VOWEL, MADD or GHUNNAH.
         render(ayahs, currentAyah)
     }
     override fun onComplete(ayahs: List<TrackedAyah>) = showResult(ayahs)
@@ -243,6 +256,7 @@ while (read_100_ms(pcm)) {                                        // 1600 sample
             tsm_lane_judge(lane, session, 1, ev.text, ev.n, true, false);
 }
 // session->ayahs[i].words[j].status is now TSM_WORD_CORRECT, _HARAKAT, _WRONG, ...
+// and .reason why a HARAKAT one is: TSM_REASON_VOWEL, _MADD or _GHUNNAH.
 ```
 
 The engine is passive: it starts no thread, opens no microphone and keeps no global state.

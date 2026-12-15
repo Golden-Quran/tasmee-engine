@@ -256,6 +256,149 @@ static void test_conjunction(const tsm_table *table) {
         for (int w = 0; w < 2; w++) CHECK(grade_read_as(table, own[i][0], own[i][1], own[i][0], own[i][1], w) == TSM_GRADE_CORRECT);
 }
 
+/* Why the word the two helpers below last graded is HARAKAT. */
+static tsm_reason last_reason;
+
+/* The grade of word `w` of an ayah read as written but for the first doubled `letter` of that
+ * word, heard with the sign of no ghunnah after it. */
+static tsm_grade grade_with_no_ghunnah(const tsm_table *table, int sura, int ayah, int w, tsm_cp letter) {
+    tsm_span e;
+    CHECK(tsm_table_get(table, sura, ayah, &e));
+    int at = w ? e.cuts[w - 1] : 0;
+    while (at + 1 < e.cuts[w] && !(e.phonemes[at] == letter && e.phonemes[at + 1] == letter)) at++;
+    CHECK(at + 1 < e.cuts[w]);
+    tsm_buf heard = {0};
+    tsm_buf_append(&heard, e.phonemes, at + 2);
+    tsm_buf_push(&heard, TSM_NO_GHUNNAH);
+    tsm_buf_append(&heard, e.phonemes + at + 2, e.n - at - 2);
+    tsm_ayah_result *r = tsm_matcher_grade(e.phonemes, e.n, e.cuts, e.n_cuts, heard.p, heard.n, true, NULL, 0);
+    tsm_grade g = r->words[w].grade;
+    last_reason = r->words[w].reason;
+    tsm_ayah_result_free(r);
+    tsm_buf_free(&heard);
+    return g;
+}
+
+/* The grade of word `w` of an ayah read as written but for the first long madd of that word
+ * (a run of four or more), heard as a run of `to`. */
+static tsm_grade grade_with_madd_cut(const tsm_table *table, int sura, int ayah, int w, int to) {
+    tsm_span e;
+    CHECK(tsm_table_get(table, sura, ayah, &e));
+    int at = w ? e.cuts[w - 1] : 0, run = 0;
+    for (; at < e.cuts[w]; at++) {
+        for (run = 1; at + run < e.cuts[w] && e.phonemes[at + run] == e.phonemes[at]; run++) {}
+        if (run >= 4) break;
+    }
+    CHECK(run >= 4);
+    tsm_buf heard = {0};
+    tsm_buf_append(&heard, e.phonemes, at + to);
+    tsm_buf_append(&heard, e.phonemes + at + run, e.n - at - run);
+    tsm_ayah_result *r = tsm_matcher_grade(e.phonemes, e.n, e.cuts, e.n_cuts, heard.p, heard.n, true, NULL, 0);
+    tsm_grade g = r->words[w].grade;
+    last_reason = r->words[w].reason;
+    tsm_ayah_result_free(r);
+    tsm_buf_free(&heard);
+    return g;
+}
+
+/*
+ * Madd length. The engine measures how long a madd was held from the times of the tokens and
+ * writes a long one that was not held as a natural one; the grader marks it where no reading
+ * of Hafs allows two counts.
+ */
+static void test_madd_held(const tsm_table *table) {
+    /* Four short syllables of 0.2 s, then a muttasil madd: from its ج to its hamza. */
+    tsm_buf take = cps("بaتaكaمaج1ءa");
+    float times[12], hold[12];
+    for (int i = 0; i < 12; i++) times[i] = 0.1f * (float)i;
+    for (int i = 10; i < 12; i++) times[i] += 0.6f;                 /* held: 0.8 s, four syllables */
+    tsm_script_hold(take.p, times, take.n, hold);
+    CHECK(hold[0] == 0 && hold[11] == 0 && hold[1] == 0 && hold[5] > 0.99f && hold[5] < 1.01f && hold[9] > 3.99f && hold[9] < 4.01f);
+    tsm_buf text = {0}, held = cps("بَتَكَمَجَاااااءَ"), cut = cps("بَتَكَمَجَاااءَ");
+    tsm_script_convert_held(take.p, times, take.n, &text);
+    CHECK(tsm_cp_eq(text.p, text.n, held.p, held.n));                /* a muttasil is a run of five */
+    for (int i = 10; i < 12; i++) times[i] -= 0.56f;                /* 0.24 s: no longer than a short syllable */
+    text.n = 0;
+    tsm_script_convert_held(take.p, times, take.n, &text);
+    CHECK(tsm_cp_eq(text.p, text.n, cut.p, cut.n));                  /* measured short: three */
+    /* Nor is a madd after a doubled letter measured: مَّآءٍ. */
+    {
+        tsm_buf after = cps("دaبaتaكaمaج:1ءa"), plain = {0};       /* four syllables, and one closed by جّ */
+        float t[15];
+        for (int i = 0; i < 15; i++) t[i] = 0.1f * (float)i;        /* the madd: 0.2 s, one syllable */
+        text.n = 0;
+        tsm_script_convert_held(after.p, t, after.n, &text);
+        tsm_script_convert(after.p, after.n, &plain);
+        CHECK(tsm_cp_eq(text.p, text.n, plain.p, plain.n));
+        tsm_buf_free(&after); tsm_buf_free(&plain);
+    }
+    /* With fewer than four syllables to go by, nothing is said about it. */
+    tsm_script_hold(take.p + 2, times + 2, take.n - 2, hold);
+    CHECK(hold[7] == 0);
+    text.n = 0;
+    tsm_script_convert_held(take.p + 2, times + 2, take.n - 2, &text);
+    CHECK(tsm_cp_eq(text.p, text.n, held.p + 2, held.n - 2));
+    tsm_buf_free(&take); tsm_buf_free(&text); tsm_buf_free(&held); tsm_buf_free(&cut);
+
+    /* Ghunnah. إِنَّكَ after four plain syllables of 0.24 s: the noon held for 0.84 s is written
+     * as it is, for 0.28 s with the sign of no ghunnah. A doubled lam is never measured. */
+    take = cps("بaتaكaمaجaءiن~aكa");
+    float nasal[17];
+    for (int i = 0; i < 14; i++) nasal[i] = 0.12f * (float)i;             /* i 1.32, ن 1.44, ~ 1.56 */
+    for (int i = 14; i < 17; i++) nasal[i] = 0.12f * (float)i + 0.48f;   /* a 2.16 */
+    held = cps("بَتَكَمَجَءِننَكَ"); cut = (tsm_buf){0};
+    text = (tsm_buf){0};
+    tsm_script_convert_held(take.p, nasal, take.n, &text);
+    CHECK(tsm_cp_eq(text.p, text.n, held.p, held.n));
+    for (int i = 14; i < 17; i++) nasal[i] -= 0.56f;                     /* a 1.60 */
+    text.n = 0;
+    tsm_script_convert_held(take.p, nasal, take.n, &text);
+    CHECK(text.n == held.n + 1 && text.p[13] == 0x0646 && text.p[14] == TSM_NO_GHUNNAH);
+    take.p[12] = 0x0644;
+    text.n = 0;
+    tsm_script_convert_held(take.p, nasal, take.n, &text);
+    CHECK(text.n == held.n);
+    tsm_buf_free(&take); tsm_buf_free(&text); tsm_buf_free(&held); tsm_buf_free(&cut);
+
+    /* Muttasil, أُو۟لَٰٓئِكَ (2:5), and lazim, ٱلضَّآلِّينَ (1:7), measured short: a mistake. */
+    CHECK(grade_with_madd_cut(table, 2, 5, 0, 3) == TSM_GRADE_HARAKAT && last_reason == TSM_REASON_MADD);
+    CHECK(grade_with_madd_cut(table, 1, 7, 8, 3) == TSM_GRADE_HARAKAT && last_reason == TSM_REASON_MADD);
+    /* Written as natural by the model itself, as it does to a fast reader: not marked. */
+    CHECK(grade_with_madd_cut(table, 2, 5, 0, 2) == TSM_GRADE_MADD);
+    /* Munfasil, مَاذَآ أُجِبۡتُمۡ (5:109), يَٰٓأَيُّهَا (2:21) though it is written as one word, and the
+     * madd at the stop of نَسۡتَعِينُ (1:5): two counts are a reading. */
+    CHECK(grade_with_madd_cut(table, 5, 109, 5, 3) == TSM_GRADE_MADD);
+    CHECK(grade_with_madd_cut(table, 2, 21, 0, 3) == TSM_GRADE_MADD);
+    CHECK(grade_with_madd_cut(table, 1, 5, 3, 3) == TSM_GRADE_MADD);
+
+    /* إِنَّكَ (5:109) with the sign after its noon is a mistake; after a lam it is nothing. */
+    CHECK(grade_with_no_ghunnah(table, 5, 109, 11, 0x0646) == TSM_GRADE_HARAKAT && last_reason == TSM_REASON_GHUNNAH);
+    CHECK(grade_with_no_ghunnah(table, 5, 109, 13, 0x0644) == TSM_GRADE_CORRECT && last_reason == TSM_REASON_NONE);
+    CHECK(grade_with_madd_cut(table, 5, 109, 5, 3) == TSM_GRADE_MADD && last_reason == TSM_REASON_NONE);
+
+    /* The reason reaches the session, a wrong vowel comes before the others, and going back
+     * over the word right clears it. إِنَّكَ is word 11 of 5:109. */
+    tsm_span e;
+    CHECK(tsm_table_get(table, 5, 109, &e));
+    int at = e.cuts[10];
+    while (!(e.phonemes[at] == 0x0646 && e.phonemes[at + 1] == 0x0646)) at++;
+    tsm_buf said = {0};
+    tsm_buf_append(&said, e.phonemes, at + 2);
+    tsm_buf_push(&said, TSM_NO_GHUNNAH);
+    tsm_buf_append(&said, e.phonemes + at + 2, e.n - at - 2);
+    tsm_lane *lane = tsm_lane_new(tsm_table_spans, (void *)table);
+    tsm_session *s = tsm_session_of(tsm_table_spans, (void *)table, 5, 109, 109);
+    CHECK(tsm_lane_judge(lane, s, 5, said.p, said.n, true, true) == TSM_OUTCOME_GRADED);
+    CHECK(s->ayahs[0].words[11].status == TSM_WORD_HARAKAT && s->ayahs[0].words[11].reason == TSM_REASON_GHUNNAH);
+    CHECK(s->ayahs[0].words[10].status == TSM_WORD_CORRECT && s->ayahs[0].words[10].reason == TSM_REASON_NONE);
+    said.p[at + 3] = 0x064F;                                        /* إِنُّكَ */
+    tsm_session_free(s);
+    s = tsm_session_of(tsm_table_spans, (void *)table, 5, 109, 109);
+    CHECK(tsm_lane_judge(lane, s, 5, said.p, said.n, true, true) == TSM_OUTCOME_GRADED);
+    CHECK(s->ayahs[0].words[11].status == TSM_WORD_HARAKAT && s->ayahs[0].words[11].reason == TSM_REASON_VOWEL);
+    tsm_session_free(s); tsm_lane_free(lane); tsm_buf_free(&said);
+}
+
 static void test_lane_switches(const tsm_table *table) {
     tsm_lane *lane = tsm_lane_new(tsm_table_spans, (void *)table);
     tsm_session *s = tsm_session_of(tsm_table_spans, (void *)table, 1, 2, 3);
@@ -1005,6 +1148,7 @@ int main(void) {
     test_lane_switches(table);
     test_lane_last_word(table);
     test_conjunction(table);
+    test_madd_held(table);
     test_locator_small();
     test_locator_whole_mushaf();
     test_vectors(table);

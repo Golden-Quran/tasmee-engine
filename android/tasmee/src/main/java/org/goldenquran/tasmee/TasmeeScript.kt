@@ -6,8 +6,11 @@ package org.goldenquran.tasmee
  * phonemizer's text through the same rules: tools/build_tables.py, `convert`.
  * Keep both in step (TasmeeScriptTest checks every ayah).
  *
- * Madd classes become runs of the long letter (free and muttasil 4, lazim 6): the lane reports
- * madd length as information only. Shadda doubles the consonant; ghunnah is not written.
+ * Madd classes become runs of the long letter (free 4, muttasil 5, lazim 6). The engine's own
+ * text writes a long madd it measured as held no longer than a natural one as a run of 3, and
+ * the grader marks that on a muttasil or lazim madd; other lengths are information only. It
+ * also writes U+06E1 after a doubled noon or meem it measured as said with no ghunnah.
+ * Shadda doubles the consonant; ghunnah is not written.
  */
 internal object TasmeeScript {
     /** The tokens (one character each) as one string in the span table's script. */

@@ -211,12 +211,17 @@ static bool track(tsm_engine *e, const float *samples, size_t n) {
 }
 
 /* Tokens [from, to) in the span table's script, into e->text. */
-static void text_of(tsm_engine *e, int from, int to) {
+/* A final carries what the times say (tsm_script_convert_held). A partial does not: the pace
+ * it is measured against is the take's so far, and a mark made on four syllables was gone by
+ * the final for one in six of a set of ordinary readers' marks. */
+static void text_of(tsm_engine *e, int from, int to, bool final) {
     const int32_t *tokens = tsm_recognizer_tokens(e->rec);
     e->scratch.n = e->text.n = 0;
     for (int i = from; i < to; i++)
         tsm_buf_append(&e->scratch, e->token_cp.p + e->token_at[tokens[i]], e->token_at[tokens[i] + 1] - e->token_at[tokens[i]]);
-    tsm_script_convert(e->scratch.p, e->scratch.n, &e->text);
+    /* Every token is one code point, so the times line up. */
+    if (final && e->scratch.n == to - from) tsm_script_convert_held(e->scratch.p, tsm_recognizer_times(e->rec) + from, e->scratch.n, &e->text);
+    else tsm_script_convert(e->scratch.p, e->scratch.n, &e->text);
 }
 
 static bool consonant(const tsm_engine *e, int token) {
@@ -231,7 +236,7 @@ static void cut(tsm_engine *e) {
     for (int at = tsm_recognizer_count(e->rec) - 1; at >= lowest; at--) {
         const float gap = times[at] - times[at - 1];
         if (!(gap >= CUT_GAP_SEC) || !consonant(e, tokens[at - 1]) || !consonant(e, tokens[at])) continue;
-        text_of(e, e->cut_at, at);
+        text_of(e, e->cut_at, at, true);
         e->cut_at = at;
         e->reset_pending = false;
         if (e->text.n) push(e, TSM_EVENT_FINAL, e->text.p, e->text.n, 0, false, NULL);
@@ -253,7 +258,7 @@ static void end_take(tsm_engine *e) {
         push(e, TSM_EVENT_ERROR, NULL, 0, 0, false, "engine-crashed");
         return;
     }
-    text_of(e, e->cut_at, tsm_recognizer_count(e->rec));
+    text_of(e, e->cut_at, tsm_recognizer_count(e->rec), true);
     if (e->text.n) push(e, TSM_EVENT_FINAL, e->text.p, e->text.n, 0, false, NULL);
 }
 
@@ -284,7 +289,7 @@ void tsm_engine_feed(tsm_engine *e, const float *samples, size_t n) {
     }
     e->token_count = tsm_recognizer_count(e->rec);
     if (e->reset_pending) cut(e);
-    text_of(e, e->cut_at, e->token_count);
+    text_of(e, e->cut_at, e->token_count, false);
     if (!tsm_cp_eq(e->text.p, e->text.n, e->posted.p, e->posted.n)) {
         tsm_buf_set(&e->posted, e->text.p, e->text.n);
         push(e, TSM_EVENT_PARTIAL, e->text.p, e->text.n, 0, false, NULL);

@@ -85,7 +85,7 @@ public final class TasmeePhonemeLane {
             if level == 0 { TasmeePhonemeLane.log.debug("\(line)") } else { TasmeePhonemeLane.log.warning("\(line)") }
         }, nil, Tasmee.debugLogging)
 
-        // The session as the C grader reads it, and back: status, excluded, spoken text, complete.
+        // The session as the C grader reads it, and back: status, reason, excluded, spoken text, complete.
         let before = session.snapshot()
         let s = tsm_session_new()!
         defer { tsm_session_free(s) }
@@ -97,6 +97,7 @@ public final class TasmeePhonemeLane {
                 let w = a.pointee.words + wi
                 w.pointee.status = tsm_word_status(UInt32(Self.statuses.firstIndex(of: word.status)!))
                 w.pointee.excluded = word.excluded
+                w.pointee.reason = tsm_reason(UInt32(word.reason.rawValue))
                 if !word.spokenText.isEmpty {
                     let spoken = word.spokenText.codePoints
                     tsm_word_set_spoken(w, spoken, Int32(spoken.count))
@@ -120,6 +121,7 @@ public final class TasmeePhonemeLane {
                 let w = a.words[wi]
                 ayah.words[wi].status = Self.statuses[Int(w.status.rawValue)]
                 ayah.words[wi].excluded = w.excluded
+                ayah.words[wi].reason = MistakeReason(rawValue: Int(w.reason.rawValue)) ?? .none
                 ayah.words[wi].spokenText = w.spoken_len > 0 ? String(codePoints: w.spoken, Int(w.spoken_len)) : ""
             }
             if ayah != old { session[ai] = ayah }

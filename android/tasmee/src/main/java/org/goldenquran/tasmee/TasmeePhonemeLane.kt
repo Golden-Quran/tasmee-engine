@@ -96,7 +96,8 @@ class TasmeePhonemeLane(
             for ((w, word) in ayah.words.withIndex()) {
                 // The one thing the grader reads from a word's text: an ayah that ends on a ة.
                 val taEnd = w == ayah.words.lastIndex && word.text.lastOrNull { it in 'ء'..'ي' } == 'ة'
-                meta[at + 3 + w] = word.status.ordinal or (if (word.excluded) EXCLUDED else 0) or (if (taEnd) TA_END else 0)
+                meta[at + 3 + w] = word.status.ordinal or (if (word.excluded) EXCLUDED else 0) or (if (taEnd) TA_END else 0) or
+                    (word.reason.ordinal shl REASON_SHIFT)
             }
             at += 3 + ayah.words.size
         }
@@ -121,6 +122,7 @@ class TasmeePhonemeLane(
                 list[w] = word.copy(
                     status = WordMatchStatus.entries[f and STATUS],
                     excluded = f and EXCLUDED != 0,
+                    reason = MistakeReason.entries[(f shr REASON_SHIFT) and 3],
                     spokenText = text ?: word.spokenText,
                 )
             }
@@ -151,5 +153,6 @@ class TasmeePhonemeLane(
         const val STATUS = 7
         const val EXCLUDED = 8
         const val TA_END = 16
+        const val REASON_SHIFT = 5
     }
 }

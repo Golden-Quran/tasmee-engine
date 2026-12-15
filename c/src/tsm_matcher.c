@@ -42,7 +42,7 @@ static int imin(int a, int b) { return a < b ? a : b; }
 static int imax(int a, int b) { return a > b ? a : b; }
 
 static bool is_vowel(tsm_cp c) { return c == FATHA || c == DAMMA || c == KASRA; }
-static bool is_dropped(tsm_cp c) { return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640; }
+static bool is_dropped(tsm_cp c) { return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640 || c == TSM_NO_GHUNNAH; }
 
 /*
  * Symbols that mean the same consonant on the two sides of the alignment. Long vowels are
@@ -434,6 +434,7 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
         tsm_word_result *word = &r->words[w];
         int to = cuts[w];
         word->word_index = w;
+        word->reason = TSM_REASON_NONE;
         word->exp_from = imax(0, imin(from, n_expected));
         word->exp_to = imax(word->exp_from, imin(to, n_expected));
         int lo = los[w], hi = his[w];
@@ -470,13 +471,14 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
         } else if (word->heard_from == word->heard_to) {
             grade = TSM_GRADE_SKIPPED;
         } else {
-            grade = tsm_align_compare(expected, n_expected, heard, n_heard, &e, &h, land, lo, hi, prev);
+            grade = tsm_align_compare(expected, n_expected, heard, n_heard, &e, &h, land, lo, hi, prev, &word->reason);
             /* The segment ends inside this word: a pause for breath, or the one consonant
              * two words share. Not a wrong word: it stays open, and the lane carries what
              * was heard of it into the next segment. */
             if (grade == TSM_GRADE_WRONG && r->remainder_length == 0 && hi > last_matched) grade = TSM_GRADE_PENDING;
         }
         if (grade == TSM_GRADE_PENDING && cursor == n_cuts) cursor = w;
+        if (grade != TSM_GRADE_HARAKAT) word->reason = TSM_REASON_NONE;
         word->grade = grade;
         word->end_heard = hi >= 0 && land[hi] >= 0 && land[hi] < h.n && e.s[hi] == h.s[land[hi]];
         from = to;

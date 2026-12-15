@@ -39,6 +39,35 @@ Known limits: heavy/light ر and ل, qalqalah, and the exact length of a madd ar
 (a madd not said at all is); children's voices are noticeably harder than adults'; only the
 Hafs riwayah.
 
+### Benchmark
+
+`c/tools/tsm_score.c` asks two things of the engine: does it leave a correct recitation alone,
+and does it point to the word when there is a mistake? Its recitations are single ayat by five
+EveryAyah reciters the model was not trained on (1,075 files, 110 minutes). Each is graded
+against its own ayah, and against every twin ayah: one with the same number of words of which
+exactly one differs (1:2 and 37:182, 26:105 and 26:160; 167 such pairs). To the grader the
+reciter then slipped into the similar ayah, so that one word is a known mistake in a real voice.
+
+| users-e29, engine 0.3.5 | Result |
+|---|---|
+| Sound error on correct recitation (symbols of the phoneme script) | 0.89% |
+| Correct recitations with any word marked | 2.0% (0.4% of words) |
+| Mistakes pointed to (that word marked, no other) | 69.0% of 1,670 |
+| the mistake is the ayah's first / a middle / its last word | 41.8% / 80.9% / 73.6% |
+| Agreement between words marked and words mistaken (0 to 100) | 79.8 |
+
+The misses are the grader's, the same for every reciter: a wrong last word is left unjudged
+(it waits for more), and a و or ف added or dropped at the start of a word is forgiven. It says
+nothing about slips that are not Quranic words, madd length, ghunnah or qalqalah.
+
+```bash
+tools/fetch_bench.sh build/tsm_score      # the audio, once; needs curl and ffmpeg
+build/tsm_score Sources/TasmeeEngine/Model/tasmee/model.tsm \
+    Sources/TasmeeEngine/Resources/tasmee/word_spans.json tools/data/bench/*/*.wav
+```
+
+Every failing case is printed, then the scores.
+
 ## In our apps
 
 The Golden Quran apps keep a copy of the engine in their own repositories:

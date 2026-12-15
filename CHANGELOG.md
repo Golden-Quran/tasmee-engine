@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+## 0.4.1
+
+- Grading: an ayah read right no longer turns wrong when the reciter runs on into the next
+  one. The model is trained on single ayat, and of an ayah joined to the one before it it
+  hears the head badly or not at all. The lane counted that unrecognized tail against the
+  whole segment and dropped it: the session stayed on an ayah the partials had shown as
+  read, and the next final, finding the reciter an ayah ahead, wrote it off as left unsaid.
+  Now, when no other reading places a segment, an ayah read whole keeps its verdict whatever
+  came after it, and the ayah after it may start at its second word (its first is then
+  marked). What a final leaves past the last ayah it finished, when too long to carry, is
+  judged as a segment of its own, so the session no longer falls an ayah behind for good.
+- Engine: a take is no longer ended inside a held note. The gate's noise floor was the
+  quietest 100 ms of the last 4 s; a reciter who went that long without a pause left it
+  holding nothing but voice, and a madd held at an even level passed for the room. The
+  floor now looks back 30 s, and once a take has text, quiet also needs the level to have
+  dropped under a quarter of the loudest it has heard.
+- Engine: the ayah reset starts the recognizer afresh at a pause. When the audio between two
+  tokens holds 100 ms under a quarter of the take's loudest, the take's final is posted and
+  the audio from that pause on (the last 10 s are kept) is decoded again as an opening, which
+  is what the model was trained on. Read on with its old context it lost up to a second of
+  the next ayah. It is the first such pause after the reset was asked; without one the reset
+  cuts between two consonants as before.
+- `tsm_score`: 20 of 1,075 correct recitations marked (29), 87.6% of mistakes pointed to
+  (86.2%), sound error 0.55% (1.01%): takes of long ayat are no longer cut in two.
+- `c/tools/tsm_session.c` and `tools/session_sweep.sh`: whole sessions instead of single
+  ayat, the engine, the lane and the ayah reset joined as an app joins them. On 117 runs of
+  ten ayat in a row by twelve reciters (10,947 words, all read right): 89 words marked (279)
+  and none left unplaced (441), 1 final dropped (89), and no word that was right turned
+  wrong by a final (27). 86 runs are clean (38).
+- 571 stored grader vector lines changed, in 23 of 242 sessions: in 21 a segment that was
+  dropped is graded, in 2 the ayah after one read whole is placed from its second word.
+
 ## 0.4.0
 
 - `tools/tsm_tajweed` and `tools/fetch_tajweed.sh`: a score of the tajweed mistakes heard, on

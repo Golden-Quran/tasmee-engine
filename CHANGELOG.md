@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.6
+
 - Grading: a wrong last word of a session is now marked WRONG. When a final matched every
   word before the last one and then went on with something else (three consonants or more),
   the word stayed pending for good, since nothing follows it; it is now WRONG with what was

@@ -25,11 +25,11 @@ Measured on recordings the model never saw in training:
 
 | Test | Result |
 |---|---|
-| Studio reciters, single ayat (phoneme error rate) | 0.84% |
-| Three ayat read straight through, with background noise | 1.20% |
-| Ordinary app users reading (Tarteel user recordings) | 3.77% |
-| Words wrongly marked **wrong** for adults reading correctly (qdat, 11,664 words, through the grader) | 1.3% |
-| Swapped-word probes (تؤمنون / يؤمنون, رزقناكم / رزقناهم, ...) caught | 8 / 8 |
+| Studio reciters, single ayat (phoneme error rate) | 0.92% |
+| Three ayat read straight through, with background noise | 1.04% |
+| Ordinary app users reading (Tarteel user recordings) | 3.31% |
+| Words wrongly marked **wrong** for adults reading correctly (qdat, 11,664 words, through the grader; previous model) | 1.3% |
+| Swapped-word probes (تؤمنون / يؤمنون, رزقناكم / رزقناهم, ...) caught (previous model) | 8 / 8 |
 
 On a low-end phone (MediaTek MT6769: two Cortex-A75, six Cortex-A55) one 0.64 s step of audio
 decodes in about 86 ms on one big core (127 ms in the 32-bit build), and the model loads in
@@ -41,8 +41,7 @@ Hafs riwayah.
 
 ## In our apps
 
-This repository is private. The Golden Quran apps keep a copy of the engine in their own
-repositories, so their builds need no access to it:
+The Golden Quran apps keep a copy of the engine in their own repositories:
 
 - Android: the built library, `app/libs/tasmee-engine-<version>.aar`
 - iOS: the Swift package as source, `GoldenQuranSwift/Packages/TasmeeEngine`
@@ -52,9 +51,6 @@ After a change here, refresh both copies and commit them in each app:
 ```bash
 tools/ship_to_apps.sh path/to/android-app path/to/ios-app
 ```
-
-The JitPack and Swift Package Manager lines below need access to this repository
-(JitPack builds private repositories only on a paid account).
 
 ## Android
 
@@ -128,7 +124,7 @@ cp build-jni/libtasmee.* path/to/app/src/test/jniLibs/
 Swift Package Manager, iOS 15+ (and macOS 12+):
 
 ```swift
-.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.2.0")
+.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.3.4")
 // target: .product(name: "TasmeeEngine", package: "tasmee-engine")
 ```
 

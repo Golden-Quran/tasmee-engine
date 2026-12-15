@@ -28,6 +28,8 @@
 #define REMAINDER_SLACK 2
 /* Longest stretch, in consonants, a final hands on to the next segment: one long word. */
 #define CARRY_MAX 10
+/* Partials in a row that may be held back for taking a read word back: about two seconds. */
+#define HOLD_PARTIALS 4
 /* Matched consonants before an ayah the reciter left early gets its first words graded. */
 #define OWN_MIN 3
 /* Consonants a final must go on for, past the last word it matched, before they count as a
@@ -53,6 +55,16 @@ struct tsm_lane {
      * landed. It leads the next segment instead.
      */
     tsm_buf carry;
+    /*
+     * The words as the last partial of this take left them: partials held back in a row
+     * since, the number of ayat, then every word's status. A partial takes no word back: one that marks a word the last
+     * one showed as read is a guess the matcher made on a text still arriving (a few
+     * consonants that also fit a place further back read as the reciter starting again),
+     * and it was gone by the next partial; the page showed read words wrong for an instant.
+     * The final may take a word back, and so may partials that keep saying so.
+     */
+    int *shown;
+    int shown_n;
 };
 
 /* One ayah's share of a segment: result grades ayah_idx from word `from`. */
@@ -76,8 +88,28 @@ tsm_lane *tsm_lane_new(tsm_spans_fn spans, void *spans_ctx) {
     return lane;
 }
 
+static void forget_shown(tsm_lane *lane) {
+    free(lane->shown);
+    lane->shown = NULL;
+    lane->shown_n = 0;
+}
+
+const int *tsm_lane_shown(const tsm_lane *lane, int *n) {
+    *n = lane->shown_n;
+    return lane->shown;
+}
+
+void tsm_lane_set_shown(tsm_lane *lane, const int *shown, int n) {
+    forget_shown(lane);
+    if (!shown || n < 2) return;
+    lane->shown = tsm_xalloc((size_t)n * sizeof(int));
+    memcpy(lane->shown, shown, (size_t)n * sizeof(int));
+    lane->shown_n = n;
+}
+
 void tsm_lane_free(tsm_lane *lane) {
     if (!lane) return;
+    forget_shown(lane);
     tsm_buf_free(&lane->carry);
     free(lane);
 }
@@ -93,7 +125,10 @@ void tsm_lane_set_log(tsm_lane *lane, tsm_log_fn log, void *ctx, bool debug) {
     lane->debug = debug;
 }
 
-void tsm_lane_reset(tsm_lane *lane) { lane->carry.n = 0; }
+void tsm_lane_reset(tsm_lane *lane) {
+    lane->carry.n = 0;
+    forget_shown(lane);
+}
 
 const tsm_cp *tsm_lane_carry(const tsm_lane *lane, int *n) {
     *n = lane->carry.n;
@@ -633,8 +668,37 @@ done:
     return out;
 }
 
+static int word_count(const tsm_session *s) {
+    int n = 0;
+    for (int a = 0; a < s->n; a++) n += s->ayahs[a].n_words;
+    return n;
+}
+
+/* A word the last partial showed as read is marked now. */
+static bool takes_back(const tsm_lane *lane, const tsm_session *now) {
+    if (!lane->shown || lane->shown[1] != now->n || lane->shown_n != 2 + word_count(now)) return false;
+    const int *before = lane->shown + 2;
+    for (int a = 0; a < now->n; a++)
+        for (int w = 0; w < now->ayahs[a].n_words; w++, before++)
+            if ((*before == TSM_WORD_CORRECT || *before == TSM_WORD_HARAKAT) && now->ayahs[a].words[w].status == TSM_WORD_WRONG)
+                return true;
+    return false;
+}
+
+static void remember_shown(tsm_lane *lane, const tsm_session *now) {
+    forget_shown(lane);
+    lane->shown_n = 2 + word_count(now);
+    lane->shown = tsm_xalloc((size_t)lane->shown_n * sizeof(int));
+    lane->shown[0] = 0;
+    lane->shown[1] = now->n;
+    int *at = lane->shown + 2;
+    for (int a = 0; a < now->n; a++)
+        for (int w = 0; w < now->ayahs[a].n_words; w++) *at++ = (int)now->ayahs[a].words[w].status;
+}
+
 tsm_outcome tsm_lane_judge(tsm_lane *lane, tsm_session *session, int sura, const tsm_cp *full_text, int n,
                            bool is_final, bool judge_tail) {
+    if (is_final) forget_shown(lane);
     if (lane->available && !lane->available(lane->available_ctx)) return TSM_OUTCOME_NOT_APPLICABLE;
     int ayah_idx = tsm_session_first_incomplete_index(session);
     if (ayah_idx < 0) return TSM_OUTCOME_NOT_APPLICABLE;
@@ -663,5 +727,12 @@ tsm_outcome tsm_lane_judge(tsm_lane *lane, tsm_session *session, int sura, const
         if (is_final && out == TSM_OUTCOME_UNCHANGED) set_carry(lane, said_text.p, said_text.n);
     }
     tsm_buf_free(&said_text);
+    if (!is_final && out == TSM_OUTCOME_GRADED) {
+        if (takes_back(lane, session) && lane->shown[0] < HOLD_PARTIALS) {
+            lane->shown[0]++;
+            return TSM_OUTCOME_UNCHANGED;
+        }
+        remember_shown(lane, session);
+    }
     return out;
 }

@@ -68,11 +68,15 @@ class TasmeePhonemeLane(
      */
     private var carry = ""
 
+    /** What the last partial of the take showed, which the next may not take back (tsm_lane.c). */
+    private var shown: IntArray? = null
+
     private val bridge = SpanBridge(spans)
 
     /** The mic stopped, or a new session began: nothing heard before carries over. */
     fun reset() {
         carry = ""
+        shown = null
     }
 
     /**
@@ -104,8 +108,10 @@ class TasmeePhonemeLane(
         val before = meta.copyOf()
         val spoken = arrayOfNulls<String>(words)
         val carried = arrayOf(carry)
-        val outcome = TasmeeNative.laneJudge(bridge, carried, Tasmee.debugLogging, meta, sura, fullText, isFinal, judgeTail, spoken)
+        val showing = arrayOf(shown)
+        val outcome = TasmeeNative.laneJudge(bridge, carried, showing, Tasmee.debugLogging, meta, sura, fullText, isFinal, judgeTail, spoken)
         carry = carried[0]
+        shown = showing[0]
 
         at = 1
         var flat = 0

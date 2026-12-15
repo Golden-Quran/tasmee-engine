@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.4.2
+
+- Grading: a partial takes no word back. While a take is still arriving the matcher guesses
+  whether the reciter has gone back to say something again, and a few consonants that also
+  fit a place further back (حِفظُهُمَا وَهُ after السَّمَاوَاتِ, with a word misheard in between)
+  passed for that: twenty consonants were set aside and words already shown as read were
+  shown wrong until the next partial. A partial that marks a word the one before it showed
+  as read is now UNCHANGED, for up to four partials in a row (about two seconds); after that,
+  and in the final, the word is marked. On the session sweep 12 such flips are left of 109,
+  and 93 of 117 runs are clean (86). Two stored grader vector lines changed, both a partial
+  held back.
+
 ## 0.4.1
 
 - Grading: an ayah read right no longer turns wrong when the reciter runs on into the next

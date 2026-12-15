@@ -241,7 +241,7 @@ static void lane_log(void *ctx, int level, const char *line) {
  * of every word the lane wrote one for (the others stay null). carry[0] is the lane's carry,
  * in and out. Returns the Outcome's ordinal.
  */
-JNI(jint, laneJudge)(JNIEnv *env, jclass cls, jobject spans, jobjectArray carry, jboolean debug, jintArray meta,
+JNI(jint, laneJudge)(JNIEnv *env, jclass cls, jobject spans, jobjectArray carry, jobjectArray shown, jboolean debug, jintArray meta,
                      jint sura, jstring text, jboolean is_final, jboolean judge_tail, jobjectArray spoken_out) {
     jclass spans_class = (*env)->GetObjectClass(env, spans);
     lane_ctx ctx = {0};
@@ -284,6 +284,14 @@ JNI(jint, laneJudge)(JNIEnv *env, jclass cls, jobject spans, jobjectArray carry,
     tsm_lane *lane = tsm_lane_new(lane_spans, &ctx);
     tsm_lane_set_log(lane, lane_log, &ctx, debug);
     tsm_lane_set_carry(lane, carried.p, carried.n);
+    jintArray shown_in = (*env)->GetObjectArrayElement(env, shown, 0);
+    if (shown_in) {
+        jint *v = (*env)->GetIntArrayElements(env, shown_in, NULL);
+        if (v) {
+            tsm_lane_set_shown(lane, (const int *)v, (int)(*env)->GetArrayLength(env, shown_in));
+            (*env)->ReleaseIntArrayElements(env, shown_in, v, JNI_ABORT);
+        }
+    }
     const tsm_outcome outcome = tsm_lane_judge(lane, session, sura, said.p, said.n, is_final, judge_tail);
 
     if (!(*env)->ExceptionCheck(env)) {
@@ -292,6 +300,11 @@ JNI(jint, laneJudge)(JNIEnv *env, jclass cls, jobject spans, jobjectArray carry,
         jstring carry_out = to_jstring(env, c, n_carry);
         (*env)->SetObjectArrayElement(env, carry, 0, carry_out);
         (*env)->DeleteLocalRef(env, carry_out);
+        int n_shown = 0;
+        const int *v = tsm_lane_shown(lane, &n_shown);
+        jintArray shown_out = v ? (*env)->NewIntArray(env, n_shown) : NULL;
+        if (shown_out) (*env)->SetIntArrayRegion(env, shown_out, 0, n_shown, (const jint *)v);
+        (*env)->SetObjectArrayElement(env, shown, 0, shown_out);
         for (int at = 1, a = 0, flat = 0; a < session->n; a++) {
             const tsm_ayah *ayah = &session->ayahs[a];
             m[at + 1] = ayah->complete;

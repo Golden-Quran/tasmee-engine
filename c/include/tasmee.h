@@ -382,6 +382,11 @@ tsm_outcome tsm_lane_judge(tsm_lane *lane, tsm_session *session, int sura, const
  * keeps no lane between calls carries it across with these two. */
 const tsm_cp *tsm_lane_carry(const tsm_lane *lane, int *n);
 void tsm_lane_set_carry(tsm_lane *lane, const tsm_cp *carry, int n);
+/* What the last partial of the take showed, which the next partial may not take back (a
+ * partial that marks a word shown as read is UNCHANGED, and the session it was given is
+ * then not to be shown). Opaque numbers, for the same kind of wrapper. */
+const int *tsm_lane_shown(const tsm_lane *lane, int *n);
+void tsm_lane_set_shown(tsm_lane *lane, const int *shown, int n);
 
 /* ---- tsm_locator.c: TasmeeAyahLocator, and the text side of TasmeeAutoDetector --------- */
 

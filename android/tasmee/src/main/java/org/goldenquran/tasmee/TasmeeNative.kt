@@ -40,7 +40,7 @@ internal object TasmeeNative {
 
     /** See tasmee_jni.c: [meta] is the session and is rewritten in place. */
     @JvmStatic external fun laneJudge(
-        spans: Spans, carry: Array<String>, debug: Boolean, meta: IntArray, sura: Int, text: String,
+        spans: Spans, carry: Array<String>, shown: Array<IntArray?>, debug: Boolean, meta: IntArray, sura: Int, text: String,
         isFinal: Boolean, judgeTail: Boolean, spokenOut: Array<String?>,
     ): Int
 

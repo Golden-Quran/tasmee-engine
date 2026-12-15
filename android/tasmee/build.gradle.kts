@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.github.Golden-Quran"
-version = providers.environmentVariable("VERSION").orElse("0.4.1").get()
+version = providers.environmentVariable("VERSION").orElse("0.4.2").get()
 
 android {
     namespace = "org.goldenquran.tasmee"

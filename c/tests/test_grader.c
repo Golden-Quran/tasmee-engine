@@ -292,6 +292,41 @@ static void test_lane_run_on(const tsm_table *table) {
 }
 
 /*
+ * A partial takes no word back. Of 2:255 the model heard يَؤُودُهُ and حِفظُهُمَا a letter wrong
+ * each, and when وَهُ came after them those consonants also fit السَّمَاوَاتِ three words back:
+ * the matcher read a reciter starting again, set twenty consonants aside, and for one
+ * partial the page showed three words that had been read as wrong. That partial is held
+ * back; the final, which makes no such guess, is not.
+ */
+static void test_lane_partial_keeps(const tsm_table *table) {
+    tsm_span span;
+    CHECK(tsm_table_get(table, 2, 255, &span) && span.n_cuts == 50);
+    tsm_buf heard = {0};
+    tsm_buf_append(&heard, span.phonemes, span.cuts[46]);
+    for (int i = span.cuts[44]; i < span.cuts[46]; i++) {
+        if (heard.p[i] == 0x062F) heard.p[i] = 0x062C;       /* د heard as ج */
+        if (heard.p[i] == 0x0641) heard.p[i] = 0x0638;       /* ف heard as ظ */
+    }
+    tsm_lane *lane = tsm_lane_new(tsm_table_spans, (void *)table);
+    tsm_session *s = tsm_session_of(tsm_table_spans, (void *)table, 2, 255, 255);
+    CHECK(tsm_lane_judge(lane, s, 2, heard.p, heard.n, false, false) == TSM_OUTCOME_GRADED);
+    CHECK(s->ayahs[0].words[42].status == TSM_WORD_CORRECT && s->ayahs[0].words[44].status == TSM_WORD_CORRECT);
+    tsm_session_free(s);
+
+    tsm_buf_append(&heard, span.phonemes + span.cuts[46], 4);                  /* وَهُ */
+    s = tsm_session_of(tsm_table_spans, (void *)table, 2, 255, 255);
+    CHECK(tsm_lane_judge(lane, s, 2, heard.p, heard.n, false, false) == TSM_OUTCOME_UNCHANGED);
+    tsm_session_free(s);
+
+    s = tsm_session_of(tsm_table_spans, (void *)table, 2, 255, 255);
+    CHECK(tsm_lane_judge(lane, s, 2, heard.p, heard.n, true, true) == TSM_OUTCOME_GRADED);
+    CHECK(s->ayahs[0].words[42].status == TSM_WORD_CORRECT && s->ayahs[0].words[44].status == TSM_WORD_CORRECT);
+    tsm_session_free(s);
+    tsm_lane_free(lane);
+    tsm_buf_free(&heard);
+}
+
+/*
  * A و or ف added, left out or swapped at the head of a word: the slip between ayat that
  * differ in nothing else. Each pair below is two such ayat, one read where the other is.
  */
@@ -1204,6 +1239,7 @@ int main(void) {
     test_lane_switches(table);
     test_lane_last_word(table);
     test_lane_run_on(table);
+    test_lane_partial_keeps(table);
     test_conjunction(table);
     test_madd_held(table);
     test_locator_small();

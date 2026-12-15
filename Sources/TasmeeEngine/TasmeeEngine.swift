@@ -53,6 +53,10 @@ public final class TasmeeEngine {
     private var audioEngine: AVAudioEngine?
     private var prepared = false
 
+    /// Where to keep what the engine hears from the next [start] or [feedTestWav] on; nil keeps
+    /// nothing. Set it from the main thread. See [TasmeeRecording].
+    public var recording: TasmeeRecording?
+
     // Decoder-owned from here down.
     private var model: OpaquePointer?
     private var engine: OpaquePointer?
@@ -60,6 +64,8 @@ public final class TasmeeEngine {
     private var released = false
     private let levels: MainThreadLevelPoster
     private var pending: [Float] = []
+    /// The recording of the source being decoded.
+    private var hearing: TasmeeRecording?
 
     public init(
         onPartial: @escaping (String) -> Void,
@@ -181,8 +187,10 @@ public final class TasmeeEngine {
             source = lastSource
             return source
         }
+        let rec = recording
         decoder.async {
             self.pending = []
+            self.hearing = rec
             if self.load() == nil { self.fail("model-load-failed") }
         }
         return id
@@ -272,6 +280,7 @@ public final class TasmeeEngine {
 
     /// One 100 ms chunk into the engine, and what it led to out to the main queue.
     private func feed(_ rec: OpaquePointer, _ chunk: [Float]) {
+        hearing?.append(chunk)
         tsm_engine_feed(rec, chunk, chunk.count)
         post(rec)
     }
@@ -284,11 +293,20 @@ public final class TasmeeEngine {
             case TSM_EVENT_PARTIAL:
                 let text = String(codePoints: event.text, Int(event.n))
                 Self.log.debug("partial: \(text)")
-                DispatchQueue.main.async { self.onPartial(text) }
+                let rec = hearing, at = rec?.samples ?? 0
+                DispatchQueue.main.async {
+                    rec?.eventSample = at
+                    self.onPartial(text)
+                }
             case TSM_EVENT_FINAL:
                 let text = String(codePoints: event.text, Int(event.n))
                 Self.log.info("final: \(text)")
-                DispatchQueue.main.async { self.onFinal(text) }
+                let rec = hearing, at = rec?.samples ?? 0
+                rec?.markTakeEnd()
+                DispatchQueue.main.async {
+                    rec?.eventSample = at
+                    self.onFinal(text)
+                }
             case TSM_EVENT_LEVEL:
                 levels.post(event.level, event.speech)
             default:

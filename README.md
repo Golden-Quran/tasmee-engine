@@ -17,7 +17,7 @@ It is the engine behind Tasmee (التسميع) in the [Golden Quran](https://pl
 - **Data**: the expected phonemes and word boundaries of all 6,236 ayat, built from the Tanzil
   Uthmani text by an open phonemizer (`tools/`).
 
-Code: Apache-2.0. Model weights: CC BY-SA 4.0. See [Licences](#licences).
+Code: public domain (Unlicense). Model weights: CC BY-SA 4.0. See [Licences](#licences).
 
 ## How good is it
 
@@ -266,7 +266,7 @@ tools/                                phonemizer and table builder (Python 3, no
 
 ## Licences
 
-- Code: [Apache License 2.0](LICENSE).
+- Code: public domain, [Unlicense](LICENSE): use, change and redistribute it with no conditions.
 - Model weights: [CC BY-SA 4.0](MODEL_LICENSE.md). Credit the model; a changed or retrained
   model must stay CC BY-SA 4.0.
 - Quran text: derived from the [Tanzil Project](https://tanzil.net) text (CC BY 3.0).

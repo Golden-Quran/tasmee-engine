@@ -40,6 +40,6 @@ kernels.
 - The mic is never blocked: audio is queued to one decoding worker, and callbacks reach the
   app on the main thread, in order. The C engine itself is passive: one thread feeds it and
   polls its events.
-- The model is CC BY-SA 4.0, the code Apache-2.0 (see `MODEL_LICENSE.md`, `NOTICE`). Test data
+- The model is CC BY-SA 4.0, the code public domain under the Unlicense (see `MODEL_LICENSE.md`, `NOTICE`). Test data
   must be our own: no text or audio produced by someone else's model.
 - Public API changes go in `CHANGELOG.md`.

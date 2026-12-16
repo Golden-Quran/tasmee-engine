@@ -60,9 +60,15 @@ final class TasmeeEngineTraceTest: XCTestCase {
         tsm_engine_end(engine)
         drain()
 
+        // As c/tests/test_engine.c: on this buzz the two arithmetics end in different takes.
+        #if arch(arm64)
+        let (wantFinals, wantTrace): (Int, UInt64) = (2, 0xb1926cd40236e3c5)
+        #else
+        let (wantFinals, wantTrace): (Int, UInt64) = (1, 0xf43f4763c8d64708)
+        #endif
         XCTAssertEqual(0, errors)
         XCTAssertEqual(1, partials)
-        XCTAssertEqual(1, finals)
-        XCTAssertEqual(0x99545e7b21b1b8fc, trace)
+        XCTAssertEqual(wantFinals, finals)
+        XCTAssertEqual(wantTrace, trace)
     }
 }

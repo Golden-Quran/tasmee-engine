@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+## 0.4.3
+
+- New model `wasl-e30`: `users-e29` trained one more epoch with two things a reader does that
+  one-ayah clips never show: an ayah run on into the next with no breath (each clip's quiet
+  edges cut, 0-90 ms between; 30% of pairs) and a pause of 0.2-1.5 s inside an ayah (25% of
+  clips). On EveryAyah through this engine the next ayah's first consonants, read on with no
+  breath, are lost 4.8% of the time (47.6%); after a pause inside an ayah 1.4-2.4% of the
+  consonants that follow come out differently (4.8-6.2%). Session sweep: 103 of 117 runs clean
+  (93), 64 words wrongly marked (89), no final dropped (1).
+- What it costs: on single ayat `tsm_score` marks 22 of 1,075 correct recitations (20) and
+  points to 87.0% of mistakes (87.6%); held-out Tarteel user clips PER 3.47% (3.31%); and the
+  tajweed score falls to 21.3 (30.4): a missing ghunnah is heard 13.8% of the time (27.9%), a
+  long madd read short 64.1% (76.9%), a natural madd cut short in none of 13 (2). Shipped for
+  continuous reading, on the owner's decision. Same tokens, size and speed.
+- `model.tsm` matches onnxruntime op for op; end to end, as with `users-e29`, one frame in
+  about a hundred can take another top token (int8 rounding near a tie).
+- Tests: the take tests repeat 500 ms of the opening (300 ms put the pause across a model step
+  for `users-e29`); on the synthetic buzz the two arithmetics now end in different takes, so
+  the expected events are per arithmetic, like the log-probs; a final at the end of a stream
+  may carry text the model gave only on the flush. `tools/session_sweep.sh` takes `M=` a model.
+
 ## 0.4.2
 
 - Grading: a partial takes no word back. While a take is still arriving the matcher guesses

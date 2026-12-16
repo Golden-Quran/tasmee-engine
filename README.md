@@ -51,13 +51,13 @@ against its own ayah, and against every twin ayah: one with the same number of w
 exactly one differs (1:2 and 37:182, 26:105 and 26:160; 167 such pairs). To the grader the
 reciter then slipped into the similar ayah, so that one word is a known mistake in a real voice.
 
-| users-e29 | Result |
+| wasl-e30, engine 0.4.3 | Result |
 |---|---|
-| Sound error on correct recitation (symbols of the phoneme script) | 1.01% |
-| Correct recitations with any word marked | 2.7% (0.6% of words) |
-| Mistakes pointed to (that word marked, no other) | 86.2% of 1,670 |
-| the mistake is the ayah's first / a middle / its last word | 74.4% / 86.0% / 90.8% |
-| Agreement between words marked and words mistaken (0 to 100) | 90.7 |
+| Sound error on correct recitation (symbols of the phoneme script) | 0.56% |
+| Correct recitations with any word marked | 2.0% (0.5% of words) |
+| Mistakes pointed to (that word marked, no other) | 87.0% of 1,670 |
+| the mistake is the ayah's first / a middle / its last word | 75.3% / 87.2% / 91.3% |
+| Agreement between words marked and words mistaken (0 to 100) | 91.4 |
 
 Most misses are the grader's, the same for every reciter: a و or ف left out of the first word
 of a take is forgiven (a take that starts late loses it the same way), and a three-word ayah
@@ -85,14 +85,14 @@ every madd and the qalqalah of الغيوب ([obadx/qdat](https://huggingface.co
 MIT, and [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench), Apache-2.0).
 "Heard" means the engine wrote the mistake itself at that spot.
 
-| users-e29 | Said wrong | Heard | Heard where it was said right | Score (0 to 100) |
+| wasl-e30 (users-e29 in brackets) | Said wrong | Heard | Heard where it was said right | Score (0 to 100) |
 |---|---|---|---|---|
-| Natural madd cut short | 13 | 15.4% | 0.8% of 623 | 19.8 |
-| Long madd read short (the munfasil of لنآ إنك) | 39 | 76.9% | 0.0% of 103 | 84.1 |
-| Ghunnah left out | 298 | 27.9% | 0.1% of 1,206 | 48.2 |
+| Natural madd cut short | 13 | 0.0% (15.4%) | 0.8% of 623 | -1.3 (19.8) |
+| Long madd read short (the munfasil of لنآ إنك) | 39 | 64.1% (76.9%) | 0.0% of 103 | 75.1 (84.1) |
+| Ghunnah left out | 298 | 13.8% (27.9%) | 0.2% of 1,206 | 32.5 (48.2) |
 | Ikhfa left out | 717 | 0.0% | 0.0% of 787 | 0.0 |
 | Qalqalah left out | 58 | 0.0% | 0.0% of 101 | 0.0 |
-| **Tajweed score** (the mean) | | | | **30.4** |
+| **Tajweed score** (the mean) | | | | **21.3** (30.4) |
 
 The model writes the ghunnah, the ikhfa and the class of a madd as the mushaf has them,
 whatever was said, and has no sign for qalqalah: two rows at nothing. The length of a long

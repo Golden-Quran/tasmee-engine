@@ -6,7 +6,7 @@
 #     tools/session_sweep.sh [build/tsm_session]
 cd "$(dirname "$0")/.."
 BIN=${1:-build/tsm_session}
-M=Sources/TasmeeEngine/Model/tasmee/model.tsm; S=Sources/TasmeeEngine/Resources/tasmee/word_spans.json
+M=${M:-Sources/TasmeeEngine/Model/tasmee/model.tsm}; S=Sources/TasmeeEngine/Resources/tasmee/word_spans.json
 OUT=$(mktemp -d)
 run() {
     local d=$1 files=($1/*.wav) i=1

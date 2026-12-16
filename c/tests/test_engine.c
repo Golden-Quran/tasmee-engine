@@ -22,18 +22,24 @@
 #include <string.h>
 
 /* One set of bits per arithmetic (tsm_math.h): the same on every CPU of a family or the
- * engine is not deterministic. Fused: from macOS arm64. Plain: from x86-64. The take rules
- * give the same events either way. */
+ * engine is not deterministic. Fused: from macOS arm64. Plain: from x86-64. The test audio
+ * is a buzz, not speech, and the model is nearly undecided on it: the two arithmetics'
+ * last-bit differences tip it to a second take on one and not the other, so the events are
+ * per arithmetic too. */
 #if TSM_FUSED
 #define EXPECTED_FEATURES 0xd35c4f42d92fe508ull
-#define EXPECTED_LOG_PROBS 0x77d06f61708d2b5full
+#define EXPECTED_LOG_PROBS 0x1b337b7685afa950ull
+#define EXPECTED_FINALS 2
+#define EXPECTED_TRACE 0xb1926cd40236e3c5ull
 #else
 #define EXPECTED_FEATURES 0xc9aaa52918212345ull
-#define EXPECTED_LOG_PROBS 0x88ff5bdeb8ef7498ull
+#define EXPECTED_LOG_PROBS 0x86f89924f9f5cc0bull
+#define EXPECTED_FINALS 1
+#define EXPECTED_TRACE 0xf43f4763c8d64708ull
 #endif
 #define EXPECTED_PARTIALS 1
-#define EXPECTED_FINALS 1
-#define EXPECTED_TRACE 0x99545e7b21b1b8fcull
+/* Chunks of the opening said twice in test_quiet_opening and test_held_voice. */
+#define OPENING_REPEAT 5
 
 #define MODEL_PATH "Sources/TasmeeEngine/Model/tasmee/model.tsm"
 
@@ -177,7 +183,9 @@ static void test_takes(const tsm_model *m, const float *pcm, size_t n) {
             } else if (ev.kind == TSM_EVENT_FINAL) {
                 finals++;
                 CHECK(ev.n > 0);
-                CHECK(open);                                             /* a final ends a take that said something */
+                /* A final ends a take that said something; at the end of the stream that may be
+                 * only what the model gave on the flush (the quiet end_take feeds it). */
+                CHECK(open || ended);
                 open = 0;
                 last.n = 0;
             } else if (ev.kind == TSM_EVENT_LEVEL) {
@@ -207,8 +215,9 @@ static void test_quiet_opening(const tsm_model *m, const float *pcm) {
     tsm_engine *e = tsm_engine_new(m);
     int partials = 0, finals = 0;
     for (int i = 0; i < 34; i++) {
-        /* Repeat the first 300 ms to move the pause across a model step. */
-        tsm_engine_feed(e, pcm + (i < 3 ? i : i - 3) * 1600, 1600);
+        /* Repeat the first 500 ms to move the pause across a model step (where it falls
+         * depends on the model: 300 ms put it there for users-e29). */
+        tsm_engine_feed(e, pcm + (i < OPENING_REPEAT ? i : i - OPENING_REPEAT) * 1600, 1600);
         tsm_event ev;
         while (tsm_engine_poll(e, &ev)) {
             if (ev.kind == TSM_EVENT_PARTIAL) partials++;
@@ -231,7 +240,7 @@ static void test_held_voice(const tsm_model *m, const float *pcm) {
     for (int i = 0; i < 152; i++) {
         /* As test_quiet_opening up to its first text, half a second of pause, the sound
          * again without a break, and at last the quiet. */
-        const int chunk = i < 3 ? i : i < 28 ? i - 3 : i < 140 ? (i - 28) % 20 : 20 + (i - 140) % 10;
+        const int chunk = i < OPENING_REPEAT ? i : i < 28 ? i - OPENING_REPEAT : i < 140 ? (i - 28) % 20 : 20 + (i - 140) % 10;
         tsm_engine_feed(e, pcm + chunk * 1600, 1600);
         tsm_event ev;
         while (tsm_engine_poll(e, &ev)) {

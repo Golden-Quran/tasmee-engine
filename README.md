@@ -133,21 +133,12 @@ tools/ship_to_apps.sh path/to/android-app path/to/ios-app
 
 ## Android
 
-Add JitPack and the library:
+The library is on Maven Central:
 
 ```kotlin
-// settings.gradle.kts
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven("https://jitpack.io")
-    }
-}
-
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.Golden-Quran:tasmee-engine:0.4.5")   // code, data and model
+    implementation("org.goldenquran:tasmee-engine:0.4.5")   // code, data and model
 }
 android {
     // Keep the model stored, so it is read straight out of the APK.

@@ -4,6 +4,8 @@
 
 - Python: on PyPI as `tasmee` (`pip install tasmee`). The library is built against the stable
   ABI, so one wheel per platform (Linux x86-64 and arm64, macOS universal2) serves Python 3.9+.
+- Android: on Maven Central as `org.goldenquran:tasmee-engine`, so no extra repository is
+  needed. JitPack still serves `com.github.Golden-Quran:tasmee-engine`.
 
 ## 0.4.5
 

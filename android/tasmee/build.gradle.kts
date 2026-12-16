@@ -1,9 +1,10 @@
 plugins {
     id("com.android.library")
-    `maven-publish`
+    id("com.vanniktech.maven.publish")
 }
 
-group = "com.github.Golden-Quran"
+// Maven Central: org.goldenquran. JitPack sets GROUP to its own (com.github.Golden-Quran).
+group = providers.environmentVariable("GROUP").orElse("org.goldenquran").get()
 version = providers.environmentVariable("VERSION").orElse("0.4.5").get()
 
 android {
@@ -31,11 +32,6 @@ android {
     sourceSets["main"].assets.srcDir("../../Sources/TasmeeEngine/Model")
     testOptions {
         unitTests.isReturnDefaultValues = true
-    }
-    publishing {
-        singleVariant("release") {
-            withSourcesJar()
-        }
     }
 }
 
@@ -68,13 +64,43 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-publishing {
-    publications {
-        register<MavenPublication>("release") {
-            groupId = project.group.toString()
-            artifactId = "tasmee-engine"
-            version = project.version.toString()
-            afterEvaluate { from(components["release"]) }
+// Maven Central: `./gradlew :tasmee:publishToMavenCentral` from the Mac, with
+// mavenCentralUsername / mavenCentralPassword (a Central Portal user token) and
+// signing.gnupg.keyName / signing.gnupg.passphrase in ~/.gradle/gradle.properties.
+// JitPack runs publishToMavenLocal, which needs neither.
+mavenPublishing {
+    publishToMavenCentral()
+    if (providers.gradleProperty("signing.gnupg.keyName").isPresent) signAllPublications()
+    coordinates(group.toString(), "tasmee-engine", version.toString())
+    pom {
+        name.set("Tasmee engine")
+        description.set("Hear a Quran recitation and mark its mistakes word by word, offline, on the device.")
+        inceptionYear.set("2026")
+        url.set("https://github.com/Golden-Quran/tasmee-engine")
+        licenses {
+            license {
+                name.set("The Unlicense (code)")
+                url.set("https://unlicense.org/")
+            }
+            license {
+                name.set("CC BY-SA 4.0 (model, MODEL_LICENSE.md)")
+                url.set("https://creativecommons.org/licenses/by-sa/4.0/")
+            }
+        }
+        developers {
+            developer {
+                id.set("golden-quran")
+                name.set("Golden Quran")
+                url.set("https://goldenquran.org")
+            }
+        }
+        scm {
+            url.set("https://github.com/Golden-Quran/tasmee-engine")
+            connection.set("scm:git:https://github.com/Golden-Quran/tasmee-engine.git")
+            developerConnection.set("scm:git:ssh://git@github.com/Golden-Quran/tasmee-engine.git")
         }
     }
+}
+if (providers.gradleProperty("signing.gnupg.keyName").isPresent) {
+    plugins.withId("signing") { extensions.getByType<org.gradle.plugins.signing.SigningExtension>().useGpgCmd() }
 }

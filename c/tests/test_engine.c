@@ -22,22 +22,19 @@
 #include <string.h>
 
 /* One set of bits per arithmetic (tsm_math.h): the same on every CPU of a family or the
- * engine is not deterministic. Fused: from macOS arm64. Plain: from x86-64. The test audio
- * is a buzz, not speech, and the model is nearly undecided on it: the two arithmetics'
- * last-bit differences tip it to a second take on one and not the other, so the events are
- * per arithmetic too. */
+ * engine is not deterministic. Fused: from macOS arm64. Plain: from x86-64. The take rules
+ * give the same events either way (with wasl-e30 they did not: the audio is a buzz the model
+ * is nearly undecided on, and a last-bit difference can tip it to another take). */
 #if TSM_FUSED
 #define EXPECTED_FEATURES 0xd35c4f42d92fe508ull
-#define EXPECTED_LOG_PROBS 0x1b337b7685afa950ull
-#define EXPECTED_FINALS 2
-#define EXPECTED_TRACE 0xb1926cd40236e3c5ull
+#define EXPECTED_LOG_PROBS 0xd813700093ed9e37ull
 #else
 #define EXPECTED_FEATURES 0xc9aaa52918212345ull
-#define EXPECTED_LOG_PROBS 0x86f89924f9f5cc0bull
-#define EXPECTED_FINALS 1
-#define EXPECTED_TRACE 0xf43f4763c8d64708ull
+#define EXPECTED_LOG_PROBS 0x9ab946314536b4daull
 #endif
 #define EXPECTED_PARTIALS 1
+#define EXPECTED_FINALS 2
+#define EXPECTED_TRACE 0x3616569b23b024e6ull
 /* Chunks of the opening said twice in test_quiet_opening and test_held_voice. */
 #define OPENING_REPEAT 5
 

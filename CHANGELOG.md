@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## 0.4.4
+
+- Model `wasl-e31`, the next epoch of the same run, in place of `wasl-e30` (owner's choice,
+  for the ghunnah). Against `users-e29` (0.4.2) and `wasl-e30` (0.4.3):
+  - next ayah's first consonants lost when read on with no breath 3.6% (47.6%, 4.8%); after
+    a pause inside an ayah 1.2-1.5% of the consonants that follow change (4.8-6.2%, 1.4-2.4%)
+  - session sweep 99 of 117 runs clean (93, 103), 69 words wrongly marked (89, 64), one right
+    word turned wrong by a final (0, 0)
+  - single ayat (`tsm_score`): 28 of 1,075 correct recitations marked (20, 22), sound error
+    0.73% (0.55%, 0.56%), mistakes pointed to 87.0% (87.6%, 87.0%); Tarteel user PER 3.47%
+    (3.31%, 3.47%)
+  - tajweed score 23.2 (30.4, 21.3): a missing ghunnah heard 27.2% (27.9%, 13.8%) but a
+    ghunnah said right marked 0.9% of the time (0.1%, 0.2%); a long madd read short 61.5%
+    (76.9%, 64.1%)
+- `model.tsm` against onnxruntime: 166 of 5.1 million Mul results one bit off, top token the
+  same on every frame of two clips and on all but one frame in about 190 of two others.
+- Tests: golden hashes for `wasl-e31`; both arithmetics give the same events again.
+
 ## 0.4.3
 
 - New model `wasl-e30`: `users-e29` trained one more epoch with two things a reader does that

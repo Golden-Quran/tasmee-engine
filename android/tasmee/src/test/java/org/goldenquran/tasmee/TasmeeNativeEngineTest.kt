@@ -78,14 +78,11 @@ class TasmeeNativeEngineTest {
         TasmeeNative.engineFree(engine)
         TasmeeNative.modelFree(model)
 
-        // As c/tests/test_engine.c: on this buzz the two arithmetics end in different takes.
-        // arm64 fuses a * b + c (tsm_math.h), x86-64 does not.
-        val fused = System.getProperty("os.arch") in setOf("aarch64", "arm64")
         assertEquals(emptyList<String>(), trace.errors)
         assertEquals(1, trace.partials)
-        assertEquals(if (fused) 2 else 1, trace.finals)
+        assertEquals(2, trace.finals)
         assertTrue(trace.levels > 0)
-        assertEquals(if (fused) 0xb1926cd40236e3c5uL else 0xf43f4763c8d64708uL, trace.hash)
+        assertEquals(0x3616569b23b024e6uL, trace.hash)
     }
 
     @Test

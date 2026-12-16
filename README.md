@@ -22,13 +22,15 @@ Code: public domain (Unlicense). Model weights: CC BY-SA 4.0. See [Licences](#li
 
 ## How good is it
 
-Measured on recordings the model never saw in training:
+Measured on recordings the model never saw in training (model `wasl-e31`, engine 0.4.4):
 
 | Test | Result |
 |---|---|
 | Studio reciters, single ayat (phoneme error rate) | 0.92% |
-| Three ayat read straight through, with background noise | 1.04% |
-| Ordinary app users reading (Tarteel user recordings) | 3.31% |
+| Three ayat read straight through, with background noise | 0.83% |
+| Ordinary app users reading (Tarteel user recordings) | 3.47% |
+| An ayah read on into the next with no breath: the next one's first consonants lost (through the engine) | 3.6% (47.6% before `wasl-e31`) |
+| A pause of 0.2-1.5 s in the middle of an ayah: consonants after it heard differently | 1.2-1.5% (4.8-6.2%) |
 | Words wrongly marked **wrong** for adults reading correctly (qdat, 11,664 words, through the grader; previous model) | 1.3% |
 | Swapped-word probes (تؤمنون / يؤمنون, رزقناكم / رزقناهم, ...) caught (previous model) | 8 / 8 |
 
@@ -145,7 +147,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.Golden-Quran:tasmee-engine:0.4.0")   // code, data and model
+    implementation("com.github.Golden-Quran:tasmee-engine:0.4.4")   // code, data and model
 }
 android {
     // Keep the model stored, so it is read straight out of the APK.
@@ -202,7 +204,7 @@ cp build-jni/libtasmee.* path/to/app/src/test/jniLibs/
 Swift Package Manager, iOS 15+ (and macOS 12+):
 
 ```swift
-.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.4.0")
+.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.4.4")
 // target: .product(name: "TasmeeEngine", package: "tasmee-engine")
 ```
 

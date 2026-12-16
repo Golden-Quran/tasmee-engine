@@ -1,15 +1,72 @@
+<div align="center">
+
 # Tasmee Engine
 
-Offline Quran recitation checking for Android, iOS and Python. The reciter reads aloud; the engine
-follows them word by word and marks each word **correct**, **wrong**, or **harakat** (the right
-word with a wrong short vowel, a madd not said at all, a muttasil or lazim madd cut to the
-length of a natural one, or a نّ or مّ plainly said with no ghunnah). Repeating a word or going back over
-an ayah is not a mistake. Everything runs on the phone: no server, no account, no network.
+### محرّك التسميع
 
-It is the engine behind Tasmee (التسميع) in the [Golden Quran](https://play.google.com/store/apps/details?id=org.goldenquran.freesoft) app.
+**Offline Quran recitation checking for Android, iOS, Python and C.**<br>
+The reciter reads aloud; every word is marked as they go. On the device: no server, no account, no network.
+
+[![CI](https://github.com/Golden-Quran/tasmee-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Golden-Quran/tasmee-engine/actions/workflows/ci.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/org.goldenquran/tasmee-engine?label=Maven%20Central)](https://central.sonatype.com/artifact/org.goldenquran/tasmee-engine)
+[![PyPI](https://img.shields.io/pypi/v/tasmee?label=PyPI)](https://pypi.org/project/tasmee/)
+[![Swift Package](https://img.shields.io/badge/Swift%20Package-iOS%2015%2B-F05138)](#ios)
+[![Code: Unlicense](https://img.shields.io/badge/code-Unlicense-blue)](LICENSE)
+[![Model: CC BY-SA 4.0](https://img.shields.io/badge/model-CC%20BY--SA%204.0-lightgrey)](MODEL_LICENSE.md)
+
+[Website](https://goldenquran.org/open-source/) · [Quick start](#quick-start) · [How good is it](#how-good-is-it) · [Benchmark](#benchmark) · [Golden Quran app](https://play.google.com/store/apps/details?id=org.goldenquran.freesoft)
+
+</div>
+
+---
+
+## What it checks
+
+| | |
+|---|---|
+| ✅ **Correct** | the word as the mushaf has it |
+| ❌ **Wrong** | another word, a word left out, or a slip into a similar ayah |
+| 🟠 **Harakat** | the right word with a wrong short vowel, a madd not said at all, a muttasil or lazim madd cut to the length of a natural one, or a نّ or مّ plainly said with no ghunnah; the reason comes with it (`VOWEL`, `MADD`, `GHUNNAH`) |
+
+Repeating a word or going back over an ayah is not a mistake. The reciter may run one ayah
+into the next, pause, breathe, or start anywhere in the passage. It is the engine behind
+Tasmee (التسميع) in the [Golden Quran](https://play.google.com/store/apps/details?id=org.goldenquran.freesoft) app.
+
+<table>
+<tr>
+<td align="center"><h3>3.47%</h3>sounds misheard<br>for ordinary people<br>reading on their phones</td>
+<td align="center"><h3>0.83%</h3>three ayat read<br>straight through,<br>with background noise</td>
+<td align="center"><h3>3.6%</h3>next ayah's opening lost<br>when read on<br>without a breath</td>
+</tr>
+<tr>
+<td align="center"><h3>86 ms</h3>to hear 0.64 s<br>of audio on a<br>budget phone</td>
+<td align="center"><h3>30 ms</h3>to load the model<br>on the same phone</td>
+<td align="center"><h3>0.1 MB</h3>of engine code,<br>plus a 25 MB model</td>
+</tr>
+</table>
+
+## Quick start
+
+| Platform | Add it | Guide |
+|---|---|---|
+| Android | `implementation("org.goldenquran:tasmee-engine:0.4.5")` | [Android](#android) |
+| iOS / macOS | `.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.4.5")` | [iOS](#ios) |
+| Python | `pip install tasmee` | [Python](#python) |
+| C | `cmake -S c -B build && cmake --build build` | [C](#c) |
+
+```python
+import tasmee
+
+for ayah in tasmee.check("recitation.wav", sura=1):               # 16 kHz mono 16-bit WAV
+    for word in ayah.words:
+        print(ayah.number, word.index + 1, word.expected, word.status, word.reason)
+```
+
+## How it works
 
 - **Model**: a streaming zipformer2 CTC that writes 47 tajweed phoneme tokens (Hafs 'an 'Asim),
-  25 MB int8. 16 kHz mono.
+  25 MB int8. 16 kHz mono. Trained on studio reciters and ordinary
+  people's recordings ([NOTICE](NOTICE)).
 - **Engine**: one small C library (`c/`, C11, nothing but libc and libm) that runs the model
   and grades; about 0.1 MB of code on a phone. Kotlin and Swift are thin wrappers over it,
   and it can be used [from Python](#python) or [from C](#c) directly.

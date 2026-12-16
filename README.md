@@ -239,7 +239,7 @@ On iOS the engine sets the audio session to `.record` while listening and releas
 ## Python
 
 ```bash
-pip install git+https://github.com/Golden-Quran/tasmee-engine   # a C compiler builds the engine
+pip install tasmee      # wheels for Linux (x86-64, arm64) and macOS; elsewhere a C compiler builds it
 ```
 
 ```python

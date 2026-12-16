@@ -1,7 +1,10 @@
 """The Python package: the C engine built as a plain shared library (loaded with ctypes, so it
 uses no Python API), the Python module, and the model and span table as package data.
 
-    pip install .            # or: pip install git+https://github.com/Golden-Quran/tasmee-engine
+    pip install tasmee       # from PyPI; or `pip install .` in a checkout
+
+The library uses no Python API, so it is built against the stable ABI: one wheel per platform
+serves every Python 3.9+.
 """
 import glob
 import os
@@ -46,5 +49,7 @@ setup(
         define_macros=[("_DEFAULT_SOURCE", None), ("NDEBUG", None)],
         # As c/CMakeLists.txt builds it: no fused multiply-add the code did not ask for.
         extra_compile_args=["-std=c11", "-O3", "-ffp-contract=off"],
+        py_limited_api=True,
     )],
+    options={"bdist_wheel": {"py_limited_api": "cp39"}},
 )

@@ -17,3 +17,13 @@ Homepage = "https://github.com/Golden-Quran/tasmee-engine"
 
 [project.scripts]
 tasmee = "tasmee.__main__:main"
+
+[tool.cibuildwheel]
+# The library is built against the stable ABI (setup.py), so one build per platform, tagged
+# cp39-abi3, serves every Python 3.9+.
+build = "cp313-*"
+skip = "*-musllinux_*"
+test-command = "python -m unittest discover -s {project}/python/tests -v"
+
+[tool.cibuildwheel.macos]
+archs = ["universal2"]

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Python: on PyPI as `tasmee` (`pip install tasmee`). The library is built against the stable
+  ABI, so one wheel per platform (Linux x86-64 and arm64, macOS universal2) serves Python 3.9+.
+
 ## 0.4.5
 
 - `TasmeeChecker` (Kotlin and Swift): when a partial completes the session, the mic is closed

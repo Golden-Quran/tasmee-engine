@@ -51,6 +51,9 @@ class TasmeeChecker(
     private var pendingPartial = ""
     private var done = false
 
+    /** What a partial completed, while the take's own final is still to come; see [judge]. */
+    private var finishing: List<TrackedAyah>? = null
+
     private val engine = TasmeeEngine(
         context.applicationContext,
         onPartial = ::onPartial,
@@ -81,6 +84,8 @@ class TasmeeChecker(
         engine.stop()
     }
 
+    private val finishWait = Runnable { finishing?.let(::complete) }
+
     /** Stream a 16 kHz mono PCM16 wav through the engine instead of the mic (tests, demos). */
     fun feedTestWav(path: String) {
         if (done) return
@@ -90,10 +95,12 @@ class TasmeeChecker(
 
     fun release() {
         main.removeCallbacks(settle)
+        main.removeCallbacks(finishWait)
         engine.release()
     }
 
     private fun onPartial(text: String) {
+        if (finishing != null) return
         pendingPartial = text
         judge(text, isFinal = false, judgeTail = false)
         main.removeCallbacks(settle)
@@ -106,6 +113,8 @@ class TasmeeChecker(
         main.removeCallbacks(settle)
         pendingPartial = ""
         judge(text, isFinal = true, judgeTail = true)
+        // The take's final did not complete the session: the partial's verdicts stand.
+        finishing?.let(::complete)
     }
 
     private fun judge(text: String, isFinal: Boolean, judgeTail: Boolean) {
@@ -116,13 +125,17 @@ class TasmeeChecker(
         val current = session.currentAyahIndex()
         if (isFinal) committed = now
         listener.onProgress(now, current)
-        if (session.allComplete) {
-            committed = now
-            done = true
-            stop()
-            listener.onComplete(now)
+        if (session.allComplete && !isFinal) {
+            // A partial completed the session. A madd or ghunnah is measured in finals only:
+            // close the mic, and complete on the take's final, judged from the committed session.
+            if (finishing == null) {
+                stop()
+                main.postDelayed(finishWait, FINISH_WAIT_MS)
+            }
+            finishing = now
             return
         }
+        if (session.allComplete) return complete(now)
         // A fresh stream per ayah, once: the index only moves forward.
         if (current > lastResetAyah) {
             lastResetAyah = current
@@ -130,8 +143,20 @@ class TasmeeChecker(
         }
     }
 
+    private fun complete(ayahs: List<TrackedAyah>) {
+        main.removeCallbacks(finishWait)
+        finishing = null
+        committed = ayahs
+        done = true
+        stop()
+        listener.onComplete(ayahs)
+    }
+
     companion object {
         /** How long a partial must stay unchanged before its last word is judged. */
         const val TAIL_SETTLE_MS = 350L
+
+        /** How long a session a partial completed waits for the take's final. */
+        const val FINISH_WAIT_MS = 1500L
     }
 }

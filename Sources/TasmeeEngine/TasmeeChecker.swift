@@ -42,6 +42,9 @@ public final class TasmeeChecker {
     private var pendingPartial = ""
     private var done = false
     private var settle: DispatchWorkItem?
+    /// What a partial completed, while the take's own final is still to come; see `judge`.
+    private var finishing: [TrackedAyah]?
+    private var finishWait: DispatchWorkItem?
     private lazy var engine = TasmeeEngine(
         onPartial: { [weak self] in self?.onPartial($0) },
         onFinal: { [weak self] in self?.onFinal($0) },
@@ -95,10 +98,12 @@ public final class TasmeeChecker {
 
     public func release() {
         settle?.cancel()
+        finishWait?.cancel()
         engine.release()
     }
 
     private func onPartial(_ text: String) {
+        if finishing != nil { return }
         pendingPartial = text
         judge(text, isFinal: false, judgeTail: false)
         settle?.cancel()
@@ -116,6 +121,8 @@ public final class TasmeeChecker {
         settle?.cancel()
         pendingPartial = ""
         judge(text, isFinal: true, judgeTail: true)
+        // The take's final did not complete the session: the partial's verdicts stand.
+        if let ayahs = finishing { complete(ayahs) }
     }
 
     private func judge(_ text: String, isFinal: Bool, judgeTail: Bool) {
@@ -126,11 +133,23 @@ public final class TasmeeChecker {
         let current = session.currentAyahIndex()
         if isFinal { committed = now }
         delegate?.checker(self, didProgress: now, currentAyah: current)
+        if session.allComplete && !isFinal {
+            // A partial completed the session. A madd or ghunnah is measured in finals only:
+            // close the mic, and complete on the take's final, judged from the committed session.
+            if finishing == nil {
+                stop()
+                let item = DispatchWorkItem { [weak self] in
+                    guard let self, let ayahs = self.finishing else { return }
+                    self.complete(ayahs)
+                }
+                finishWait = item
+                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Self.FINISH_WAIT_MS), execute: item)
+            }
+            finishing = now
+            return
+        }
         if session.allComplete {
-            committed = now
-            done = true
-            stop()
-            delegate?.checker(self, didComplete: now)
+            complete(now)
             return
         }
         // A fresh stream per ayah, once: the index only moves forward.
@@ -140,6 +159,17 @@ public final class TasmeeChecker {
         }
     }
 
+    private func complete(_ ayahs: [TrackedAyah]) {
+        finishWait?.cancel()
+        finishing = nil
+        committed = ayahs
+        done = true
+        stop()
+        delegate?.checker(self, didComplete: ayahs)
+    }
+
     /// How long a partial must stay unchanged before its last word is judged.
     public static let TAIL_SETTLE_MS = 350
+    /// How long a session a partial completed waits for the take's final.
+    public static let FINISH_WAIT_MS = 1500
 }

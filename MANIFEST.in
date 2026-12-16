@@ -1,0 +1,4 @@
+include LICENSE MODEL_LICENSE.md NOTICE android/tasmee/build.gradle.kts
+recursive-include c/include *.h
+recursive-include c/src *.c *.h
+include Sources/TasmeeEngine/Model/tasmee/model.tsm Sources/TasmeeEngine/Resources/tasmee/word_spans.json

@@ -45,3 +45,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cd tools && ./get_text.sh && python3 test_quran_phonemizer.py data/uthmani.txt
+
+  python:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+      - run: pip install . && python -m unittest discover -s python/tests -v

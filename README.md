@@ -1,6 +1,6 @@
 # Tasmee Engine
 
-Offline Quran recitation checking for Android and iOS. The reciter reads aloud; the engine
+Offline Quran recitation checking for Android, iOS and Python. The reciter reads aloud; the engine
 follows them word by word and marks each word **correct**, **wrong**, or **harakat** (the right
 word with a wrong short vowel, a madd not said at all, a muttasil or lazim madd cut to the
 length of a natural one, or a نّ or مّ plainly said with no ghunnah). Repeating a word or going back over
@@ -12,7 +12,7 @@ It is the engine behind Tasmee (التسميع) in the [Golden Quran](https://pl
   25 MB int8. 16 kHz mono.
 - **Engine**: one small C library (`c/`, C11, nothing but libc and libm) that runs the model
   and grades; about 0.1 MB of code on a phone. Kotlin and Swift are thin wrappers over it,
-  and it can be used [from C](#c) directly.
+  and it can be used [from Python](#python) or [from C](#c) directly.
 - **Grader**: aligns what was heard with each ayah's expected phonemes and grades every mushaf
   word; follows the reciter across ayat, through breaths, repeats, and skipped words.
 - **Data**: the expected phonemes and word boundaries of all 6,236 ayat, built from the Tanzil
@@ -236,6 +236,50 @@ The Swift API mirrors the Android one type for type (`TasmeeEngine`, `TasmeePhon
 `TasmeePhonemeMatcher`, `TasmeeAyahLocator`, `TasmeeRecording`, ...); both call the same C code.
 On iOS the engine sets the audio session to `.record` while listening and releases it on stop.
 
+## Python
+
+```bash
+pip install git+https://github.com/Golden-Quran/tasmee-engine   # a C compiler builds the engine
+```
+
+```python
+import tasmee
+
+for ayah in tasmee.check("recitation.wav", sura=1):               # 16 kHz mono 16-bit WAV
+    for word in ayah.words:
+        print(ayah.number, word.index + 1, word.expected, word.status, word.reason, word.heard)
+```
+
+`status` is `"correct"`, `"harakat"`, `"wrong"`, or `"pending"` / `"current"` for words not
+reached; `reason` says why a word is `"harakat"` (`"vowel"`, `"madd"`, `"ghunnah"`); `heard`
+is what was said instead, in readable Arabic, when the letters differ. `expected` is the word
+as the span table writes it: as it is said, not as the mushaf spells it.
+
+- `tasmee.check(audio, sura, first=1, last=None)` grades a whole recording of ayat
+  first..last (to the end of the sura by default). Audio is a WAV path, PCM16 bytes, or float
+  samples in -1..1 (a list, an `array.array`, a NumPy array), always 16 kHz mono.
+- `tasmee.Checker(sura, first, last)` is the same for audio as it arrives, a microphone say:
+  `feed(samples)` any number of times, then `end()`; `ayahs` is the session as it stands and
+  `done` turns true once every ayah is complete. `hear(phonemes)` grades a transcript in the
+  phoneme script instead of audio.
+- `tasmee.transcribe(audio)` gives every take the model heard, in the phoneme script;
+  `tasmee.readable(text)` turns it into Arabic. `tasmee.Recognizer` is the model alone, for
+  streaming.
+- `python -m tasmee check 1 1 7 recitation.wav` prints a line per word (exit code 1 when a
+  word is marked); `python -m tasmee listen recitation.wav` prints what was heard.
+
+The package is the C engine built as a shared library and called through `ctypes`, with the
+model and the span table inside: no other dependency, Python 3.9+, Linux and macOS. It
+follows a recitation as the apps' `TasmeeChecker` does, and gives the same verdicts as the C
+session tool (`c/tools/tsm_session.c`) on all 1,075 clips of the benchmark. One difference
+from the apps: when a partial completes the session, the take is finished and its final
+judged before the session is done, so a madd or ghunnah in the last word is still measured.
+A WAV recording is given a second of silence before it, as a microphone would have. The
+grader reads a word's mushaf text only to stop on a ta marbuta with a ha; pass
+`text=lambda ayah, word: ...` to `check` or `Checker` to give it.
+
+From a checkout: `pip install -e .`, then `python -m unittest discover -s python/tests`.
+
 ## C
 
 Everything the two wrappers do is in [`c/include/tasmee.h`](c/include/tasmee.h): load a model,
@@ -337,6 +381,7 @@ Sources/TasmeeEngine/Model/tasmee     model.tsm (both platforms)
 Tests/                                Swift tests, shared fixtures
 android/tasmee/                       Android library: Kotlin wrapper, JNI, NDK build, the data
 model/                                the model as ONNX, the converter's input
+python/tasmee/, setup.py              Python package over the C engine (ctypes), its tests
 tools/                                phonemizer and table builder (Python 3, no dependencies);
                                       model converter and checks (onnx, numpy, onnxruntime)
 ```

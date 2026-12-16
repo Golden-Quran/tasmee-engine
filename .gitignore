@@ -13,3 +13,7 @@ __pycache__/
 .private-tests/
 *.map.json
 .cxx/
+*.egg-info/
+python/tasmee/_native*.so
+python/tasmee/_version.py
+python/tasmee/data/

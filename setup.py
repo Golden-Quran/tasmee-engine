@@ -1,0 +1,50 @@
+"""The Python package: the C engine built as a plain shared library (loaded with ctypes, so it
+uses no Python API), the Python module, and the model and span table as package data.
+
+    pip install .            # or: pip install git+https://github.com/Golden-Quran/tasmee-engine
+"""
+import glob
+import os
+import re
+import shutil
+
+from setuptools import Extension, setup
+from setuptools.command.build_py import build_py
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = {
+    "model.tsm": "Sources/TasmeeEngine/Model/tasmee/model.tsm",
+    "word_spans.json": "Sources/TasmeeEngine/Resources/tasmee/word_spans.json",
+}
+
+with open(os.path.join(HERE, "android/tasmee/build.gradle.kts")) as f:
+    VERSION = re.search(r'orElse\("([^"]*)"\)', f.read()).group(1)
+
+
+class BuildPy(build_py):
+    """Puts the model, the table and the version into the package."""
+
+    def run(self):
+        super().run()
+        out = os.path.join(self.build_lib, "tasmee")
+        os.makedirs(os.path.join(out, "data"), exist_ok=True)
+        for name, source in DATA.items():
+            shutil.copyfile(os.path.join(HERE, source), os.path.join(out, "data", name))
+        with open(os.path.join(out, "_version.py"), "w") as f:
+            f.write(f'version = "{VERSION}"\n')
+
+
+setup(
+    version=VERSION,
+    packages=["tasmee"],
+    package_dir={"": "python"},
+    cmdclass={"build_py": BuildPy},
+    ext_modules=[Extension(
+        "tasmee._native",
+        sources=sorted(glob.glob("c/src/*.c")),
+        include_dirs=["c/include", "c/src"],
+        define_macros=[("_DEFAULT_SOURCE", None), ("NDEBUG", None)],
+        # As c/CMakeLists.txt builds it: no fused multiply-add the code did not ask for.
+        extra_compile_args=["-std=c11", "-O3", "-ffp-contract=off"],
+    )],
+)

@@ -11,6 +11,7 @@ test in `c/tests`; the wrappers change only when the C API does.
 cmake -S c -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j8 && ctest --test-dir build --output-on-failure
 ./gradlew :tasmee:testDebugUnitTest :tasmee:assembleRelease
 swift test
+pip install . && python3 -m unittest discover -s python/tests
 python3 tools/test_quran_phonemizer.py
 ```
 

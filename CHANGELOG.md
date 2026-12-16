@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Python: `pip install` builds the C engine and packs the model and the span table
+  (`python/tasmee`, `setup.py`). `tasmee.check(audio, sura, first, last)` grades a recording
+  word by word with the reason of each HARAKAT word; `Checker` does it for streaming audio,
+  `transcribe` and `readable` give what was heard; `python -m tasmee check|listen`. Same
+  verdicts as `tsm_session` on all 1,075 benchmark clips. When a partial completes the session,
+  the take's final is still judged (the apps stop there, so a madd or ghunnah in the last word
+  is not measured in them).
+
 ## 0.4.4
 
 - Model `wasl-e31`, the next epoch of the same run, in place of `wasl-e30` (owner's choice,

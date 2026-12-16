@@ -10,8 +10,8 @@
  * A segment must also be anchored (tsm_result_anchored) before it may mark anything;
  * otherwise the stray consonants a quiet room produces turn an unread verse red. When the
  * tail does not anchor, two other readings are tried before the segment is dropped as
- * noise: the ayah from its first word (the reciter went back and re-read it) and, on a
- * final, the next ayah from its first word (they skipped the rest of this one).
+ * noise: the ayah from its first word (the reciter went back and re-read it) and the next
+ * ayah from its first word, on stronger evidence (they skipped the rest of this one).
  *
  * Nor is a segment bounded by the ayah it started in: whatever is left past the end of an
  * ayah is graded against the one after it (chain).
@@ -555,6 +555,19 @@ static tsm_outcome apply(tsm_lane *lane, tsm_session *session, int sura, links_t
         } else {
             set_carry(lane, remainder, n_remainder);
         }
+    } else {
+        /* A partial keeps no carry, and it must not wait for the final to place what it has
+         * past the last ayah it finished: a reciter who does not stop for a second gets no
+         * final, and the page stood still behind them, verse after verse, until they did. */
+        const tsm_ayah_result *last = links->v[links->n - 1].result;
+        int last_idx = links->v[links->n - 1].ayah_idx;
+        if (tsm_result_finished(last) && last->remainder_length > 0 && last_idx + 1 < session->n) {
+            tsm_buf handed = {0};
+            hand_on(lane, sura, &session->ayahs[last_idx], &session->ayahs[last_idx + 1], last->heard + last->remainder_start,
+                    last->heard_len - last->remainder_start, &handed);
+            if (skeleton_length(handed.p, handed.n) > CARRY_MAX) tsm_buf_set(rest, handed.p, handed.n);
+            tsm_buf_free(&handed);
+        }
     }
     links_free(links);
     return TSM_OUTCOME_GRADED;
@@ -601,14 +614,14 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
         }
     }
 
-    /* 3. Moved on to the next ayah, leaving the rest of this one unsaid. Finals only: a
-     *    partial that merely starts like the next ayah is not evidence enough to write off
-     *    the words still expected here. Nor is a short burst that merely lands densely:
-     *    this is the one branch that marks words the reciter never reached, so it asks for
-     *    the stronger anchor. */
+    /* 3. Moved on to the next ayah, leaving the rest of this one unsaid. A short burst that
+     *    merely lands densely is not evidence enough to write off the words still expected
+     *    here: this is the one branch that marks words the reciter never reached, so it asks
+     *    for the stronger anchor. A partial that has it is believed as a final is: it used
+     *    to wait, and with it every ayah after, for as long as the reciter did not pause. */
     int next = ayah_idx + 1;
-    if (is_final && next < session->n) {
-        links = chain(lane, session, sura, next, 0, heard.p, heard.n, true, ACCEPT_STRONG_FIRST, false);
+    if (next < session->n) {
+        links = chain(lane, session, sura, next, 0, heard.p, heard.n, is_final || judge_tail, ACCEPT_STRONG_FIRST, false);
         if (links.n > 0) {
             tsm_ayah *current = &session->ayahs[ayah_idx];
             /* The segment may hold words of this ayah too, said before the reciter moved
@@ -628,7 +641,7 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
                 }
             }
             current->complete = true;
-            out = apply(lane, session, sura, &links, true, false, &rest);
+            out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);
             goto done;
         }
     }
@@ -661,7 +674,7 @@ done:
      * it left the session an ayah or more behind the reciter, with nothing after it placed. */
     if (rest.n > 0) {
         int at = tsm_session_first_incomplete_index(session);
-        if (at >= 0) judge_text(lane, session, sura, at, rest.p, rest.n, true, judge_tail);
+        if (at >= 0) judge_text(lane, session, sura, at, rest.p, rest.n, is_final, judge_tail);
     }
     tsm_buf_free(&rest);
     tsm_buf_free(&heard);

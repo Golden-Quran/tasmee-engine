@@ -2,10 +2,35 @@
 
 ## Unreleased
 
+## 0.4.6
+
 - Python: on PyPI as `tasmee` (`pip install tasmee`). The library is built against the stable
   ABI, so one wheel per platform (Linux x86-64 and arm64, macOS universal2) serves Python 3.9+.
 - Android: on Maven Central as `org.goldenquran:tasmee-engine`, so no extra repository is
   needed. JitPack still serves `com.github.Golden-Quran:tasmee-engine`.
+- A reciter who left an ayah unfinished, skipped one, or whose next ayah's first words were not
+  heard, saw nothing more until they paused for about a second: only a final could move past
+  that ayah, so every ayah after it stayed blank and then appeared at once. A partial now moves
+  on as a final does, on the same evidence (the next ayah from its first word, 10 matched
+  consonants over 2 words), and places what it holds past an ayah it finished. Ten ayat in a
+  row with the fourth cut or left out (12 reciters, 48 runs): the longest wait for an ayah to
+  show after it was read falls from 34 s on average (132 s at worst) to 2.8 s (6.3 s); 7
+  words of the left-out ayah that were counted as read are now marked. In the session sweep
+  its one stalled run (Al-Kahf 3 to 7 shown 42 s late) shows them as they are read, and no
+  ayah of any run shows more than 1.5 s late.
+- `TasmeeChecker` (Kotlin, Swift, Python) asks for the ayah reset only for an ayah the reciter
+  is about to begin. Inside an ayah there is no pause to cut at, and the cut fell in a word.
+  Apps that call `resetStream` themselves should do the same.
+- The ayah reset starts the recognizer again only at a pause of 0.3 s or more
+  (`RESTART_STEPS`). A shorter one cannot be told from the closure of a stop or a soft
+  fricative inside a word (the س of لِبَاسًا), and the recognizer started again there heard the
+  rest of the word as nothing: the word was marked, or, as the last of a session, never
+  judged. At a shorter pause the text is still parted and the stream goes on. Session sweep:
+  102 of 117 runs clean (99), 58 words wrongly marked (69), no word left unjudged (1); the 48
+  runs with an ayah cut or left out: no word left unjudged (2), no final dropped (1).
+- `tsm_session` reports how long after its last sound each ayah stood whole on the page
+  (`LATE` lines over 1.5 s, `worst_late` in the result). 92 expected lines of the grader
+  vectors changed, all partials that were left unplaced.
 
 ## 0.4.5
 

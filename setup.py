@@ -21,7 +21,7 @@ DATA = {
 }
 
 with open(os.path.join(HERE, "android/tasmee/build.gradle.kts")) as f:
-    VERSION = re.search(r'orElse\("([^"]*)"\)', f.read()).group(1)
+    VERSION = re.search(r'"VERSION"\)\.orElse\("([^"]*)"\)', f.read()).group(1)
 
 
 class BuildPy(build_py):

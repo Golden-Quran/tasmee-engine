@@ -478,7 +478,9 @@ class Checker:
             self.done = complete
         else:
             _lib.tsm_session_free(s)
-        if current > self._last_reset:
+        # For an ayah the reciter is about to begin: one they are already inside (the lane wrote
+        # off the ayah before it) has no pause coming, and the cut would fall inside a word.
+        if current > self._last_reset and self._shown[current].words[0].status in ("pending", "current"):
             self._last_reset = current
             return True
         return False

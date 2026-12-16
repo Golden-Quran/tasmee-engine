@@ -49,8 +49,8 @@ Tasmee (التسميع) in the [Golden Quran](https://play.google.com/store/apps
 
 | Platform | Add it | Guide |
 |---|---|---|
-| Android | `implementation("org.goldenquran:tasmee-engine:0.4.5")` | [Android](#android) |
-| iOS / macOS | `.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.4.5")` | [iOS](#ios) |
+| Android | `implementation("org.goldenquran:tasmee-engine:0.4.6")` | [Android](#android) |
+| iOS / macOS | `.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.4.6")` | [iOS](#ios) |
 | Python | `pip install tasmee` | [Python](#python) |
 | C | `cmake -S c -B build && cmake --build build` | [C](#c) |
 
@@ -195,7 +195,7 @@ The library is on Maven Central:
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("org.goldenquran:tasmee-engine:0.4.5")   // code, data and model
+    implementation("org.goldenquran:tasmee-engine:0.4.6")   // code, data and model
 }
 android {
     // Keep the model stored, so it is read straight out of the APK.
@@ -252,7 +252,7 @@ cp build-jni/libtasmee.* path/to/app/src/test/jniLibs/
 Swift Package Manager, iOS 15+ (and macOS 12+):
 
 ```swift
-.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.4.5")
+.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.4.6")
 // target: .product(name: "TasmeeEngine", package: "tasmee-engine")
 ```
 

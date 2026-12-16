@@ -5,7 +5,9 @@
  *   tsm_session model.tsm word_spans.json SURA FROM TO [--gap S] [--lag CHUNKS] [--trim] [-v] a.wav b.wav ...
  *
  * The files are joined with --gap seconds of silence (after --trim cuts each file's own
- * quiet ends). Prints a line for every word that was shown said and later turned WRONG.
+ * quiet ends). Prints a line for every word that was shown said and later turned WRONG, and,
+ * given one file an ayah, a LATE line for every ayah that stood whole on the page more than
+ * 1.5 s after its last sound.
  */
 #include "tsm_grader.h"
 #include "wav.h"
@@ -29,6 +31,7 @@ static tsm_lane *lane;
 static tsm_session *committed, *shown;
 static int sura, last_reset, reset_due = -1, lag, regressions, dropped_finals, n_resets;
 static double now;
+static double ayah_end[512], ayah_shown[512];   /* when each ayah's audio ended, and when all of it was first shown */
 
 static void print(const char *tag, const tsm_cp *s, int n) {
     char *u = tsm_utf8_encode(s, n, NULL);
@@ -65,11 +68,17 @@ static void judge(const tsm_cp *text, int n, bool final, bool tail) {
             }
         }
     if (verbose) show(s);
+    for (int a = 0; a < s->n && a < 512; a++) {
+        int done = 1;
+        for (int w = 0; w < s->ayahs[a].n_words; w++) done &= s->ayahs[a].words[w].status > TSM_WORD_CURRENT;
+        if (done && !ayah_shown[a]) ayah_shown[a] = now;
+    }
     tsm_session_free(shown);
     shown = tsm_session_copy(s);
     if (final) { tsm_session_free(committed); committed = tsm_session_copy(s); }
     int cur = tsm_session_current_ayah_index(s);
-    if (cur > last_reset) { last_reset = cur; reset_due = lag; }
+    /* A fresh stream for an ayah the reciter is about to begin, not for one they are inside. */
+    if (cur > last_reset && tsm_ayah_first_unjudged_index(&s->ayahs[cur]) <= 0) { last_reset = cur; reset_due = lag; }
     tsm_session_free(s);
 }
 
@@ -107,6 +116,7 @@ int main(int argc, char **argv) {
         pcm = realloc(pcm, sizeof(float) * (n + (b - a) + g));
         memcpy(pcm + n, p + a, sizeof(float) * (b - a));
         memset(pcm + n + (b - a), 0, sizeof(float) * g);
+        if (i - first < 512) ayah_end[i - first] = (double)(n + (b - a)) / 16000;
         n += (b - a) + g;
         free(p);
     }
@@ -148,7 +158,15 @@ int main(int argc, char **argv) {
             wrong += committed->ayahs[a].words[w].status == TSM_WORD_WRONG;
             pend += committed->ayahs[a].words[w].status <= TSM_WORD_CURRENT;
         }
-    printf("RESULT gap=%.2f lag=%d regressions=%d dropped_finals=%d wrong=%d pending=%d words=%d ", gap, lag, regressions, dropped_finals, wrong, pend, total);
+    /* One file an ayah: how long after its last sound each ayah stood whole on the page. */
+    double worst = 0;
+    if (argc - first == committed->n)
+        for (int a = 0; a < committed->n; a++) {
+            const double late = ayah_shown[a] ? ayah_shown[a] - ayah_end[a] : -1;
+            if (late > worst) worst = late;
+            if (verbose || late > 1.5) printf("LATE %d:%d ended %.1f shown %.1f late %.1f\n", sura, committed->ayahs[a].number, ayah_end[a], ayah_shown[a], late);
+        }
+    printf("RESULT gap=%.2f lag=%d regressions=%d dropped_finals=%d wrong=%d pending=%d words=%d worst_late=%.1f ", gap, lag, regressions, dropped_finals, wrong, pend, total, worst);
     show(committed);
     return 0;
 }

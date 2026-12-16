@@ -21,7 +21,7 @@ import android.content.Context
  *
  * When the tail does not anchor, two other readings are tried before the
  * segment is dropped as noise: the ayah from its first word (the reciter
- * went back and re-read it) and, on a final, the next ayah from its first
+ * went back and re-read it) and, on stronger evidence, the next ayah from its first
  * word (they skipped the rest of this one and moved on).
  *
  * Nor is a segment bounded by the ayah it started in: a reciter who runs

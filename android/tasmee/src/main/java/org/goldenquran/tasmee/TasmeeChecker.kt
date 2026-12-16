@@ -136,8 +136,10 @@ class TasmeeChecker(
             return
         }
         if (session.allComplete) return complete(now)
-        // A fresh stream per ayah, once: the index only moves forward.
-        if (current > lastResetAyah) {
+        // A fresh stream per ayah, once: the index only moves forward. For an ayah the reciter
+        // is about to begin: one they are already inside (the lane wrote off the ayah before
+        // it) has no pause coming, and the cut would fall inside a word.
+        if (current > lastResetAyah && now[current].firstUnjudgedIndex <= 0) {
             lastResetAyah = current
             engine.resetStream()
         }

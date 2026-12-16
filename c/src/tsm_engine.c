@@ -17,6 +17,7 @@
 #define ENDPOINT_BLANKS 7           /* 280 ms of decoded audio without a nonblank CTC frame */
 #define IDLE_CHUNKS 30              /* quiet chunks with no text after which an empty take is dropped */
 #define CUT_GAP_SEC 0.2f            /* gap between two consonants that may be a pause between words */
+#define RESTART_STEPS 5             /* twentieths of a second of quiet before a pause is a breath, not a letter */
 #define HEARD_KEEP (RATE * 10)      /* audio of the open take kept for the restart at an ayah reset */
 #define BLOCK (RATE / 10)
 
@@ -266,29 +267,42 @@ static void keep(tsm_engine *e, const float *samples, size_t n) {
     e->heard_n += n;
 }
 
+/* The loudness of the tenth of a second of the take that starts at sample b of its stream. */
+static float block_rms(const tsm_engine *e, size_t b) {
+    double sum = 0.0;
+    const float *p = e->heard + (b - e->heard_at);
+    for (int i = 0; i < BLOCK; i++) sum += (double)(p[i] * p[i]);
+    return (float)sqrt(sum / BLOCK);
+}
+
 /*
  * Whether the reciter stopped between from_sec and to_sec of the take: a tenth of a second
- * there far under the loudest the take has kept. *at is where the quietest one starts. A madd
- * held between two letters has no such place; nor has a stretch the take no longer holds.
+ * there far under the loudest the take has kept. *at is where the quietest one starts, *steps
+ * how many such tenths follow one another, a twentieth of a second apart. A madd held between
+ * two letters has no such place; nor has a stretch the take no longer holds.
  */
-static bool paused(const tsm_engine *e, float from_sec, float to_sec, size_t *at) {
+static bool paused(const tsm_engine *e, float from_sec, float to_sec, size_t *at, int *steps) {
     size_t from = (size_t)(from_sec * RATE), to = (size_t)(to_sec * RATE);
     const size_t end = e->heard_at + e->heard_n;
     if (from < e->heard_at) from = e->heard_at;
     if (to > end) to = end;
     float loudest = 0.0f, quietest = -1.0f;
     for (size_t b = e->heard_at; b + BLOCK <= end; b += BLOCK / 2) {
-        double sum = 0.0;
-        const float *p = e->heard + (b - e->heard_at);
-        for (int i = 0; i < BLOCK; i++) sum += (double)(p[i] * p[i]);
-        const float rms = (float)sqrt(sum / BLOCK);
+        const float rms = block_rms(e, b);
         if (rms > loudest) loudest = rms;
         if (b >= from && b + BLOCK <= to && (quietest < 0.0f || rms < quietest)) {
             quietest = rms;
             *at = b;
         }
     }
-    return quietest >= 0.0f && quietest < loudest * FADE_RATIO;
+    if (quietest < 0.0f || quietest >= loudest * FADE_RATIO) return false;
+    int run = 0;
+    *steps = 0;
+    for (size_t b = from > e->heard_at ? from : e->heard_at; b + BLOCK <= to; b += BLOCK / 2) {
+        run = block_rms(e, b) < loudest * FADE_RATIO ? run + 1 : 0;
+        if (run > *steps) *steps = run;
+    }
+    return true;
 }
 
 /*
@@ -319,6 +333,11 @@ static void restart(tsm_engine *e, size_t at) {
  * is inside a word (the closure of a stop or a soft fricative reads as quiet). Where the
  * audio shows none, the latest gap between two consonants still parts the text, as a place
  * between two words; the stream goes on.
+ *
+ * So does it at a pause too short to tell from such a letter: the recognizer started again
+ * inside a word hears the rest of it as nothing, and the word was marked or never judged. It
+ * starts again only where the quiet lasts as a breath does. (The model has since been taught
+ * on joined ayat, and hears a stream that runs on.)
  */
 static void cut(tsm_engine *e) {
     const int32_t *tokens = tsm_recognizer_tokens(e->rec);
@@ -327,9 +346,10 @@ static void cut(tsm_engine *e) {
     const int lowest = e->cut_at + 1 > e->reset_floor ? e->cut_at + 1 : e->reset_floor;
     int at = 0;                         /* lowest is 1 or more */
     size_t pause = 0;
+    int steps = 0;
     bool stopped = false;
     for (int i = lowest; i < count && !stopped; i++) {
-        if (times[i] - times[i - 1] >= CUT_GAP_SEC && paused(e, times[i - 1], times[i], &pause)) {
+        if (times[i] - times[i - 1] >= CUT_GAP_SEC && paused(e, times[i - 1], times[i], &pause, &steps)) {
             at = i;
             stopped = true;
         }
@@ -340,7 +360,7 @@ static void cut(tsm_engine *e) {
     text_of(e, e->cut_at, at, true);
     e->reset_pending = false;
     if (e->text.n) push(e, TSM_EVENT_FINAL, e->text.p, e->text.n, 0, false, NULL);
-    if (stopped) restart(e, pause);
+    if (stopped && steps >= RESTART_STEPS) restart(e, pause);
     else e->cut_at = at;
 }
 

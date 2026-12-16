@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.4.5
+
+- `TasmeeChecker` (Kotlin and Swift): when a partial completes the session, the mic is closed
+  and the session completes on the take's final, judged from the committed session (or as the
+  partial left it if the final grades nothing new, or after 1.5 s with no final). A madd or
+  ghunnah is measured in finals only, so before this a mistake in the session's last word was
+  never marked: on 1,497 user recordings 27 words are now marked that were not, and 6 words
+  wrongly marked are cleared.
 - Python: `pip install` builds the C engine and packs the model and the span table
   (`python/tasmee`, `setup.py`). `tasmee.check(audio, sura, first, last)` grades a recording
   word by word with the reason of each HARAKAT word; `Checker` does it for streaming audio,

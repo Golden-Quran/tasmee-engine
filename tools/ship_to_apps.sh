@@ -1,6 +1,7 @@
 #!/bin/bash
-# Copy this engine into the two apps, which keep it in their own repos:
-#   Android: <android-app>/app/libs/tasmee-engine-<version>.aar (the built library)
+# Move the two apps to this engine version:
+#   Android: the version in <android-app>/gradle/libs.versions.toml (Maven Central) and the
+#            host libtasmee.dylib for its JVM tests
 #   iOS:     <ios-app>/GoldenQuranSwift/Packages/TasmeeEngine (the Swift package, as source)
 # Usage: tools/ship_to_apps.sh <android-app-checkout> <ios-app-checkout>
 # Either path may be "-" to skip that app. Review and commit the changes in each app.
@@ -8,14 +9,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ANDROID=${1:?android app checkout, or -}
 IOS=${2:?ios app checkout, or -}
-VERSION=$(sed -n 's/.*orElse("\([^"]*\)").*/\1/p' android/tasmee/build.gradle.kts)
+VERSION=$(sed -n 's/^version = .*orElse("\([^"]*\)").*/\1/p' android/tasmee/build.gradle.kts)
 
 if [ "$ANDROID" != - ]; then
-    ./gradlew -q :tasmee:assembleRelease
-    rm -f "$ANDROID"/app/libs/tasmee-engine-*.aar
-    cp android/tasmee/build/outputs/aar/tasmee-release.aar "$ANDROID/app/libs/tasmee-engine-$VERSION.aar"
-    sed -i '' "s|libs/tasmee-engine-[^\"]*\.aar|libs/tasmee-engine-$VERSION.aar|" "$ANDROID/app/build.gradle.kts"
-    echo "Android: app/libs/tasmee-engine-$VERSION.aar"
+    # The library comes from Maven Central (publish this version first): set the version and
+    # rebuild the host library its JVM unit tests load.
+    sed -i '' "s|^tasmeeEngine = \".*\"|tasmeeEngine = \"$VERSION\"|" "$ANDROID/gradle/libs.versions.toml"
+    cmake -S android/tasmee/src/main/cpp -B build-jni -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" >/dev/null
+    cmake --build build-jni >/dev/null
+    cp build-jni/libtasmee.dylib "$ANDROID/app/src/test/jniLibs/"
+    rm -rf build-jni
+    echo "Android: tasmeeEngine = $VERSION (Maven Central), test dylib rebuilt"
 fi
 
 if [ "$IOS" != - ]; then

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.7
+
 - Qalqalah at a stop. A take's final that ends where the reciter stopped, on ق ط ب ج or د,
   carries the sign `TSM_NO_QALQALAH` (U+06E0) after the letter when the audio shows no release
   after it (`tsm_qalqalah_missing`: the voice falls into the closure and does not rise again),

@@ -13,8 +13,11 @@
 #define UNSURE 0x0640
 
 static bool is_vowel(tsm_cp c) { return c == FATHA || c == DAMMA || c == KASRA; }
-/* Tajweed-only marks: qalqalah, the two small positional signs, UNSURE, and no ghunnah. */
-static bool is_dropped(tsm_cp c) { return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640 || c == TSM_NO_GHUNNAH; }
+/* Tajweed-only marks: qalqalah, the two small positional signs, UNSURE, no ghunnah and no qalqalah. */
+static bool is_dropped(tsm_cp c) {
+    return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640 || c == TSM_NO_GHUNNAH || c == TSM_NO_QALQALAH;
+}
+static bool is_qalqalah(tsm_cp c) { return c == 0x0642 || c == 0x0637 || c == 0x0628 || c == 0x062C || c == 0x062F; }
 /* The long-vowel letters of the phoneme script: a madd, never a consonant. */
 static bool is_long(tsm_cp c) { return c == 0x0627 || c == 0x06E6 || c == 0x06E5; }
 
@@ -245,7 +248,7 @@ tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp
                             const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi, int prev,
                             tsm_reason *why) {
     int matched = 0, total = 0, madd_dropped = 0;
-    bool harakat = false, madd = false, cut_short = false, no_ghunnah = false;
+    bool harakat = false, madd = false, cut_short = false, no_ghunnah = false, no_qalqalah = false;
     *why = TSM_REASON_NONE;
 
     if (conjunction_slip(expected, n_expected, heard, n_heard, e, h, land, lo, hi, prev)) return TSM_GRADE_WRONG;
@@ -293,22 +296,30 @@ tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp
         const int el = e->idx[k], hl = h->idx[at];
         if ((expected[el] == 0x0646 || expected[el] == 0x0645) && el + 1 < n_expected && expected[el + 1] == expected[el] &&
             hl + 2 < n_heard && heard[hl] == expected[el] && heard[hl + 1] == heard[hl] && heard[hl + 2] == TSM_NO_GHUNNAH) no_ghunnah = true;
+        /* The word's last letter, where the reciter stopped: TSM_NO_QALQALAH after it, the
+         * audio showed no release (tsm_qalqalah_missing). */
+        if (k == hi && is_qalqalah(expected[el]) && heard[hl] == expected[el] && hl + 1 < n_heard && heard[hl + 1] == TSM_NO_QALQALAH)
+            no_qalqalah = true;
     }
 
     /* A madd not said at all is a vowel cut short, not another word: in Hafs that is a clear
      * mistake whatever its length. So is a muttasil or lazim madd held no longer than a
-     * natural one, and a doubled noon or meem said with no ghunnah. A munfasil, or a madd
+     * natural one, a doubled noon or meem said with no ghunnah, and a stop on a qalqalah letter
+     * said with no qalqalah. A munfasil, or a madd
      * before a stop, held 2 counts for 4 is a reading and stays MADD, and so does a long madd
      * the model itself wrote as natural: it does that to a fast reader's. A word of only its
      * madd and one letter would otherwise fail the share test as WRONG. */
-    const tsm_reason reason = harakat ? TSM_REASON_VOWEL : madd_dropped > 0 || cut_short ? TSM_REASON_MADD : TSM_REASON_GHUNNAH;
+    const tsm_reason reason = harakat                         ? TSM_REASON_VOWEL
+                              : madd_dropped > 0 || cut_short ? TSM_REASON_MADD
+                              : no_ghunnah                    ? TSM_REASON_GHUNNAH
+                                                              : TSM_REASON_QALQALAH;
     if (madd_dropped > 0 && matched + madd_dropped == total) {
         *why = reason;
         return TSM_GRADE_HARAKAT;
     }
     /* A word whose consonants mostly did not land is a different word. */
     if (total > 0 && (double)matched / total < 0.75) return TSM_GRADE_WRONG;
-    if (harakat || madd_dropped > 0 || cut_short || no_ghunnah) {
+    if (harakat || madd_dropped > 0 || cut_short || no_ghunnah || no_qalqalah) {
         *why = reason;
         return TSM_GRADE_HARAKAT;
     }

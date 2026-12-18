@@ -54,6 +54,19 @@ final class TasmeeGraderVectorsTest: XCTestCase {
         XCTAssertEqual(MistakeReason.none, session[0].words[11].reason)
     }
 
+    func test_a_stop_said_with_no_qalqalah_is_marked() throws {
+        // 5:109 as written, with the engine's sign of no qalqalah after its last letter, the ب of
+        // ٱلۡغُيُوبِ (word 14).
+        let table = try XCTUnwrap(TasmeePhonemeSpans.load())
+        let ayah = try XCTUnwrap(table["5:109"])
+        let session = TrackedSession(TrackedSession.ayahs(sura: 5, from: 109, to: 109) { table["5:\($0)"] })
+        let lane = TasmeePhonemeLane(spans: { table["\($0):\($1)"] })
+        XCTAssertEqual(.graded, lane.judge(session, sura: 5, text: ayah.phonemes + "\u{06E0}", isFinal: true, judgeTail: true))
+        XCTAssertEqual(.harakat, session[0].words[14].status)
+        XCTAssertEqual(.qalqalah, session[0].words[14].reason)
+        XCTAssertEqual(.correct, session[0].words[13].status)
+    }
+
     func test_the_grader_reproduces_the_shared_vectors() throws {
         let table = try XCTUnwrap(TasmeePhonemeSpans.load())
         XCTAssertEqual(6236, table.count)

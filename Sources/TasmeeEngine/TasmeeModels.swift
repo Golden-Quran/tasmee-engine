@@ -44,6 +44,8 @@ public enum MistakeReason: Int, Sendable {
     case madd
     /// A doubled noon or meem said with no ghunnah.
     case ghunnah
+    /// A stop on ق ط ب ج د said with no qalqalah: no release after the letter.
+    case qalqalah
 }
 
 public struct TrackedWord: Equatable, Sendable {

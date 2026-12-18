@@ -98,6 +98,19 @@ class TasmeeGraderVectorsTest {
     }
 
     @Test
+    fun `a stop said with no qalqalah is marked`() {
+        // 5:109 as written, with the engine's sign of no qalqalah after its last letter, the ب of
+        // ٱلۡغُيُوبِ (word 14): the fifth reason, past the two bits the lane once packed it in.
+        val ayah = table.getValue("5:109")
+        val session = TrackedSession(TrackedSession.ayahs(5, 109, 109) { a -> table["5:$a"] })
+        val lane = TasmeePhonemeLane({ s, a -> table["$s:$a"] })
+        assertEquals(TasmeePhonemeLane.Outcome.GRADED, lane.judge(session, 5, ayah.phonemes + "\u06E0", isFinal = true, judgeTail = true))
+        assertEquals(WordMatchStatus.HARAKAT, session[0].words[14].status)
+        assertEquals(MistakeReason.QALQALAH, session[0].words[14].reason)
+        assertEquals(WordMatchStatus.CORRECT, session[0].words[13].status)
+    }
+
+    @Test
     fun `the grader reproduces the shared vectors`() {
         assertEquals(6236, rows.size)
         if (System.getenv("TASMEE_WRITE_VECTORS") == "1") {

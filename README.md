@@ -26,7 +26,7 @@ The reciter reads aloud; every word is marked as they go. On the device: no serv
 |---|---|
 | ✅ **Correct** | the word as the mushaf has it |
 | ❌ **Wrong** | another word, a word left out, or a slip into a similar ayah |
-| 🟠 **Harakat** | the right word with a wrong short vowel, a madd not said at all, a muttasil or lazim madd cut to the length of a natural one, or a نّ or مّ plainly said with no ghunnah; the reason comes with it (`VOWEL`, `MADD`, `GHUNNAH`) |
+| 🟠 **Harakat** | the right word with a wrong short vowel, a madd not said at all, a muttasil or lazim madd cut to the length of a natural one, a نّ or مّ plainly said with no ghunnah, or a stop on ق ط ب ج د said with no qalqalah; the reason comes with it (`VOWEL`, `MADD`, `GHUNNAH`, `QALQALAH`) |
 
 Repeating a word or going back over an ayah is not a mistake. The reciter may run one ayah
 into the next, pause, breathe, or start anywhere in the passage. It is the engine behind
@@ -95,9 +95,10 @@ On a low-end phone (MediaTek MT6769: two Cortex-A75, six Cortex-A55) one 0.64 s 
 decodes in about 86 ms on one big core (127 ms in the 32-bit build), and the model loads in
 about 30 ms. On an Apple M-series Mac a step takes about 12 ms.
 
-Known limits: heavy/light ر and ل, qalqalah, ikhfa and the exact length of a madd are not
-graded (a madd not said at all is, and so is a muttasil or lazim madd held no longer than a
-natural one); a ghunnah left out is caught only when it is plain, about one in four;
+Known limits: heavy/light ر and ل, ikhfa, the qalqalah inside a word and the exact length of a
+madd are not graded (a madd not said at all is, and so is a muttasil or lazim madd held no
+longer than a natural one); a ghunnah left out is caught only when it is plain, about one in
+four, and a qalqalah left out at a stop about one in three;
 children's voices are noticeably harder than adults'; only the
 Hafs riwayah.
 
@@ -150,11 +151,15 @@ MIT, and [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench), A
 | Long madd read short (the munfasil of لنآ إنك) | 39 | 61.5% (76.9%) | 0.0% of 103 | 73.3 (84.1) |
 | Ghunnah left out | 298 | 27.2% (27.9%) | 0.9% of 1,206 (0.1%) | 43.7 (48.2) |
 | Ikhfa left out | 717 | 0.0% | 0.0% of 787 | 0.0 |
-| Qalqalah left out | 58 | 0.0% | 0.0% of 101 | 0.0 |
-| **Tajweed score** (the mean) | | | | **23.2** (30.4) |
+| Qalqalah left out (the ب of الغيوب at the stop) | 58 | 36.2% | 3.0% of 101 | 44.7 |
+| **Tajweed score** (the mean) | | | | **32.2** (30.4; 23.2 before the qalqalah) |
 
 The model writes the ghunnah, the ikhfa and the class of a madd as the mushaf has them,
-whatever was said, and has no sign for qalqalah: two rows at nothing. The length of a long
+whatever was said: the ikhfa row is at nothing. The qalqalah has no sign of the model's at
+all; the engine listens for it in the audio of a take's final that ends on a qalqalah letter:
+said, the voice falls into the closure and rises again in a short burst; left out, it just
+fades (`tsm_qalqalah_missing`). Each clip here is followed by a second of quiet, as an open
+mic gives: the clips were cut where the voice ends, often at the ب itself. The length of a long
 madd and of a نّ or مّ the engine measures itself, from the times of the tokens against the
 reader's own short syllables (`tsm_script_hold`), in a take's final only. The munfasil is off
 by 0.35 counts (0.72 by the model's token alone) and the madd at the stop by 0.83 (0.97). The
@@ -164,8 +169,9 @@ muttasil or lazim madd is measured short. The ghunnah is caught only when it is 
 missing: a token's time is a step of 40 ms, and the cut is set where a ghunnah that was said
 is nearly never marked (1 of 1,206 here, 1 of 353 of the studio reciters': `tsm_score` marks
 29 of 1,075 correct recitations, one more than before, and its sound error is 1.01% for
-0.89% because a munfasil a reciter reads short is now written short). The grader marks 4.5% of these readers' words (adults 4.0%, children
-under 13 10.4%; 3.9% before it marked a madd or a ghunnah). The marks are one person's ear: on the
+0.89% because a munfasil a reciter reads short is now written short; with wasl-e31 it marks
+28, and 29 with the qalqalah). The grader marks 4.9% of these readers' words, 2.7% before it marked
+a qalqalah: about one reader in six is marked on الغيوب. The marks are one person's ear: on the
 159 clips marked twice, the two disagree on the ghunnah of 9% and the ikhfa of 17%. One ayah,
 and nothing on heavy and light letters.
 

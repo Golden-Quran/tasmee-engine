@@ -10,12 +10,15 @@
  * every mark (obadx/qdat_bench); the others mark ghunnah and ikhfa only. --clips adds a line
  * per clip: its marks, what the model wrote at the nine spots, the grader's verdicts.
  *
- * Each clip goes through the engine once. Two things are read at every spot:
+ * Each clip goes through the engine once, with a second of quiet after it as an open mic gives:
+ * the clips were cut where the voice ends, often at the ب itself, and the release is judged by
+ * what follows the closure. Two things are read at every spot:
  *
  *   heard   the engine wrote the mistake itself there: a short vowel for a madd, a natural
  *           madd for a long one (it measures how long one was held, tsm_script_hold), a
- *           plain shadda for the ghunnah, a plain noon for the ikhfa. Anything else it wrote
- *           instead ("other": a lost word, another letter) counts as not heard.
+ *           plain shadda for the ghunnah, a plain noon for the ikhfa, and no release after the
+ *           ب of الغيوب (tsm_qalqalah_missing, at the time the model wrote it). Anything else it
+ *           wrote instead ("other": a lost word, another letter) counts as not heard.
  *   marked  the grader marked the word WRONG or HARAKAT, graded as 5:109 from its eighth
  *           word, as the app would. A word is also marked for a wrong letter, which nobody
  *           labelled, so this is no clean false-alarm rate.
@@ -68,7 +71,8 @@ static void shorten(tsm_cp *tokens, const float *times, int n) {
     free(hold);
 }
 
-/* The mistake as the model would write it at a spot, for the three rules it has a sign for. */
+/* The mistake as the model would write it at a spot, for the three rules it has a sign for
+ * (the qalqalah is measured on the audio instead). */
 static bool is_mistake(int s, tsm_cp got) {
     return s == 4 ? got == ':' : s == 5 ? got == 0x0646 : s == 3 ? counts(got) == 1 || counts(got) == 2 : s != 8 && counts(got) == 1;
 }
@@ -135,6 +139,8 @@ int main(int argc, char **argv) {
         size_t n = 0;
         float *pcm = read_wav(path, &n);
         if (!pcm) { fprintf(stderr, "%s: not a 16 kHz mono PCM16 wav\n", path); continue; }
+        pcm = tsm_xrealloc(pcm, sizeof(float) * (n + 16000));
+        memset(pcm + n, 0, sizeof(float) * 16000);
 
         /* What the model wrote, the whole clip at once. */
         tsm_buf tokens = {0};
@@ -146,6 +152,10 @@ int main(int argc, char **argv) {
             const char *token = tsm_model_token(m, tsm_recognizer_tokens(r)[t]);
             tsm_utf8_decode(token, strlen(token), &tokens);
         }
+        double qal_at = -1;
+        for (int t = 0; t < tokens.n && tokens.n == tsm_recognizer_count(r); t++)
+            if (tokens.p[t] == 0x0628) qal_at = tsm_recognizer_times(r)[t];
+        const bool qal_missing = qal_at >= 0 && tsm_qalqalah_missing(pcm, n + 16000, qal_at);
         if (tokens.n == tsm_recognizer_count(r)) shorten(tokens.p, tsm_recognizer_times(r), tokens.n);
         align(text.p, text.n, tokens.p, tokens.n, got);
 
@@ -157,7 +167,7 @@ int main(int argc, char **argv) {
         tsm_engine *e = tsm_engine_new(m);
         tsm_event ev;
         for (size_t at = 0, ended = 0; !ended; at += 1600) {
-            if (at < n) tsm_engine_feed(e, pcm + at, n - at < 1600 ? n - at : 1600);
+            if (at < n + 16000) tsm_engine_feed(e, pcm + at, n + 16000 - at < 1600 ? n + 16000 - at : 1600);
             else { tsm_engine_end(e); ended = 1; }
             while (tsm_engine_poll(e, &ev))
                 if (ev.kind == TSM_EVENT_FINAL) tsm_lane_judge(lane, s, 5, ev.text, ev.n, true, true);
@@ -176,7 +186,8 @@ int main(int argc, char **argv) {
             if (label[k] < 0) continue;
             if (k != 4 && k != 5 && k != 8) { len_err[kind] += fabs((double)counts(g) - label[k]); len_n[kind]++; }
             if (rule < 0 || (k == 5 && label[k] == 1) || (k == 3 && label[k] == 3)) continue;   /* a half ikhfa is neither */
-            const int wrong = rule == 0 ? label[k] < 2 : rule == 1 ? label[k] <= 2 : label[k] == 0, hit = is_mistake(k, g);
+            const int wrong = rule == 0 ? label[k] < 2 : rule == 1 ? label[k] <= 2 : label[k] == 0;
+            const int hit = k == 8 ? g == 0x0628 && qal_missing : is_mistake(k, g);
             heard[rule][wrong][hit]++;
             marked[rule][wrong][w[spot[k].word].status > TSM_WORD_CORRECT]++;
             other[rule][wrong] += !hit && g != spot[k].token;

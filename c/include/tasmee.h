@@ -126,6 +126,11 @@ typedef struct {
     const char *reason;        /* ERROR; a static string */
 } tsm_event;
 
+/* Whether the reciter stopped on a qalqalah letter with no qalqalah: the voice fades and no
+ * release follows the closure. pcm is 16 kHz audio and at the letter's token time in seconds
+ * from pcm[0], as tsm_recognizer_times gives it. False where it cannot be told. */
+bool tsm_qalqalah_missing(const float *pcm, size_t n, double at);
+
 /* The model must outlive the engine. NULL when out of memory. */
 tsm_engine *tsm_engine_new(const tsm_model *model);
 void tsm_engine_free(tsm_engine *engine);
@@ -181,6 +186,10 @@ void tsm_script_hold(const tsm_cp *tokens, const float *times, int n, float *hol
  * TSM_NO_GHUNNAH: said with no ghunnah. The sign is no letter and no vowel to the grader. */
 #define TSM_HOLD_GHUNNAH 1.3f
 #define TSM_NO_GHUNNAH 0x06E1
+/* And a final that ends where the reciter stopped, on ق ط ب ج or د, is followed by
+ * TSM_NO_QALQALAH when the audio shows no release after the letter (tsm_qalqalah_missing).
+ * No letter and no vowel to the grader either. */
+#define TSM_NO_QALQALAH 0x06E0
 void tsm_script_convert_held(const tsm_cp *tokens, const float *times, int n, tsm_buf *out);
 /* A letter or a hidden nasal: where an ayah-reset cut between two tokens may fall. */
 bool tsm_script_is_consonant(const tsm_cp *token, int n);
@@ -235,12 +244,13 @@ typedef enum {                 /* Kotlin's Grade, in its order */
 const char *tsm_grade_name(tsm_grade g);        /* "CORRECT", ... */
 
 /* Why a word is HARAKAT; TSM_REASON_NONE for every other verdict. The first that holds: a
- * wrong short vowel shows in what was heard, the other two do not. */
+ * wrong short vowel shows in what was heard, the others do not. */
 typedef enum {
     TSM_REASON_NONE,
     TSM_REASON_VOWEL,          /* a wrong short vowel */
     TSM_REASON_MADD,           /* a madd not said, or a muttasil or lazim madd cut short */
     TSM_REASON_GHUNNAH,        /* a doubled noon or meem said with no ghunnah */
+    TSM_REASON_QALQALAH,       /* a stop on ق ط ب ج د said with no qalqalah */
 } tsm_reason;
 
 /* One graded word. expected is result->expected[exp_from, exp_to), heard is

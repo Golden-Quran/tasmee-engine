@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+- The web: `web/` builds the engine as WebAssembly (`node web/build.mjs`, Emscripten) with a
+  JavaScript package over it: `LiveChecker` (microphone, worker and checker), `Tasmee`
+  (checker, whole recordings, recognizer, locator) for a worker or Node, a 16 kHz microphone
+  and a resampler. Two modules, with and without wasm SIMD; both give the bits of the plain C
+  build. A demo page is in `web/demo`.
+- Dart and Flutter: `flutter/tasmee`, one package for Android, iOS, macOS, Linux, Windows
+  (through `dart:ffi`; a build hook compiles `c/src`) and the web (the WebAssembly module).
+  `LiveTasmee` runs the engine in an isolate; `example/` is an app for all six platforms.
+- Linux and Windows: the C library builds with MSVC and MinGW as well as GCC and clang, as a
+  shared library too (`-DTASMEE_BUILD_SHARED=ON`, every public function marked `TSM_API`),
+  and installs with a CMake package (`find_package(tasmee)`, `tasmee::tasmee`). Paths given
+  to `tsm_model_load` are UTF-8 on Windows. The Python package builds on Windows.
+- x86-64 is no longer the slow path: SSE2, AVX2 and AVX2+VNNI kernels, picked at run time,
+  with the same bits as the plain loops. One 0.64 s step on a 2.1 GHz Xeon core: 70 ms before,
+  39 ms with SSE2, 24 ms with AVX2, 22 ms with VNNI. WebAssembly has simd128 kernels, and GCC
+  builds for arm64 now use the dot-product kernels that only clang builds had.
+  `tsm_kernels()` names the ones in use, `tsm_version()` the library.
+- `tsm_checker` (C): a passage, the engine, the lane and the settle timer in one passive
+  object, which is what the Python, JavaScript and Dart checkers were each doing by hand.
+- The silent-microphone report counts from the start of each microphone session
+  (`tsm_engine_end` starts a new one), not from the engine's first audio: a second `start()`
+  on the same engine with a dead microphone was never reported.
+- Kotlin `TasmeeEngine`: a source cancelled before it ran left its decoder waiting for ever;
+  a failure of an earlier run could stop a later one; callbacks could arrive after
+  `release()`; an engine never released kept its native memory. Swift `TasmeeEngine`: no
+  callbacks after `release()`, and other apps' audio is no longer ducked while listening.
+- Python: audio left over from one `Checker.feed` was fed twice when the next call raised;
+  `feed` after `done` is ignored; `__version__` read the wrong line of the Gradle file from a
+  checkout; the CLI writes UTF-8 whatever the console's code page.
+- A model used in place (`copy = 0`) at an address that is a multiple of 4 but not of 8
+  loaded, and then no engine could be made from it. The loader's size checks could wrap on a
+  32-bit `size_t` (WebAssembly, armeabi-v7a) for a damaged file.
+- `tsm_engine_feed` with no samples counted as 100 ms of silence, and passed NULL to
+  `memcpy`. `tsm_session_of` looks up ayah numbers 1..286 only: a `to` of `INT_MAX` hung.
+- A long take that does not anchor (reading from another place, or one phrase drilled over
+  and over with no pause) costs the lane about 40% less per partial (55:13 said 13 times
+  in a session on 2:282: 79 ms before, 45 ms now, on an x86-64 core): the run-up costs of a
+  repeat come from one pass instead of one each, and a first link already refused is not
+  graded twice. It still grows with the square of the take. Verdicts are unchanged on the
+  grader vectors.
+
 ## 0.4.6
 
 - Python: on PyPI as `tasmee` (`pip install tasmee`). The library is built against the stable

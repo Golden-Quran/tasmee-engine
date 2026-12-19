@@ -4,7 +4,7 @@
 
 ### محرّك التسميع
 
-**Offline Quran recitation checking for Android, iOS, Python and C.**<br>
+**Offline Quran recitation checking for Android, iOS, the web, Flutter, Python and C:<br>phones, browsers, and Linux, Windows and macOS.**<br>
 The reciter reads aloud; every word is marked as they go. On the device: no server, no account, no network.
 
 [![CI](https://github.com/Golden-Quran/tasmee-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Golden-Quran/tasmee-engine/actions/workflows/ci.yml)
@@ -51,8 +51,10 @@ Tasmee (التسميع) in the [Golden Quran](https://play.google.com/store/apps
 |---|---|---|
 | Android | `implementation("org.goldenquran:tasmee-engine:0.4.6")` | [Android](#android) |
 | iOS / macOS | `.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.4.6")` | [iOS](#ios) |
-| Python | `pip install tasmee` | [Python](#python) |
-| C | `cmake -S c -B build && cmake --build build` | [C](#c) |
+| Web (JavaScript, WebAssembly) | `cd web && node build.mjs && npm pack` | [Web](#web) |
+| Flutter / Dart (Android, iOS, macOS, Linux, Windows, web) | git dependency, `path: flutter/tasmee` | [Flutter](#flutter) |
+| Python (Linux, macOS, Windows) | `pip install tasmee` | [Python](#python) |
+| C (Linux, Windows, macOS, anything with a C11 compiler) | `cmake -S c -B build && cmake --build build` | [C](#c) |
 
 ```python
 import tasmee
@@ -69,7 +71,8 @@ for ayah in tasmee.check("recitation.wav", sura=1):               # 16 kHz mono 
   people's recordings ([NOTICE](NOTICE)).
 - **Engine**: one small C library (`c/`, C11, nothing but libc and libm) that runs the model
   and grades; about 0.1 MB of code on a phone. Kotlin and Swift are thin wrappers over it,
-  and it can be used [from Python](#python) or [from C](#c) directly.
+  and it can be used [from Python](#python), [in a browser](#web) as WebAssembly,
+  [from Dart and Flutter](#flutter), or [from C](#c) directly.
 - **Grader**: aligns what was heard with each ayah's expected phonemes and grades every mushaf
   word; follows the reciter across ayat, through breaths, repeats, and skipped words.
 - **Data**: the expected phonemes and word boundaries of all 6,236 ayat, built from the Tanzil
@@ -93,7 +96,8 @@ Measured on recordings the model never saw in training (model `wasl-e31`, engine
 
 On a low-end phone (MediaTek MT6769: two Cortex-A75, six Cortex-A55) one 0.64 s step of audio
 decodes in about 86 ms on one big core (127 ms in the 32-bit build), and the model loads in
-about 30 ms. On an Apple M-series Mac a step takes about 12 ms.
+about 30 ms. On an Apple M-series Mac a step takes about 12 ms, on a 2.1 GHz Xeon core 22 ms
+(AVX2 with VNNI; 24 ms with AVX2 alone, 39 ms on a CPU with neither).
 
 Known limits: heavy/light ر and ل, qalqalah, ikhfa and the exact length of a madd are not
 graded (a madd not said at all is, and so is a muttasil or lazim madd held no longer than a
@@ -287,7 +291,7 @@ On iOS the engine sets the audio session to `.record` while listening and releas
 ## Python
 
 ```bash
-pip install tasmee      # wheels for Linux (x86-64, arm64) and macOS; elsewhere a C compiler builds it
+pip install tasmee      # wheels for Linux (x86-64, arm64) and macOS; elsewhere (Windows too) a C compiler builds it
 ```
 
 ```python
@@ -317,7 +321,7 @@ as the span table writes it: as it is said, not as the mushaf spells it.
   word is marked); `python -m tasmee listen recitation.wav` prints what was heard.
 
 The package is the C engine built as a shared library and called through `ctypes`, with the
-model and the span table inside: no other dependency, Python 3.9+, Linux and macOS. It
+model and the span table inside: no other dependency, Python 3.9+, Linux, macOS and Windows. It
 follows a recitation as the apps' `TasmeeChecker` does, and gives the same verdicts as the C
 session tool (`c/tools/tsm_session.c`) on all 1,075 clips of the benchmark. One difference
 from the apps: when a partial completes the session, the take is finished and its final
@@ -328,9 +332,56 @@ grader reads a word's mushaf text only to stop on a ta marbuta with a ha; pass
 
 From a checkout: `pip install -e .`, then `python -m unittest discover -s python/tests`.
 
+## Web
+
+The engine as WebAssembly with a JavaScript package over it (`web/`, ES modules, no
+dependencies): the model runs in a worker in the visitor's own browser, and nothing is
+uploaded.
+
+```js
+import { LiveChecker } from "tasmee/live";
+
+const checker = await LiveChecker.create({
+  sura: 1,
+  onProgress(ayahs, currentAyah) { render(ayahs, currentAyah); },   // words[j].status, .reason, .heard
+  onComplete(ayahs) { showResult(ayahs); },
+});
+startButton.onclick = () => checker.start();        // opens the microphone
+```
+
+`Tasmee.load()` from `"tasmee"` is the engine without the microphone, for a worker of your
+own or for Node: `check(audio, sura)` for a whole recording, `checker`, `recognizer`,
+`locator`. It is built from this repository with the Emscripten SDK (`node web/build.mjs`):
+a 0.11 MB module, one more without SIMD for old browsers, and the model and span table next
+to them. Both modules give the same bits as the plain C build. [web/README.md](web/README.md)
+has the files to serve, the parts and a demo page (`node web/demo/serve.mjs`).
+
+## Flutter
+
+One Dart package, `flutter/tasmee`, for Android, iOS, macOS, Linux, Windows and the web:
+`dart:ffi` over the C engine on native platforms (a build hook compiles it; there is no
+plugin to register), the WebAssembly module in a browser.
+
+```yaml
+dependencies:
+  tasmee:
+    git: { url: https://github.com/Golden-Quran/tasmee-engine, path: flutter/tasmee }
+```
+
+```dart
+final tasmee = await LiveTasmee.start(spans: spansBytes, model: modelBytes);   // in an isolate
+final checker = await tasmee.checker(1);                                       // Al-Fatiha
+checker.states.listen((state) => render(state.ayahs, state.currentAyah));
+checker.feedPcm16(samples);                                                    // 16 kHz mono
+```
+
+The app bundles `model.tsm` and `word_spans.json` as assets and brings its own recorder;
+[flutter/tasmee/README.md](flutter/tasmee/README.md) shows both, and `flutter/tasmee/example`
+is an app for all six platforms.
+
 ## C
 
-Everything the two wrappers do is in [`c/include/tasmee.h`](c/include/tasmee.h): load a model,
+Everything the wrappers do is in [`c/include/tasmee.h`](c/include/tasmee.h): load a model,
 feed it PCM, poll what was heard, grade it against a passage.
 
 ```c
@@ -373,10 +424,39 @@ or add `c/src/*.c` to any build with `c/include` on the include path; there is n
 configure. The Android library builds the same sources with the NDK
 (`android/tasmee/src/main/cpp`), the Swift package as its `CTasmee` target.
 
+It builds on Linux, macOS and Windows with GCC, clang, MSVC and MinGW, for x86-64, arm64
+and 32-bit ARM; the fastest kernels the CPU has (NEON and its dot product, SSE2, AVX2, VNNI)
+are picked when the engine starts and all give the same bits. On Windows:
+
+```bat
+cmake -S c -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
+As a shared library, or installed for another CMake project:
+
+```bash
+cmake -S c -B build -DCMAKE_BUILD_TYPE=Release -DTASMEE_BUILD_SHARED=ON   # libtasmee.so, tasmee.dll, libtasmee.dylib
+cmake --install build --prefix /usr/local                               # the header, the library, a CMake package
+```
+
+```cmake
+find_package(tasmee REQUIRED)
+target_link_libraries(app PRIVATE tasmee::tasmee)
+```
+
+The install carries the model and the span table too (`share/tasmee`;
+`-DTASMEE_INSTALL_DATA=OFF` leaves them out), and `-DTASMEE_BUILD_TESTS=OFF` skips the tests
+and tools. For one
+passage, `tsm_checker` does the loop above with the settle timer the apps use: `tsm_checker_new`,
+`tsm_checker_feed`, `tsm_checker_end`, `tsm_checker_session`.
+
 The arithmetic is pinned down: a given input gives the same bits on every arm64 CPU, and the
 same bits on every other CPU (the two families differ in the last places, because arm64 uses
-fused multiply-add; 32-bit ARM is in the second family, except where a value falls below
-1.2e-38). `c/tests/test_engine.c` holds the hashes.
+fused multiply-add; x86-64 at every SIMD level and WebAssembly are in the second family, and
+so is 32-bit ARM, except where a value falls below 1.2e-38). `c/tests/test_engine.c` holds
+the hashes.
 
 ### The model file
 
@@ -430,6 +510,8 @@ Tests/                                Swift tests, shared fixtures
 android/tasmee/                       Android library: Kotlin wrapper, JNI, NDK build, the data
 model/                                the model as ONNX, the converter's input
 python/tasmee/, setup.py              Python package over the C engine (ctypes), its tests
+web/                                  the engine as WebAssembly, the JavaScript package, a demo page
+flutter/tasmee/                       Dart package (dart:ffi natively, WebAssembly on the web), example app
 tools/                                phonemizer and table builder (Python 3, no dependencies);
                                       model converter and checks (onnx, numpy, onnxruntime)
 ```

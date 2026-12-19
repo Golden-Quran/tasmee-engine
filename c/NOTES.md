@@ -41,8 +41,17 @@ Written with 0.2.0 (2026-12-13). The public description is in the README and in
   stay Kotlin/Swift types (they carry the app's `extra`). A lane call marshals the session to
   C and back; `spoken_len = -1` means "not written by the lane". The Kotlin lane keeps only
   its carry string between calls and makes a C lane per judge.
-- Grader strings are code points. The grader aborts when out of memory (`tsm_xalloc`); the
-  model and the engine return NULL / false.
+- Grader strings are code points. The grader aborts when out of memory (`tsm_xalloc`), and
+  so does the engine for its own small buffers; loading a model and creating an engine
+  return NULL, and the recognizer running out mid-take is an "engine-crashed" event.
+- **One checker in C** (`tsm_checker.c`): the engine, the lane and the settle timer for one
+  passage, counted in 100 ms chunks of audio instead of a clock. The Python, JavaScript and
+  Dart packages are thin over it. Kotlin and Swift keep their own `TasmeeChecker` (they own
+  the microphone, the main thread and the app's value types).
+- **Public functions are marked `TSM_API`**: nothing without `TSM_SHARED`, so a static build
+  and the wrappers that compile the sources in are as before; with it, `dllexport` /
+  `dllimport` on Windows and default visibility elsewhere (the shared library is built with
+  `-fvisibility=hidden`).
 
 ## Arithmetic (read before touching a kernel)
 
@@ -71,8 +80,15 @@ So the bits are pinned:
   1.2e-38; on the test inputs the hashes are those of x86-64. Swoosh only adds such a small
   exponential to 1, where it vanishes either way;
 - the FFT and mel tables are in the model file;
-- the integer product is exact, so the three kernels (dot product, NEON alone, plain C) give
-  the same bits; `test_engine` runs all three.
+- the integer product is exact, so every kernel for it (dot product and NEON alone on ARM;
+  SSE2, AVX2 and VNNI on x86-64; SIMD128 in WebAssembly; plain C) gives the same bits;
+- x86-64 and WebAssembly: the float loops that matter (the convolution block, `axpy`, Swoosh)
+  are written by hand as well (`tsm_kernels_vf.h`, one template for SSE2, AVX2 and SIMD128),
+  one multiply then one add per step in the plain loop's order, never FMA. GCC and MSVC
+  leave the Swoosh loops scalar, and no compiler uses AVX2 unless asked;
+- which kernels run is a level (`tsm_kernels.h`): 0 plain C, 1 what every CPU of the family
+  has, 2 and 3 what `cpuid` finds (AVX2 only when the operating system saves the registers).
+  `test_engine` runs every level the machine has and expects the hashes of level 0.
 
 Why fused on arm64: without it the float convolutions run at about half speed on a phone's
 cores (measured on a Cortex-A75: 3.5 against 6.3 billion multiply-adds a second), which made
@@ -158,6 +174,44 @@ Not measured: a live microphone on a device through the AAR, the package on an i
 JitPack build, a phone running a 32-bit Android (the 32-bit numbers above come from 32-bit
 executables on a 64-bit one), a CPU without the dot-product instructions against 0.1.
 
+## Measured (2026-12-19): x86-64, WebAssembly, more compilers
+
+**Speed on x86-64**, one thread, `tsm_bench --simd LEVEL` (60 s of signal, GCC 13, a 2.1 GHz
+Xeon core with AVX-512 VNNI):
+
+| Kernels | Step | Real-time factor |
+|---|---|---|
+| plain C (what every x86-64 build ran before) | 70.4 ms | 0.109 |
+| SSE2 | 38.6 ms | 0.060 |
+| AVX2 | 24.4 ms | 0.038 |
+| AVX2 + VNNI | 21.9 ms | 0.034 |
+
+**WebAssembly** (`tsm_bench` built with Emscripten 7.0.5, run in Node 22 on the same core):
+36.9 ms a step with SIMD128 (real-time factor 0.057), 209 ms without (0.32). Each module is
+0.1 MB.
+
+**The same bits**: `test_engine`'s hashes are the plain family's at every x86-64 level, in
+both WebAssembly modules (SIMD128 and without), and on 32-bit ARM under QEMU; the arm64
+family's for GCC and clang arm64 builds under QEMU (dot product and NEON alone). GCC arm64
+builds now get the dot-product kernel through a `target` attribute, as clang builds always
+did.
+
+**Compilers**: GCC 13 and clang 18 on x86-64, GCC for aarch64 and armhf, MinGW-w64 GCC
+(built with no warnings; not run here), Emscripten 7. The CI adds MSVC and Apple clang.
+
+**Tests**: `test_engine` 528 checks (every kernel level; a model used in place at a
+4-aligned address; a damaged file at every one of 400 bytes), `test_checker` 60,
+`test_grader` 20,723, all also under ASan + UBSan (GCC) and compiled to WebAssembly.
+
+**The lane on a take that does not anchor** (55:13 said over and over in a session on 2:282,
+one `tsm_lane_judge` of a partial): 7 times 24.5 ms before, 9.0 ms now; 13 times 79 ms, 45
+ms; 19 times 355 ms, 198 ms. It still grows with the square of the take (cubically when the
+take repeats itself); a take that anchors costs 2 to 9 ms at 250 to 1000 code points.
+
+Not measured: a Windows machine (MSVC and MinGW builds are compiled and tested by the CI
+only), a phone's browser, an x86-64 CPU with AVX2 and no VNNI as its own machine (level 2 is
+run on the Xeon above).
+
 ## Build and check
 
 ```
@@ -182,3 +236,11 @@ the comparison. Test data must be our own (AGENTS.md).
   `tsm_model` could adopt the buffer.
 - Swoosh is a quarter of the time and is plain `exp` + `log`; a direct polynomial for
   log(1 + e^x) would be faster and would move the hashes.
+- The lane's cost on a take that never anchors grows with the square of its length: the
+  tandem scan could be done once per heard text per judge, and each candidate priced from one
+  forward and one backward pass.
+- A final is written with its holds measured and can be a code point or two shorter than the
+  partial before it; a detector that found its hit on the partial hands off from an index
+  into the final (`tsm_heard_handoff`). It should search again when a final arrives first.
+- Swift `TasmeeEngine` does not handle an audio-session interruption or a route change: the
+  engine stops delivering audio and the app is not told.

@@ -1,0 +1,7 @@
+.dart_tool/
+pubspec.lock
+build/
+test/data/
+# The example app keeps its Xcode projects (the repository ignores them elsewhere).
+!example/ios/Runner.xcodeproj/
+!example/macos/Runner.xcodeproj/

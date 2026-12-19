@@ -128,7 +128,7 @@ class TasmeePhonemeLane(
                 list[w] = word.copy(
                     status = WordMatchStatus.entries[f and STATUS],
                     excluded = f and EXCLUDED != 0,
-                    reason = MistakeReason.entries[(f shr REASON_SHIFT) and 3],
+                    reason = MistakeReason.entries[(f shr REASON_SHIFT) and 7],
                     spokenText = text ?: word.spokenText,
                 )
             }

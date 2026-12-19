@@ -232,7 +232,7 @@ static void lane_log(void *ctx, int level, const char *line) {
 #define WORD_STATUS 7
 #define WORD_EXCLUDED 8
 #define WORD_TA_END 16
-#define WORD_REASON_SHIFT 5    /* two bits: tsm_reason */
+#define WORD_REASON_SHIFT 5    /* three bits: tsm_reason */
 
 /*
  * One TasmeePhonemeLane.judge. meta is the session: { ayahs, then per ayah: number, complete,
@@ -270,7 +270,7 @@ JNI(jint, laneJudge)(JNIEnv *env, jclass cls, jobject spans, jobjectArray carry,
             word->status = (tsm_word_status)(f & WORD_STATUS);
             word->excluded = (f & WORD_EXCLUDED) != 0;
             word->ta_end = (f & WORD_TA_END) != 0;
-            word->reason = (tsm_reason)((f >> WORD_REASON_SHIFT) & 3);
+            word->reason = (tsm_reason)((f >> WORD_REASON_SHIFT) & 7);
             word->spoken_len = -1;
         }
         at += 3 + n_words;

@@ -132,7 +132,7 @@ _TABLE_SPANS = ctypes.cast(_lib.tsm_table_spans, c_void_p)   # a tsm_spans_fn; i
 
 _GRADED = 2                                                  # TSM_OUTCOME_GRADED
 _STATUS = ("pending", "current", "correct", "harakat", "wrong")
-_REASON = (None, "vowel", "madd", "ghunnah")
+_REASON = (None, "vowel", "madd", "ghunnah", "qalqalah")
 _KIND = ("partial", "final", "level", "error")
 
 
@@ -333,7 +333,7 @@ class Word:
     index: int            # 0-based within its ayah, one per word of the mushaf
     expected: str         # the word as the span table writes it, readable Arabic
     status: str           # "pending", "current", "correct", "harakat" or "wrong"
-    reason: Optional[str] = None   # of a "harakat" word: "vowel", "madd" or "ghunnah"
+    reason: Optional[str] = None   # of a "harakat" word: "vowel", "madd", "ghunnah" or "qalqalah"
     heard: str = ""       # what was heard instead, readable Arabic (empty when the letters match)
     excluded: bool = False
 

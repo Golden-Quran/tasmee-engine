@@ -12,6 +12,7 @@
  */
 #include "tsm_grader.h"
 
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1219,6 +1220,60 @@ static void test_vectors(const tsm_table *table) {
     free(text);
 }
 
+/* The grade of word `w` of an ayah read as written, its last letter followed by the sign of
+ * no qalqalah. */
+static tsm_grade grade_with_no_qalqalah(const tsm_table *table, int sura, int ayah, int w) {
+    tsm_span e;
+    CHECK(tsm_table_get(table, sura, ayah, &e));
+    int at = e.cuts[w] - 1;
+    while (at > 0 && !tsm_script_is_consonant(&e.phonemes[at], 1)) at--;
+    tsm_buf heard = {0};
+    tsm_buf_append(&heard, e.phonemes, at + 1);
+    tsm_buf_push(&heard, TSM_NO_QALQALAH);
+    tsm_buf_append(&heard, e.phonemes + at + 1, e.n - at - 1);
+    tsm_ayah_result *r = tsm_matcher_grade(e.phonemes, e.n, e.cuts, e.n_cuts, heard.p, heard.n, true, NULL, 0);
+    tsm_grade g = r->words[w].grade;
+    last_reason = r->words[w].reason;
+    tsm_ayah_result_free(r);
+    tsm_buf_free(&heard);
+    return g;
+}
+
+/* 16 kHz audio of a vowel that stops at 0.5 s, then quiet; with a release 60 ms into the
+ * closure when `release`. The letter's token time is 0.7 s, as late as the model writes it. */
+static float *stop_audio(bool release, size_t n) {
+    float *pcm = tsm_xalloc(sizeof(float) * n);
+    uint32_t seed = 12345;
+    for (size_t i = 0; i < n; i++) {
+        seed = seed * 1664525u + 1013904223u;
+        const float noise = ((float)(seed >> 8) / 16777216.0f - 0.5f) * 0.002f;
+        const double t = (double)i / 16000;
+        float v = t < 0.5 ? 0.3f * (float)sin(2 * 3.14159265358979 * 180 * t) : 0.0f;
+        if (t >= 0.45 && t < 0.5) v *= (float)((0.5 - t) / 0.05);                  /* the closure */
+        if (release && t >= 0.56 && t < 0.62) v = noise * 60.0f * (float)((0.62 - t) / 0.06);   /* burst */
+        pcm[i] = v + noise;
+    }
+    return pcm;
+}
+
+/*
+ * Qalqalah at a stop. The engine writes the sign of no qalqalah after a final's last letter
+ * when the audio shows no release; the grader marks the word where that letter ends it.
+ */
+static void test_qalqalah(const tsm_table *table) {
+    float *with = stop_audio(true, 24000), *without = stop_audio(false, 24000);
+    CHECK(!tsm_qalqalah_missing(with, 24000, 0.7));
+    CHECK(tsm_qalqalah_missing(without, 24000, 0.7));
+    /* Audio that ends at the letter cannot tell. */
+    CHECK(!tsm_qalqalah_missing(without, 12000, 0.7));
+    free(with);
+    free(without);
+
+    /* ٱلۡغُيُوبِ, the last word of 5:109, is marked; عَلَّٰمُ before it, which ends on a meem, is not. */
+    CHECK(grade_with_no_qalqalah(table, 5, 109, 14) == TSM_GRADE_HARAKAT && last_reason == TSM_REASON_QALQALAH);
+    CHECK(grade_with_no_qalqalah(table, 5, 109, 13) == TSM_GRADE_CORRECT && last_reason == TSM_REASON_NONE);
+}
+
 int main(void) {
     size_t bytes;
     char *json = read_file(SPANS_PATH, &bytes);
@@ -1242,6 +1297,7 @@ int main(void) {
     test_lane_partial_keeps(table);
     test_conjunction(table);
     test_madd_held(table);
+    test_qalqalah(table);
     test_locator_small();
     test_locator_whole_mushaf();
     test_vectors(table);

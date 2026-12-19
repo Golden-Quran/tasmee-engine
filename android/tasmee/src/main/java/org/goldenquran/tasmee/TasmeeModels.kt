@@ -49,6 +49,9 @@ enum class MistakeReason {
 
     /** A doubled noon or meem said with no ghunnah. */
     GHUNNAH,
+
+    /** A stop on ق ط ب ج د said with no qalqalah: no release after the letter. */
+    QALQALAH,
 }
 
 data class TrackedWord(

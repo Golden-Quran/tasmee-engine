@@ -43,6 +43,21 @@
   graded twice. It still grows with the square of the take. Verdicts are unchanged on the
   grader vectors.
 
+## 0.4.7
+
+- Qalqalah at a stop. A take's final that ends where the reciter stopped, on ق ط ب ج or د,
+  carries the sign `TSM_NO_QALQALAH` (U+06E0) after the letter when the audio shows no release
+  after it (`tsm_qalqalah_missing`: the voice falls into the closure and does not rise again),
+  and the grader marks that word HARAKAT with the new reason `QALQALAH` (C
+  `TSM_REASON_QALQALAH`, Kotlin `MistakeReason.QALQALAH`, Swift `.qalqalah`, Python
+  `"qalqalah"`). Apps that switch over every reason must handle the new one. Measured on
+  obadx/qdat_bench, the ب of الغيوب read by 159 people with a second of quiet after each clip:
+  21 of the 58 qalqalahs a hafiz marked as left out are caught, 3 of the 101 said are marked
+  (`tsm_tajweed`, qalqalah row 0.0 → 44.7, tajweed score 21.6 → 30.5 on those clips).
+  `tsm_score`: one more of 1,075 studio recitations marked (29). Audio that ends within a
+  quarter second of the letter is not judged: the file was cut there, release and all.
+  Not measured: a stop in the middle of an ayah, other letters, the qalqalah inside a word.
+
 ## 0.4.6
 
 - Python: on PyPI as `tasmee` (`pip install tasmee`). The library is built against the stable

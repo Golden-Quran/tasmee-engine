@@ -53,6 +53,64 @@ void tsm_policy_pcm16_to_float(const int16_t *in, int count, float *out) {
     for (int i = 0; i < count; i++) out[i] = (float)in[i] * (1.0f / 32768.0f);
 }
 
+/* ---- qalqalah at a stop --------------------------------------------------------------------- */
+
+/*
+ * A stop on ق ط ب ج د is said with a release: the voice falls into the closure and comes back
+ * as a short burst and its echo. Left out, the vowel just fades. Measured as a valley in the
+ * loudness (25 ms frames, 10 ms apart) near the letter's token time: how far it lies under the
+ * loudest of the 150 ms before it, and how far the loudest of the 250 ms from it rises again.
+ * The release is missing when, at every valley, the smaller of the two stays under QAL_RATIO.
+ * Only ratios of power are compared, so no libm call decides it.
+ *
+ * On obadx/qdat_bench, the ب of الغيوب at the end of 5:109 read by 159 ordinary people, each
+ * clip followed by a second of quiet as an open mic gives (tsm_tajweed): 21 of the 58 a hafiz
+ * marked as said with no qalqalah come out so, 3 of the 101 marked as said with it. Five
+ * EveryAyah reciters the model never heard (tsm_score): one more of 1,075 correct recitations
+ * marked. The cut was chosen on those 159 clips; with steady room noise in place of the quiet
+ * the false ones stay 2 or 3 of the 101. A release said weakly but said passes: the rule finds
+ * one left out, not one said badly. Measured on one letter of one ayah.
+ */
+#define QAL_HOP 160
+#define QAL_WIN 400
+#define QAL_BEFORE 45               /* frames searched for the valley before the token time */
+#define QAL_AFTER 35                /* and after it: the model writes a stop's letter late */
+#define QAL_DIP 15
+#define QAL_REBOUND 25
+#define QAL_ROOM 25                 /* frames of audio there must be after the token time */
+#define QAL_RATIO 2.2387211385683394    /* 3.5 dB */
+
+bool tsm_qalqalah_missing(const float *pcm, size_t n, double at) {
+    if (n < QAL_WIN || at < 0) return false;
+    const int frames = (int)((n - QAL_WIN) / QAL_HOP) + 1, c = (int)(at * 100.0);
+    /* Audio that stops at the letter was cut there, the release with it. A take ended by quiet
+     * always runs on: the endpoint waits for 280 ms of decoded blanks after the last token. */
+    if (c + QAL_ROOM >= frames) return false;
+    const int from = c - QAL_BEFORE > QAL_DIP ? c - QAL_BEFORE : QAL_DIP;
+    const int to = c + QAL_AFTER < frames - 1 ? c + QAL_AFTER : frames - 1;
+    if (from >= to) return false;
+    const int lo = from - QAL_DIP, hi = to + QAL_REBOUND < frames ? to + QAL_REBOUND : frames;
+    double *power = tsm_xalloc(sizeof(double) * (size_t)(hi - lo));
+    for (int f = lo; f < hi; f++) {
+        const float *p = pcm + (size_t)f * QAL_HOP;
+        double sum = 0;
+        for (int i = 0; i < QAL_WIN; i++) sum += (double)p[i] * (double)p[i];
+        power[f - lo] = sum / QAL_WIN + 1e-10;
+    }
+    double best = 1.0;
+    for (int t = from; t < to; t++) {
+        double before = 0, after = 0;
+        for (int k = t - QAL_DIP; k < t; k++) if (power[k - lo] > before) before = power[k - lo];
+        for (int k = t; k < t + QAL_REBOUND && k < hi; k++) if (power[k - lo] > after) after = power[k - lo];
+        const double rise = (before < after ? before : after) / power[t - lo];
+        if (rise > best) best = rise;
+    }
+    free(power);
+    return best < QAL_RATIO;
+}
+
+static bool is_qalqalah(tsm_cp c) { return c == 0x0642 || c == 0x0637 || c == 0x0628 || c == 0x062C || c == 0x062F; }
+
 /* ---- the engine --------------------------------------------------------------------------- */
 
 typedef struct {
@@ -246,6 +304,16 @@ static void text_of(tsm_engine *e, int from, int to, bool final) {
     else tsm_script_convert(e->scratch.p, e->scratch.n, &e->text);
 }
 
+/* e->text is a final that ends where the reciter stopped, after token last: the sign of no
+ * qalqalah when that token is a qalqalah letter the audio shows no release after. */
+static void mark_stop(tsm_engine *e, int last) {
+    const int32_t token = tsm_recognizer_tokens(e->rec)[last];
+    if (e->token_at[token + 1] - e->token_at[token] != 1 || !is_qalqalah(e->token_cp.p[e->token_at[token]])) return;
+    if (!e->text.n || e->text.p[e->text.n - 1] != e->token_cp.p[e->token_at[token]]) return;
+    const double at = (double)tsm_recognizer_times(e->rec)[last] - (double)e->heard_at / RATE;
+    if (tsm_qalqalah_missing(e->heard, e->heard_n, at)) tsm_buf_push(&e->text, TSM_NO_QALQALAH);
+}
+
 static bool consonant(const tsm_engine *e, int token) {
     return tsm_script_is_consonant(e->token_cp.p + e->token_at[token], e->token_at[token + 1] - e->token_at[token]);
 }
@@ -359,6 +427,7 @@ static void cut(tsm_engine *e) {
         if (times[i] - times[i - 1] >= CUT_GAP_SEC && consonant(e, tokens[i - 1]) && consonant(e, tokens[i])) at = i;
     if (!at) return;
     text_of(e, e->cut_at, at, true);
+    if (stopped) mark_stop(e, at - 1);
     e->reset_pending = false;
     if (e->text.n) push(e, TSM_EVENT_FINAL, e->text.p, e->text.n, 0, false, NULL);
     if (stopped && steps >= RESTART_STEPS) restart(e, pause);
@@ -379,7 +448,9 @@ static void end_take(tsm_engine *e) {
         push(e, TSM_EVENT_ERROR, NULL, 0, 0, false, "engine-crashed");
         return;
     }
-    text_of(e, e->cut_at, tsm_recognizer_count(e->rec), true);
+    const int count = tsm_recognizer_count(e->rec);
+    text_of(e, e->cut_at, count, true);
+    if (count > e->cut_at) mark_stop(e, count - 1);
     if (e->text.n) push(e, TSM_EVENT_FINAL, e->text.p, e->text.n, 0, false, NULL);
 }
 

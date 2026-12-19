@@ -79,8 +79,9 @@ int32_t *tsm_state_qzero(tsm_state *s, int id);
 void tsm_model_run_op(const tsm_model *m, tsm_state *s, int index);
 void tsm_state_set_chunk(tsm_state *s, int chunk);
 
-/* 0 = portable C kernels only; 1 = NEON without the dot-product instructions (what an older
- * arm64 CPU runs); 2 (default) = the best the CPU has. All three give the same bits. */
+/* The kernel level (tsm_kernels.h): 0 = plain C only, 1 = the family's SIMD, higher = what
+ * the CPU adds; a level the CPU lacks runs as the best below it. A new state runs the best.
+ * Every level gives the same bits. */
 void tsm_state_set_simd(tsm_state *s, int level);
 
 #endif

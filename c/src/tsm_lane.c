@@ -378,14 +378,17 @@ static bool accepts(accept_t accept, const tsm_ayah_result *r) {
  * at its second word (see follows_on).
  */
 static links_t chain(tsm_lane *lane, const tsm_session *session, int sura, int ayah_idx, int from, const tsm_cp *heard,
-                     int n_heard, bool judge_tail, accept_t accept, bool run_on) {
+                     int n_heard, bool judge_tail, accept_t accept, bool run_on, bool *refused) {
     links_t links = {NULL, 0};
     int idx = ayah_idx, start = from;
+    /* *refused: the first link itself did not hold (no row, or not accepted), whatever run_on. */
+    if (refused) *refused = true;
     tsm_ayah_result *result = grade(lane, sura, &session->ayahs[idx], start, heard, n_heard, judge_tail);
     if (!result) return links;
     for (;;) {
         /* A later link was held to its own rule before it became `result`. */
         if (links.n == 0 && !accepts(accept, result)) break;
+        if (refused) *refused = false;
         int next_idx = idx + 1;
         tsm_ayah_result *next = NULL;
         if (tsm_result_finished(result) && result->remainder_length > 0 && next_idx < session->n) {
@@ -597,7 +600,8 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
     tsm_buf rest = {0};
 
     /* 1. Continue from where the last final left off. */
-    links_t links = chain(lane, session, sura, ayah_idx, from, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED, false);
+    bool refused = false;
+    links_t links = chain(lane, session, sura, ayah_idx, from, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED, false, &refused);
     if (links.n > 0) {
         if (is_final) close_last_word(session, &links);
         out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);
@@ -606,7 +610,7 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
 
     /* 2. Re-read from the top of the ayah. */
     if (from > 0) {
-        links = chain(lane, session, sura, ayah_idx, 0, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED_FIRST, false);
+        links = chain(lane, session, sura, ayah_idx, 0, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED_FIRST, false, NULL);
         if (links.n > 0) {
             if (is_final) close_last_word(session, &links);
             out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);
@@ -621,7 +625,7 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
      *    to wait, and with it every ayah after, for as long as the reciter did not pause. */
     int next = ayah_idx + 1;
     if (next < session->n) {
-        links = chain(lane, session, sura, next, 0, heard.p, heard.n, is_final || judge_tail, ACCEPT_STRONG_FIRST, false);
+        links = chain(lane, session, sura, next, 0, heard.p, heard.n, is_final || judge_tail, ACCEPT_STRONG_FIRST, false, NULL);
         if (links.n > 0) {
             tsm_ayah *current = &session->ayahs[ayah_idx];
             /* The segment may hold words of this ayah too, said before the reciter moved
@@ -651,7 +655,9 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
      *    single ayat and hears the head of a joined one badly, so the ayah that was read
      *    whole keeps its verdict whatever came after it. Last, because it lets a tail go
      *    that every reading above counts against the segment. */
-    links = chain(lane, session, sura, ayah_idx, from, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED, true);
+    /* The same first link as step 1 (nothing was written since): where that one did not hold,
+     * this cannot either, and grading it again is the dearest thing a dropped segment does. */
+    if (!refused) links = chain(lane, session, sura, ayah_idx, from, heard.p, heard.n, judge_tail, ACCEPT_ANCHORED, true, NULL);
     if (links.n > 0) {
         if (is_final) close_last_word(session, &links);
         out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);

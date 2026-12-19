@@ -76,8 +76,9 @@ struct tsm_engine {
     int loud_run;                   /* chunks in a row at the level of the voice, see track */
     float last_level;
 
-    /* level tracker: these run for the engine's whole life, across takes */
-    int64_t fed, last_report;
+    /* level tracker: these run across takes. fed counts the engine's whole life; the silent
+     * microphone is judged on one audio source, from source_from to the next tsm_engine_end. */
+    int64_t fed, last_report, source_from;
     float session_peak;
     bool last_posted_speech;
 
@@ -254,7 +255,7 @@ static void keep(tsm_engine *e, const float *samples, size_t n) {
     if (e->heard_n + n > e->heard_cap) {
         if (e->heard_n + n > 2 * (size_t)HEARD_KEEP) {
             const size_t drop = e->heard_n > (size_t)HEARD_KEEP ? e->heard_n - HEARD_KEEP : 0;
-            memmove(e->heard, e->heard + drop, sizeof(float) * (e->heard_n - drop));
+            if (drop) memmove(e->heard, e->heard + drop, sizeof(float) * (e->heard_n - drop));
             e->heard_n -= drop;
             e->heard_at += drop;
         }
@@ -384,13 +385,15 @@ static void end_take(tsm_engine *e) {
 
 void tsm_engine_feed(tsm_engine *e, const float *samples, size_t n) {
     sweep(e);
+    if (!n) return;                 /* an empty read is not a chunk: nothing for the gate to count */
     const bool speech = track(e, samples, n);
     if (tsm_policy_report_due(e->fed, e->last_report, RATE)) {
         e->last_report = e->fed;
         /* A mic that opens and returns silence looks just like a model that recognizes
-         * nothing, unless we say so. The peak is the whole life's maximum, so one loud word
-         * ever spoken disarms this for good. */
-        if (tsm_policy_mic_looks_silent(e->session_peak) && tsm_policy_silent_long_enough(e->fed, RATE)) {
+         * nothing, unless we say so. The peak is the source's maximum, so one loud word
+         * spoken into it disarms this until it closes. */
+        if (tsm_policy_mic_looks_silent(e->session_peak) &&
+            tsm_policy_silent_long_enough(e->fed - e->source_from, RATE)) {
             push(e, TSM_EVENT_ERROR, NULL, 0, 0, false, "mic-silent");
             return;
         }
@@ -439,6 +442,9 @@ void tsm_engine_feed_pcm16(tsm_engine *e, const int16_t *samples, size_t n) {
 void tsm_engine_end(tsm_engine *e) {
     sweep(e);
     end_take(e);
+    /* The next source is another microphone session: its silence is counted from its start. */
+    e->source_from = e->last_report = e->fed;
+    e->session_peak = 0.0f;
 }
 
 void tsm_engine_reset_ayah(tsm_engine *e) {

@@ -5,6 +5,7 @@
  */
 #include "tsm_grader.h"
 
+#include <stdint.h>
 #include <stdlib.h>
 
 #define FATHA 0x064E
@@ -43,6 +44,7 @@ static int min3(int a, int b, int c) {
 tsm_alignment tsm_align_to(const tsm_cp *expected, int n, const tsm_cp *heard, int m) {
     /* The Levenshtein matrix, expected in rows. Row 0 stays at zero: a heard prefix is free. */
     const size_t w = (size_t)m + 1;
+    if ((size_t)n + 1 > SIZE_MAX / sizeof(int) / w) abort();        /* as out of memory */
     int *dp = tsm_xalloc(((size_t)n + 1) * w * sizeof(int));
     for (int j = 0; j <= m; j++) dp[j] = 0;
     for (int i = 1; i <= n; i++) {
@@ -107,6 +109,28 @@ static int rolling_cost(const tsm_cp *pattern, int n, const tsm_cp *text, int m,
 }
 
 /*
+ * out[p] = tsm_prefix_cost(pattern, n, text + p, m - p) for every p in [0, m], in one pass
+ * instead of one pass a p: edit distance is the same read backwards, so both strings are
+ * taken from their ends, free at the start of (reversed) text, and read off at each column.
+ */
+void tsm_prefix_costs_from(const tsm_cp *pattern, int n, const tsm_cp *text, int m, int *out) {
+    int *prev = tsm_xalloc(((size_t)m + 1) * 2 * sizeof(int));
+    int *row = prev + m + 1;
+    int *block = prev;
+    for (int j = 0; j <= m; j++) prev[j] = 0;
+    for (int i = 1; i <= n; i++) {
+        row[0] = i;
+        const tsm_cp p = pattern[n - i];
+        for (int j = 1; j <= m; j++) row[j] = min3(prev[j - 1] + (p == text[m - j] ? 0 : 1), prev[j] + 1, row[j - 1] + 1);
+        int *t = prev;
+        prev = row;
+        row = t;
+    }
+    for (int p = 0; p <= m; p++) out[p] = prev[m - p];
+    free(block);
+}
+
+/*
  * Edit distance of pattern to its best-matching substring of text: free at both ends of
  * text, so a reciter's repeat of a few words is found wherever in the ayah those words sit.
  */
@@ -148,13 +172,13 @@ void tsm_heard_slice(const tsm_skel *h, int n_heard, int prev_last, int end, int
  * there are recordings of mistakes to take them from.
  */
 static bool near_twin(tsm_cp a, tsm_cp b) {
-    static const tsm_cp NEAR[][2] = {
+    static const tsm_cp NEAR_TWINS[][2] = {
         {0x0633, 0x0635}, {0x062A, 0x0637}, {0x062F, 0x0636}, {0x0630, 0x0638}, {0x0630, 0x0632},
         {0x0632, 0x0638}, {0x0636, 0x0638}, {0x062B, 0x0633}, {0x062B, 0x062A}, {0x0643, 0x0642},
         {0x0647, 0x062D}, {0x062D, 0x062E}, {0x063A, 0x062E}, {0x0627, 0x0639}, {0x0647, 0x062A},
     };
-    for (size_t i = 0; i < sizeof NEAR / sizeof NEAR[0]; i++)
-        if ((NEAR[i][0] == a && NEAR[i][1] == b) || (NEAR[i][0] == b && NEAR[i][1] == a)) return true;
+    for (size_t i = 0; i < sizeof NEAR_TWINS / sizeof NEAR_TWINS[0]; i++)
+        if ((NEAR_TWINS[i][0] == a && NEAR_TWINS[i][1] == b) || (NEAR_TWINS[i][0] == b && NEAR_TWINS[i][1] == a)) return true;
     return false;
 }
 

@@ -3,8 +3,9 @@
  *
  *   1. TasmeeStreamingPolicyTest, ported, and the silent-mic watchdog through the engine.
  *   2. Determinism: a fixed synthetic signal must give the same feature and log-probability
- *      bits on every platform, with and without the SIMD kernels. The expected hashes were
- *      taken on macOS arm64; CI repeats them on Linux x86-64.
+ *      bits on every platform, at every kernel level the CPU runs. The expected hashes were
+ *      taken on macOS arm64 and on Linux x86-64; CI repeats them on Linux, macOS, Windows and
+ *      in WebAssembly.
  *   3. The take rules on that signal: partials grow, a final follows quiet, nothing is lost.
  *   4. A damaged model file must fail to load or run without touching memory it does not
  *      own (run this under TASMEE_SANITIZE to make that a real check).
@@ -14,9 +15,11 @@
  */
 #include "tsm_fbank.h"
 #include "tsm_grader.h"
+#include "tsm_kernels.h"
 #include "tsm_math.h"
 #include "tsm_recognizer.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,6 +38,7 @@
 #define EXPECTED_PARTIALS 1
 #define EXPECTED_FINALS 2
 #define EXPECTED_TRACE 0x3616569b23b024e6ull
+#define EXPECTED_DAMAGED_LOADS 237
 /* Chunks of the opening said twice in test_quiet_opening and test_held_voice. */
 #define OPENING_REPEAT 5
 
@@ -102,25 +106,39 @@ static void test_policy(void) {
 }
 
 /* Chunks fed until the engine says mic-silent, or -1. `loud` puts one sample of that size in
- * the first chunk. */
-static int silent_after(const tsm_model *m, float loud) {
+ * the first chunk. `earlier` chunks of an earlier microphone session come first: loud ones
+ * when `loud` is, closed with tsm_engine_end, and not counted. */
+static int silent_after_source(const tsm_model *m, float loud, int earlier) {
     tsm_engine *e = tsm_engine_new(m);
     float chunk[1600] = {0};
     int at = -1;
+    tsm_event ev;
+    for (int i = 0; i < earlier; i++) {
+        chunk[0] = loud;
+        tsm_engine_feed(e, chunk, 1600);
+        while (tsm_engine_poll(e, &ev)) CHECK(ev.kind != TSM_EVENT_ERROR);
+    }
+    if (earlier) tsm_engine_end(e);
+    loud = earlier ? 0.0f : loud;
     for (int i = 1; i <= 160 && at < 0; i++) {
         chunk[0] = i == 1 ? loud : 0.0f;
         tsm_engine_feed(e, chunk, 1600);
-        tsm_event ev;
         while (tsm_engine_poll(e, &ev)) if (ev.kind == TSM_EVENT_ERROR && !strcmp(ev.reason, "mic-silent")) at = i;
     }
     tsm_engine_free(e);
     return at;
 }
 
+static int silent_after(const tsm_model *m, float loud) { return silent_after_source(m, loud, 0); }
+
 static void test_watchdog(const tsm_model *m) {
     CHECK(silent_after(m, 0.0f) == 100);                   /* the report at 10 s, not the one at 5 s */
     CHECK(silent_after(m, 0.004f) == 100);
     CHECK(silent_after(m, 0.005f) == -1);                  /* one sound ever heard disarms it */
+    /* The count is one microphone session's: six quiet seconds of an earlier one are not this
+     * one's, and a voice heard in an earlier one does not vouch for this one. */
+    CHECK(silent_after_source(m, 0.0f, 60) == 100);
+    CHECK(silent_after_source(m, 0.5f, 60) == 100);
 }
 
 static void hashes(const tsm_model *m, const float *pcm, size_t n, int simd, uint64_t *features, uint64_t *log_probs, int *chunks) {
@@ -150,10 +168,13 @@ static void hashes(const tsm_model *m, const float *pcm, size_t n, int simd, uin
 static void test_determinism(const tsm_model *m, const float *pcm, size_t n) {
     uint64_t f1, l1, f0, l0;
     int c1, c0;
-    hashes(m, pcm, n, 2, &f1, &l1, &c1);
-    printf("features %016llx, log-probs %016llx over %d chunks\n", (unsigned long long)f1, (unsigned long long)l1, c1);
-    /* The best kernels = NEON alone (an older arm64 CPU) = plain C. */
-    for (int level = 1; level >= 0; level--) {
+    const int best = tsm_k_simd_best();
+    hashes(m, pcm, n, best, &f1, &l1, &c1);
+    printf("features %016llx, log-probs %016llx over %d chunks (%s kernels)\n", (unsigned long long)f1,
+           (unsigned long long)l1, c1, tsm_k_simd_name(best));
+    /* The best kernels = every level below them (NEON alone as an older arm64 CPU runs it,
+     * SSE2 as an older x86-64 one) = plain C. */
+    for (int level = best - 1; level >= 0; level--) {
         hashes(m, pcm, n, level, &f0, &l0, &c0);
         CHECK(f1 == f0 && l1 == l0 && c1 == c0);
     }
@@ -293,10 +314,61 @@ static void test_damage(const char *path, const float *pcm) {
         file[at] = was;
     }
     printf("damage: %d of 400 one-byte changes still load\n", loaded);
+    /* The same count wherever size_t has 32 bits: a check that multiplied two sizes there
+     * let a damaged header through (one of these 400) until 0.4.7. */
+    CHECK(loaded == EXPECTED_DAMAGED_LOADS);
+    /* A frame count that only passes the input check if the product wraps at 32 bits. */
+    memcpy(header, file, sizeof header);
+    header[9] += 1u << 28;
+    memcpy(file, header, sizeof header);
+    CHECK(tsm_model_from_memory(file, size, 0, &error) == NULL);
+    header[9] -= 1u << 28;
+    memcpy(file, header, sizeof header);
     tsm_model *m = tsm_model_from_memory(file, size, 1, &error);
     CHECK(m != NULL);
     tsm_model_free(m);
     free(file);
+}
+
+/* A model used in place needs its memory at a multiple of 4, not of 8 (a slice of a mapped
+ * file or of a byte buffer): the same bits from one that starts 4 past a multiple of 8. */
+static void test_in_place(const char *path, const float *pcm, size_t n) {
+    FILE *f = fopen(path, "rb");
+    fseek(f, 0, SEEK_END);
+    const size_t size = (size_t)ftell(f);
+    fseek(f, 0, SEEK_SET);
+    unsigned char *block = malloc(size + 16);
+    unsigned char *file = block + (12 - ((uintptr_t)block & 7));           /* 4 past a multiple of 8 */
+    CHECK(((uintptr_t)file & 7) == 4);
+    CHECK(fread(file, 1, size, f) == size);
+    fclose(f);
+    const char *error = NULL;
+    tsm_model *m = tsm_model_from_memory(file, size, 0, &error);
+    CHECK(m != NULL);
+    if (m) {
+        tsm_engine *e = tsm_engine_new(m);
+        CHECK(e != NULL);
+        tsm_engine_free(e);
+        uint64_t features, log_probs;
+        int chunks;
+        hashes(m, pcm, n, tsm_k_simd_best(), &features, &log_probs, &chunks);
+        CHECK(features == EXPECTED_FEATURES && log_probs == EXPECTED_LOG_PROBS);
+    }
+    CHECK(tsm_model_from_memory(file + 1, size, 0, &error) == NULL);       /* and not at any address */
+    tsm_model_free(m);
+    free(block);
+}
+
+/* A read that returned nothing is not a chunk of silence: the gate and the reports do not move. */
+static void test_empty_feed(const tsm_model *m) {
+    tsm_engine *e = tsm_engine_new(m);
+    tsm_event ev;
+    for (int i = 0; i < 300; i++) {
+        tsm_engine_feed(e, NULL, 0);
+        tsm_engine_feed_pcm16(e, NULL, 0);
+        CHECK(!tsm_engine_poll(e, &ev));
+    }
+    tsm_engine_free(e);
 }
 
 int main(void) {
@@ -305,6 +377,8 @@ int main(void) {
     if (!m) { fprintf(stderr, "%s: %s (run from the repository root)\n", MODEL_PATH, error); return 1; }
     const size_t n = 9 * 16000;
     float *pcm = voice(n);
+    CHECK(!strcmp(tsm_version(), TSM_VERSION));
+    CHECK(!strcmp(tsm_kernels(), tsm_k_simd_name(tsm_k_simd_best())));
     test_policy();
     test_watchdog(m);
     test_determinism(m, pcm, n);
@@ -312,6 +386,8 @@ int main(void) {
     test_quiet_opening(m, pcm);
     test_held_voice(m, pcm);
     test_damage(MODEL_PATH, pcm);
+    test_in_place(MODEL_PATH, pcm, n);
+    test_empty_feed(m);
     free(pcm);
     tsm_model_free(m);
     printf("%d checks, %d failures\n", checks, failures);

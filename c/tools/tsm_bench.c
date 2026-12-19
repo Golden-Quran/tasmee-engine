@@ -1,10 +1,12 @@
 /*
  * How fast this machine runs the model:
  *
- *     tsm_bench model.tsm [--no-simd | --neon] [SECONDS of audio, default 60]
+ *     tsm_bench model.tsm [--no-simd | --neon | --simd LEVEL] [SECONDS of audio, default 60]
  *
  * prints the load time, the time of one model step (0.64 s of audio) and the real-time
  * factor of the whole recognizer (front end, model, search) on a made-up signal, one thread.
+ * LEVEL is a kernel level (tsm_kernels.h): 0 plain C, 1 the family's SIMD (NEON, SSE2), 2 the
+ * arm64 dot product or AVX2, 3 AVX2 with VNNI; the default is the best the CPU has.
  */
 #include "tsm_kernels.h"
 #include "tsm_recognizer.h"
@@ -18,11 +20,12 @@
 static double now(void) { return (double)clock() / CLOCKS_PER_SEC; }
 
 int main(int argc, char **argv) {
-    if (argc < 2) { fprintf(stderr, "usage: tsm_bench model.tsm [--no-simd | --neon] [SECONDS]\n"); return 2; }
-    int simd = 2, seconds = 60;
+    if (argc < 2) { fprintf(stderr, "usage: tsm_bench model.tsm [--no-simd | --neon | --simd LEVEL] [SECONDS]\n"); return 2; }
+    int simd = TSM_SIMD_BEST, seconds = 60;
     for (int i = 2; i < argc; i++) {
         if (!strcmp(argv[i], "--no-simd")) simd = 0;
         else if (!strcmp(argv[i], "--neon")) simd = 1;     /* as a CPU without dot product */
+        else if (!strcmp(argv[i], "--simd") && i + 1 < argc) simd = atoi(argv[++i]);
         else seconds = atoi(argv[i]);
     }
     const char *error = NULL;
@@ -48,7 +51,7 @@ int main(int argc, char **argv) {
     const double took = now() - t0;
     const int chunks = tsm_recognizer_chunks(r);
     printf("load %.0f ms; %d steps of 0.64 s in %.2f s: %.1f ms a step, real-time factor %.4f (kernels: %s)\n",
-           load * 1e3, chunks, took, took * 1e3 / (chunks ? chunks : 1), took / seconds, simd == 2 ? tsm_k_simd_name() : simd ? "neon" : "portable");
+           load * 1e3, chunks, took, took * 1e3 / (chunks ? chunks : 1), took / seconds, tsm_k_simd_name(simd < tsm_k_simd_best() ? simd : tsm_k_simd_best()));
     free(pcm);
     tsm_recognizer_free(r);
     tsm_model_free(m);

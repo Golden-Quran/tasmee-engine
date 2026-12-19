@@ -22,6 +22,8 @@
 #pragma STDC FP_CONTRACT OFF
 #elif defined(__GNUC__)
 #pragma GCC optimize("fp-contract=off")
+#elif defined(_MSC_VER)
+#pragma fp_contract(off)
 #endif
 
 static inline float tsm_from_bits(uint32_t u) { float f; memcpy(&f, &u, sizeof f); return f; }
@@ -31,6 +33,12 @@ static inline uint32_t tsm_bits(float f) { uint32_t u; memcpy(&u, &f, sizeof u);
 #if defined(__aarch64__)
 #define TSM_FUSED 1
 static inline float tsm_madd(float a, float b, float c) { return __builtin_fmaf(a, b, c); }
+#elif defined(_M_ARM64)
+/* Visual C++ for arm64, which does not say __aarch64__: the same family, so the same fusing.
+ * (The NEON kernels are not built there: it runs the plain loops.) */
+#include <math.h>
+#define TSM_FUSED 1
+static inline float tsm_madd(float a, float b, float c) { return fmaf(a, b, c); }
 #else
 #define TSM_FUSED 0
 static inline float tsm_madd(float a, float b, float c) { return a * b + c; }

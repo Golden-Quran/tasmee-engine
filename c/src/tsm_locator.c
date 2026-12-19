@@ -529,8 +529,12 @@ void tsm_heard_text(const tsm_heard *h, tsm_buf *out) {
     tsm_buf_append(out, h->open.p, h->open.n);
 }
 
-/* Split everything heard at heard_start (an index into the text the hit was found in, which
- * has only grown since) for the session to grade. */
+/* Split everything heard at heard_start (an index into the text the hit was found in) for the
+ * session to grade. That text has grown since, with one exception: a final is written with
+ * its holds measured (tsm_script_convert_held) and may be a code point or two shorter than
+ * the partial before it. A hit found on a partial and handed off after that take's final can
+ * so start a code point or two late (ponytail: a detector that sees a final arrive after the
+ * text it searched should search again; none does yet). */
 tsm_handoff tsm_heard_handoff(const tsm_heard *h, int heard_start) {
     tsm_handoff o;
     if (heard_start < 0) heard_start = 0;

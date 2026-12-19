@@ -1,0 +1,61 @@
+{
+  "name": "tasmee",
+  "version": "0.4.8",
+  "description": "Hear a Quran recitation and mark its mistakes word by word, offline in the browser: the Tasmee engine as WebAssembly",
+  "type": "module",
+  "main": "./src/tasmee.js",
+  "types": "./src/tasmee.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/tasmee.d.ts",
+      "default": "./src/tasmee.js"
+    },
+    "./live": {
+      "types": "./src/live.d.ts",
+      "default": "./src/live.js"
+    },
+    "./mic": {
+      "types": "./src/mic.d.ts",
+      "default": "./src/mic.js"
+    },
+    "./resample": {
+      "types": "./src/resample.d.ts",
+      "default": "./src/resample.js"
+    },
+    "./worker": "./src/worker.js",
+    "./mic-worklet": "./src/mic-worklet.js",
+    "./dist/*": "./dist/*"
+  },
+  "files": [
+    "src/*.js",
+    "src/*.d.ts",
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test",
+    "test:c": "node c-tests.mjs",
+    "demo": "node demo/serve.mjs",
+    "prepack": "node build.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false,
+  "keywords": [
+    "quran",
+    "tajweed",
+    "speech",
+    "wasm",
+    "webassembly",
+    "arabic"
+  ],
+  "license": "Unlicense",
+  "homepage": "https://github.com/Golden-Quran/tasmee-engine",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Golden-Quran/tasmee-engine.git",
+    "directory": "web"
+  }
+}

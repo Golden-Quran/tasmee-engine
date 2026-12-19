@@ -1,0 +1,10 @@
+# Text is LF in every checkout, on Windows too: the tests read fixtures and the span table
+# byte for byte.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.tsm binary
+*.onnx binary
+*.wasm binary
+*.png binary
+*.ico binary
+*.jar binary

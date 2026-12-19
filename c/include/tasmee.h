@@ -3,7 +3,9 @@
  *
  *   recognition  16 kHz PCM in, the reciter's phonemes out (tsm_model, tsm_engine);
  *   grading      phonemes against the expected text of an ayah, a verdict per mushaf word
- *                (tsm_table, tsm_session, tsm_lane, tsm_matcher_grade, tsm_locator).
+ *                (tsm_table, tsm_session, tsm_lane, tsm_matcher_grade, tsm_locator);
+ *
+ * and tsm_checker, which joins the two for one passage.
  *
  *     tsm_model *model = tsm_model_load("model.tsm", NULL);
  *     tsm_engine *engine = tsm_engine_new(model);
@@ -20,7 +22,7 @@
  *     tsm_engine_end(engine);                                     // then poll the last final
  *
  * (A real checker grades partials on a copy of the session and keeps only what a final
- * wrote, as TasmeeChecker in the Kotlin and Swift wrappers does.)
+ * wrote, as tsm_checker below does, and TasmeeChecker in the Kotlin and Swift wrappers.)
  *
  * Strings are Unicode code points (tsm_cp), pointer + length, never bytes and never
  * NUL-terminated; tsm_utf8_decode / tsm_utf8_encode convert. Every offset (cuts,
@@ -34,7 +36,9 @@
  *
  * Memory. The grader aborts when malloc fails (ponytail: tsm_xalloc; its largest blocks are
  * one alignment matrix, a few MB at most, and the locator's rows, 4 x 1.2 MB for the whole
- * mushaf). The model and the engine return NULL / false instead.
+ * mushaf), and so does the engine for its own small buffers (the event queue, the text of a
+ * take, twenty seconds of audio). Loading a model and creating an engine return NULL, and
+ * the recognizer running out of memory in the middle of a take is an "engine-crashed" event.
  */
 #ifndef TASMEE_H
 #define TASMEE_H
@@ -47,14 +51,38 @@
 extern "C" {
 #endif
 
-#define TSM_VERSION "0.2.0"
+#define TSM_VERSION "0.4.8"
+
+/*
+ * Linkage. Nothing to define when the sources are compiled into the program or linked as a
+ * static library. For a shared library (c/CMakeLists.txt: TASMEE_BUILD_SHARED) define
+ * TSM_SHARED when building it and when using it, and TSM_BUILD while building it: the public
+ * functions below are then exported and everything else stays inside.
+ */
+#if defined(TSM_SHARED) && defined(_WIN32)
+#if defined(TSM_BUILD)
+#define TSM_API __declspec(dllexport)
+#else
+#define TSM_API __declspec(dllimport)
+#endif
+#elif defined(TSM_SHARED) && (defined(__GNUC__) || defined(__clang__))
+#define TSM_API __attribute__((visibility("default")))
+#else
+#define TSM_API
+#endif
+
+/* TSM_VERSION, as the library that is running was built with. */
+TSM_API const char *tsm_version(void);
+/* The kernels the engine runs on this CPU: "portable", "sse2", "avx2", "avx2-vnni", "neon",
+ * "neon-dotprod" or "simd128". Every one gives the same results; this is for a log line. */
+TSM_API const char *tsm_kernels(void);
 
 typedef uint32_t tsm_cp;
 
 /* ---- tsm_str.c: code-point strings ---------------------------------------------------- */
 
-void *tsm_xalloc(size_t bytes);                 /* malloc or abort; bytes == 0 is fine */
-void *tsm_xrealloc(void *p, size_t bytes);
+TSM_API void *tsm_xalloc(size_t bytes);                 /* malloc or abort; bytes == 0 is fine */
+TSM_API void *tsm_xrealloc(void *p, size_t bytes);
 
 /* A growable string. Zero-initialise ({0}); free with tsm_buf_free. */
 typedef struct {
@@ -62,27 +90,27 @@ typedef struct {
     int n, cap;
 } tsm_buf;
 
-void tsm_buf_free(tsm_buf *b);
-void tsm_buf_push(tsm_buf *b, tsm_cp c);
-void tsm_buf_append(tsm_buf *b, const tsm_cp *s, int n);
-void tsm_buf_set(tsm_buf *b, const tsm_cp *s, int n);        /* s may point into b */
+TSM_API void tsm_buf_free(tsm_buf *b);
+TSM_API void tsm_buf_push(tsm_buf *b, tsm_cp c);
+TSM_API void tsm_buf_append(tsm_buf *b, const tsm_cp *s, int n);
+TSM_API void tsm_buf_set(tsm_buf *b, const tsm_cp *s, int n);        /* s may point into b */
 
-tsm_cp *tsm_cp_dup(const tsm_cp *s, int n);                   /* never NULL */
-bool tsm_cp_eq(const tsm_cp *a, int an, const tsm_cp *b, int bn);
+TSM_API tsm_cp *tsm_cp_dup(const tsm_cp *s, int n);                   /* never NULL */
+TSM_API bool tsm_cp_eq(const tsm_cp *a, int an, const tsm_cp *b, int bn);
 
 /* Appends the code points of UTF-8 text to out; a malformed byte becomes U+FFFD. */
-void tsm_utf8_decode(const char *s, size_t bytes, tsm_buf *out);
+TSM_API void tsm_utf8_decode(const char *s, size_t bytes, tsm_buf *out);
 /* A malloc'd, NUL-terminated UTF-8 copy; *bytes (may be NULL) gets its length. */
-char *tsm_utf8_encode(const tsm_cp *s, int n, size_t *bytes);
+TSM_API char *tsm_utf8_encode(const tsm_cp *s, int n, size_t *bytes);
 
 /*
  * Kotlin's Char.isWhitespace() on the JVM (Character.isWhitespace || isSpaceChar):
  * U+0009..000D, U+001C..001F, U+0020, U+00A0, U+1680, U+2000..200A, U+2028, U+2029,
  * U+202F, U+205F, U+3000.
  */
-bool tsm_is_whitespace(tsm_cp c);
+TSM_API bool tsm_is_whitespace(tsm_cp c);
 /* Appends s without its whitespace. */
-void tsm_strip_whitespace(const tsm_cp *s, int n, tsm_buf *out);
+TSM_API void tsm_strip_whitespace(const tsm_cp *s, int n, tsm_buf *out);
 
 /* ---- tsm_model.c: the recognition model ----------------------------------------------- */
 
@@ -90,14 +118,15 @@ typedef struct tsm_model tsm_model;
 
 /*
  * A model over `bytes` of memory holding a model.tsm (written by tools/convert_model.py).
- * With copy = 0 the memory is used in place and must outlive the model. Everything a kernel
+ * With copy = 0 the memory is used in place, must outlive the model and must start at a
+ * multiple of 4 (malloc, mmap and every platform's byte buffers do). Everything a kernel
  * will index is checked here, so a damaged file fails to load instead of misbehaving later.
  * NULL on any problem; *error, if given, then points at a static description.
  */
-tsm_model *tsm_model_from_memory(const void *data, size_t bytes, int copy, const char **error);
-/* The same from a file, read whole. */
-tsm_model *tsm_model_load(const char *path, const char **error);
-void tsm_model_free(tsm_model *model);
+TSM_API tsm_model *tsm_model_from_memory(const void *data, size_t bytes, int copy, const char **error);
+/* The same from a file, read whole. The path is UTF-8, on Windows too. */
+TSM_API tsm_model *tsm_model_load(const char *path, const char **error);
+TSM_API void tsm_model_free(tsm_model *model);
 
 /* ---- tsm_engine.c: TasmeeEngine without the microphone and the threads ----------------- */
 
@@ -129,45 +158,45 @@ typedef struct {
 /* Whether the reciter stopped on a qalqalah letter with no qalqalah: the voice fades and no
  * release follows the closure. pcm is 16 kHz audio and at the letter's token time in seconds
  * from pcm[0], as tsm_recognizer_times gives it. False where it cannot be told. */
-bool tsm_qalqalah_missing(const float *pcm, size_t n, double at);
+TSM_API bool tsm_qalqalah_missing(const float *pcm, size_t n, double at);
 
 /* The model must outlive the engine. NULL when out of memory. */
-tsm_engine *tsm_engine_new(const tsm_model *model);
-void tsm_engine_free(tsm_engine *engine);
+TSM_API tsm_engine *tsm_engine_new(const tsm_model *model);
+TSM_API void tsm_engine_free(tsm_engine *engine);
 
 /*
  * One chunk of audio. The engine counts its rules in chunks of 100 ms, as a microphone
  * delivers them: feed 1600 samples a call (the last chunk of a file may be shorter).
  * Whatever this leads to waits in the queue for tsm_engine_poll.
  */
-void tsm_engine_feed(tsm_engine *engine, const float *samples, size_t n);
+TSM_API void tsm_engine_feed(tsm_engine *engine, const float *samples, size_t n);
 /* The same from PCM16. */
-void tsm_engine_feed_pcm16(tsm_engine *engine, const int16_t *samples, size_t n);
+TSM_API void tsm_engine_feed_pcm16(tsm_engine *engine, const int16_t *samples, size_t n);
 /* The audio source closed: the open take, if any, is padded, finished and queued as a final. */
-void tsm_engine_end(tsm_engine *engine);
+TSM_API void tsm_engine_end(tsm_engine *engine);
 /*
  * The reciter moved on to the next ayah: what was said up to the latest pause between two
  * consonants becomes a final as soon as such a pause is heard, and the take goes on after it.
  */
-void tsm_engine_reset_ayah(tsm_engine *engine);
+TSM_API void tsm_engine_reset_ayah(tsm_engine *engine);
 /*
  * The next queued event, oldest first; false when there is none. Its text stays valid
  * until the next feed, end or free on this engine.
  */
-bool tsm_engine_poll(tsm_engine *engine, tsm_event *out);
+TSM_API bool tsm_engine_poll(tsm_engine *engine, tsm_event *out);
 
 /* The mic rules as plain decisions (TasmeeStreamingPolicy). */
-int tsm_policy_chunk_samples(int rate);                                   /* 100 ms */
-bool tsm_policy_report_due(int64_t fed, int64_t last_report, int rate);   /* every 5 s */
-bool tsm_policy_mic_looks_silent(float session_peak);                     /* peak < 0.005 */
-bool tsm_policy_silent_long_enough(int64_t fed, int rate);                /* 10 s of it */
+TSM_API int tsm_policy_chunk_samples(int rate);                                   /* 100 ms */
+TSM_API bool tsm_policy_report_due(int64_t fed, int64_t last_report, int rate);   /* every 5 s */
+TSM_API bool tsm_policy_mic_looks_silent(float session_peak);                     /* peak < 0.005 */
+TSM_API bool tsm_policy_silent_long_enough(int64_t fed, int rate);                /* 10 s of it */
 /* max(count, 0) PCM16 samples into out as -1..1. */
-void tsm_policy_pcm16_to_float(const int16_t *in, int count, float *out);
+TSM_API void tsm_policy_pcm16_to_float(const int16_t *in, int count, float *out);
 
 /* ---- tsm_script.c: TasmeeScript -------------------------------------------------------- */
 
 /* The model's tokens (one code point each) appended to out in the span table's script. */
-void tsm_script_convert(const tsm_cp *tokens, int n, tsm_buf *out);
+TSM_API void tsm_script_convert(const tsm_cp *tokens, int n, tsm_buf *out);
 /* How long each token was held: the time from the token before it to the token after it
  * (times as tsm_recognizer_times gives them), in the take's own short syllables: a letter, a
  * short vowel, the next letter when it is not doubled; the median of them all. A shadda or
@@ -177,7 +206,7 @@ void tsm_script_convert(const tsm_cp *tokens, int n, tsm_buf *out);
  * tokens come late), and every token of a take with fewer than TSM_HOLD_MIN_SYLLABLES. */
 #define TSM_HOLD_MIN_SYLLABLES 4
 #define TSM_HOLD_LEAD 4
-void tsm_script_hold(const tsm_cp *tokens, const float *times, int n, float *hold);
+TSM_API void tsm_script_hold(const tsm_cp *tokens, const float *times, int n, float *hold);
 /* tsm_script_convert for a take with its times: a free, muttasil or lazim madd held for less
  * than TSM_HOLD_SHORT is written as a run of three. What the engine's finals are; its partials
  * are tsm_script_convert, since the pace is not known until the take is whole. */
@@ -190,17 +219,17 @@ void tsm_script_hold(const tsm_cp *tokens, const float *times, int n, float *hol
  * TSM_NO_QALQALAH when the audio shows no release after the letter (tsm_qalqalah_missing).
  * No letter and no vowel to the grader either. */
 #define TSM_NO_QALQALAH 0x06E0
-void tsm_script_convert_held(const tsm_cp *tokens, const float *times, int n, tsm_buf *out);
+TSM_API void tsm_script_convert_held(const tsm_cp *tokens, const float *times, int n, tsm_buf *out);
 /* A letter or a hidden nasal: where an ayah-reset cut between two tokens may fall. */
-bool tsm_script_is_consonant(const tsm_cp *token, int n);
+TSM_API bool tsm_script_is_consonant(const tsm_cp *token, int n);
 
 /* ---- tsm_text.c: TasmeePhonemeText ----------------------------------------------------- */
 
 /* Phoneme script as Arabic a reciter can read, appended to out. */
-void tsm_text_readable(const tsm_cp *phonemes, int n, tsm_buf *out);
+TSM_API void tsm_text_readable(const tsm_cp *phonemes, int n, tsm_buf *out);
 /* Whether the last Arabic letter (U+0621..U+064A) of a word's mushaf text is a ta marbuta:
  * what the lane reads from a word's display text (tsm_word.ta_end). */
-bool tsm_text_ends_in_ta_marbuta(const tsm_cp *text, int n);
+TSM_API bool tsm_text_ends_in_ta_marbuta(const tsm_cp *text, int n);
 
 /* ---- tsm_spans.c: TasmeePhonemeSpans --------------------------------------------------- */
 
@@ -221,14 +250,14 @@ typedef bool (*tsm_spans_fn)(void *ctx, int sura, int ayah, tsm_span *out);
 typedef struct tsm_table tsm_table;
 
 /* Parses word_spans.json ({"1:2": {"p": "...", "cuts": [8,17,22,36]}, ...}); NULL if malformed. */
-tsm_table *tsm_table_parse(const char *json, size_t bytes);
-void tsm_table_free(tsm_table *t);
-int tsm_table_size(const tsm_table *t);
-bool tsm_table_get(const tsm_table *t, int sura, int ayah, tsm_span *out);
+TSM_API tsm_table *tsm_table_parse(const char *json, size_t bytes);
+TSM_API void tsm_table_free(tsm_table *t);
+TSM_API int tsm_table_size(const tsm_table *t);
+TSM_API bool tsm_table_get(const tsm_table *t, int sura, int ayah, tsm_span *out);
 /* Row i in (sura, ayah) order. */
-void tsm_table_row(const tsm_table *t, int i, int *sura, int *ayah, tsm_span *out);
+TSM_API void tsm_table_row(const tsm_table *t, int i, int *sura, int *ayah, tsm_span *out);
 /* A tsm_spans_fn over a table: pass the table as ctx. */
-bool tsm_table_spans(void *table, int sura, int ayah, tsm_span *out);
+TSM_API bool tsm_table_spans(void *table, int sura, int ayah, tsm_span *out);
 
 /* ---- tsm_align.c + tsm_matcher.c: TasmeePhonemeMatcher --------------------------------- */
 
@@ -241,7 +270,7 @@ typedef enum {                 /* Kotlin's Grade, in its order */
     TSM_GRADE_PENDING,
 } tsm_grade;
 
-const char *tsm_grade_name(tsm_grade g);        /* "CORRECT", ... */
+TSM_API const char *tsm_grade_name(tsm_grade g);        /* "CORRECT", ... */
 
 /* Why a word is HARAKAT; TSM_REASON_NONE for every other verdict. The first that holds: a
  * wrong short vowel shows in what was heard, the others do not. */
@@ -278,17 +307,17 @@ typedef struct {
 } tsm_ayah_result;
 
 /* Grade heard against one ayah; before = the phonemes said before expected (may be empty). */
-tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const int *cuts, int n_cuts,
+TSM_API tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const int *cuts, int n_cuts,
                                    const tsm_cp *heard, int n_heard, bool complete,
                                    const tsm_cp *before, int n_before);
-void tsm_ayah_result_free(tsm_ayah_result *r);
+TSM_API void tsm_ayah_result_free(tsm_ayah_result *r);
 
-bool tsm_result_anchored(const tsm_ayah_result *r);
-bool tsm_result_anchored_with_remainder(const tsm_ayah_result *r);
-bool tsm_result_strong_anchor(const tsm_ayah_result *r);
-bool tsm_result_finished(const tsm_ayah_result *r);
-bool tsm_result_starts_at_first_word(const tsm_ayah_result *r);
-int tsm_result_judged_words(const tsm_ayah_result *r);
+TSM_API bool tsm_result_anchored(const tsm_ayah_result *r);
+TSM_API bool tsm_result_anchored_with_remainder(const tsm_ayah_result *r);
+TSM_API bool tsm_result_strong_anchor(const tsm_ayah_result *r);
+TSM_API bool tsm_result_finished(const tsm_ayah_result *r);
+TSM_API bool tsm_result_starts_at_first_word(const tsm_ayah_result *r);
+TSM_API int tsm_result_judged_words(const tsm_ayah_result *r);
 
 /* The consonant skeleton of s and, for each kept code point, its index in s. */
 typedef struct {
@@ -297,8 +326,8 @@ typedef struct {
     int n;
 } tsm_skel;
 
-tsm_skel tsm_skeleton(const tsm_cp *s, int n);
-void tsm_skel_free(tsm_skel *k);
+TSM_API tsm_skel tsm_skeleton(const tsm_cp *s, int n);
+TSM_API void tsm_skel_free(tsm_skel *k);
 
 /* ---- tsm_session.c: TrackedSession ----------------------------------------------------- */
 
@@ -337,33 +366,35 @@ typedef struct {
     int ayah_idx, word_idx;
 } tsm_word_ref;
 
-tsm_session *tsm_session_new(void);
+TSM_API tsm_session *tsm_session_new(void);
 /* Appends an ayah of n_words PENDING words and returns its index. The ayahs array may
  * move: read s->ayahs again after this call. */
-int tsm_session_add_ayah(tsm_session *s, int number, int n_words);
+TSM_API int tsm_session_add_ayah(tsm_session *s, int number, int n_words);
 /* TrackedSession.ayahs: ayat from..to of sura, one word per cut of the table row (an ayah
- * without a row is left out), cursor on the very first word. */
-tsm_session *tsm_session_of(tsm_spans_fn spans, void *ctx, int sura, int from_ayah, int to_ayah);
-tsm_session *tsm_session_copy(const tsm_session *s);
-void tsm_session_free(tsm_session *s);
-void tsm_word_set_spoken(tsm_word *w, const tsm_cp *spoken, int n);
+ * without a row is left out), cursor on the very first word. Numbers outside
+ * 1..TSM_LONGEST_SURA are not looked up. */
+#define TSM_LONGEST_SURA 286
+TSM_API tsm_session *tsm_session_of(tsm_spans_fn spans, void *ctx, int sura, int from_ayah, int to_ayah);
+TSM_API tsm_session *tsm_session_copy(const tsm_session *s);
+TSM_API void tsm_session_free(tsm_session *s);
+TSM_API void tsm_word_set_spoken(tsm_word *w, const tsm_cp *spoken, int n);
 
-int tsm_ayah_cursor_index(const tsm_ayah *a);          /* first CURRENT word, or -1 */
-int tsm_ayah_first_unjudged_index(const tsm_ayah *a);  /* first PENDING or CURRENT, or -1 */
+TSM_API int tsm_ayah_cursor_index(const tsm_ayah *a);          /* first CURRENT word, or -1 */
+TSM_API int tsm_ayah_first_unjudged_index(const tsm_ayah *a);  /* first PENDING or CURRENT, or -1 */
 
-bool tsm_session_all_complete(const tsm_session *s);
-int tsm_session_first_incomplete_index(const tsm_session *s);       /* or -1 */
-bool tsm_session_find_cursor(const tsm_session *s, tsm_word_ref *out);
-int tsm_session_current_ayah_index(const tsm_session *s);
-void tsm_session_mark(tsm_session *s, tsm_word_ref ref, const tsm_cp *spoken, int n, tsm_word_status status);
-void tsm_session_exclude(tsm_session *s, tsm_word_ref ref);
-void tsm_session_advance_cursor_after(tsm_session *s, tsm_word_ref ref);
-void tsm_session_seed_cursor(tsm_session *s, int ayah_idx);
-void tsm_session_complete_crossed_ayahs(tsm_session *s, int from_ayah, int to_ayah);
+TSM_API bool tsm_session_all_complete(const tsm_session *s);
+TSM_API int tsm_session_first_incomplete_index(const tsm_session *s);       /* or -1 */
+TSM_API bool tsm_session_find_cursor(const tsm_session *s, tsm_word_ref *out);
+TSM_API int tsm_session_current_ayah_index(const tsm_session *s);
+TSM_API void tsm_session_mark(tsm_session *s, tsm_word_ref ref, const tsm_cp *spoken, int n, tsm_word_status status);
+TSM_API void tsm_session_exclude(tsm_session *s, tsm_word_ref ref);
+TSM_API void tsm_session_advance_cursor_after(tsm_session *s, tsm_word_ref ref);
+TSM_API void tsm_session_seed_cursor(tsm_session *s, int ayah_idx);
+TSM_API void tsm_session_complete_crossed_ayahs(tsm_session *s, int from_ayah, int to_ayah);
 /* These three write up to span (window: span + 1) refs to out and return how many. */
-int tsm_session_refs_before(const tsm_session *s, tsm_word_ref cursor, int span, tsm_word_ref *out);
-int tsm_session_refs_after(const tsm_session *s, tsm_word_ref ref, int span, tsm_word_ref *out);
-int tsm_session_window(const tsm_session *s, tsm_word_ref ref, int span, tsm_word_ref *out);
+TSM_API int tsm_session_refs_before(const tsm_session *s, tsm_word_ref cursor, int span, tsm_word_ref *out);
+TSM_API int tsm_session_refs_after(const tsm_session *s, tsm_word_ref ref, int span, tsm_word_ref *out);
+TSM_API int tsm_session_window(const tsm_session *s, tsm_word_ref ref, int span, tsm_word_ref *out);
 
 /* ---- tsm_lane.c: TasmeePhonemeLane ----------------------------------------------------- */
 
@@ -378,25 +409,25 @@ typedef struct tsm_lane tsm_lane;
 /* level 0 = debug (Tasmee.debugLogging lines, tag "Tasmee"), 1 = warning. line is UTF-8. */
 typedef void (*tsm_log_fn)(void *ctx, int level, const char *line);
 
-tsm_lane *tsm_lane_new(tsm_spans_fn spans, void *spans_ctx);
-void tsm_lane_free(tsm_lane *lane);
+TSM_API tsm_lane *tsm_lane_new(tsm_spans_fn spans, void *spans_ctx);
+TSM_API void tsm_lane_free(tsm_lane *lane);
 /* Whether the lane grades at all; NULL (the default) means always. */
-void tsm_lane_set_available(tsm_lane *lane, bool (*available)(void *ctx), void *ctx);
+TSM_API void tsm_lane_set_available(tsm_lane *lane, bool (*available)(void *ctx), void *ctx);
 /* Warnings always go to log; the debug lines only while debug is true. NULL turns both off. */
-void tsm_lane_set_log(tsm_lane *lane, tsm_log_fn log, void *ctx, bool debug);
+TSM_API void tsm_lane_set_log(tsm_lane *lane, tsm_log_fn log, void *ctx, bool debug);
 /* The mic stopped, or a new session began: nothing heard before carries over. */
-void tsm_lane_reset(tsm_lane *lane);
-tsm_outcome tsm_lane_judge(tsm_lane *lane, tsm_session *session, int sura, const tsm_cp *full_text, int n,
+TSM_API void tsm_lane_reset(tsm_lane *lane);
+TSM_API tsm_outcome tsm_lane_judge(tsm_lane *lane, tsm_session *session, int sura, const tsm_cp *full_text, int n,
                            bool is_final, bool judge_tail);
 /* What the last final could not settle and the next segment will lead with. A wrapper that
  * keeps no lane between calls carries it across with these two. */
-const tsm_cp *tsm_lane_carry(const tsm_lane *lane, int *n);
-void tsm_lane_set_carry(tsm_lane *lane, const tsm_cp *carry, int n);
+TSM_API const tsm_cp *tsm_lane_carry(const tsm_lane *lane, int *n);
+TSM_API void tsm_lane_set_carry(tsm_lane *lane, const tsm_cp *carry, int n);
 /* What the last partial of the take showed, which the next partial may not take back (a
  * partial that marks a word shown as read is UNCHANGED, and the session it was given is
  * then not to be shown). Opaque numbers, for the same kind of wrapper. */
-const int *tsm_lane_shown(const tsm_lane *lane, int *n);
-void tsm_lane_set_shown(tsm_lane *lane, const int *shown, int n);
+TSM_API const int *tsm_lane_shown(const tsm_lane *lane, int *n);
+TSM_API void tsm_lane_set_shown(tsm_lane *lane, const int *shown, int n);
 
 /* ---- tsm_locator.c: TasmeeAyahLocator, and the text side of TasmeeAutoDetector --------- */
 
@@ -411,11 +442,11 @@ typedef struct {
 typedef struct tsm_locator tsm_locator;
 
 /* Rows in mushaf order; copied. */
-tsm_locator *tsm_locator_new(const tsm_locator_row *rows, int n);
+TSM_API tsm_locator *tsm_locator_new(const tsm_locator_row *rows, int n);
 /* TasmeeAyahLocator.get: suras 1..114, each from ayah 1 up to the first one missing. */
-tsm_locator *tsm_locator_from_table(const tsm_table *t);
-void tsm_locator_free(tsm_locator *loc);
-int tsm_locator_size(const tsm_locator *loc);   /* skeleton length of the whole mushaf */
+TSM_API tsm_locator *tsm_locator_from_table(const tsm_table *t);
+TSM_API void tsm_locator_free(tsm_locator *loc);
+TSM_API int tsm_locator_size(const tsm_locator *loc);   /* skeleton length of the whole mushaf */
 
 typedef enum {
     TSM_LOCATE_FOUND,
@@ -432,23 +463,23 @@ typedef struct {
 } tsm_locate_result;
 
 /* Search with everything heard so far (whitespace ignored). Run it off the main thread. */
-tsm_locate_result tsm_locator_locate(tsm_locator *loc, const tsm_cp *heard, int n);
+TSM_API tsm_locate_result tsm_locator_locate(tsm_locator *loc, const tsm_cp *heard, int n);
 
 /* أعوذ بالله من الشيطان الرجيم in the phoneme script. */
-extern const tsm_cp TSM_ISTIADHA[];
-extern const int TSM_ISTIADHA_LEN;
+TSM_API extern const tsm_cp TSM_ISTIADHA[];
+TSM_API extern const int TSM_ISTIADHA_LEN;
 
 /* What TasmeeAutoDetector has heard: all closed segments plus the open one. Zero-initialise. */
 typedef struct {
     tsm_buf closed, open;
 } tsm_heard;
 
-void tsm_heard_free(tsm_heard *h);
-void tsm_heard_reset(tsm_heard *h);
-void tsm_heard_partial(tsm_heard *h, const tsm_cp *text, int n);
-void tsm_heard_final(tsm_heard *h, const tsm_cp *text, int n);
+TSM_API void tsm_heard_free(tsm_heard *h);
+TSM_API void tsm_heard_reset(tsm_heard *h);
+TSM_API void tsm_heard_partial(tsm_heard *h, const tsm_cp *text, int n);
+TSM_API void tsm_heard_final(tsm_heard *h, const tsm_cp *text, int n);
 /* closed + open, appended to out. */
-void tsm_heard_text(const tsm_heard *h, tsm_buf *out);
+TSM_API void tsm_heard_text(const tsm_heard *h, tsm_buf *out);
 
 /* What a session started from a detection is handed. Pointers are into the tsm_heard. */
 typedef struct {
@@ -459,7 +490,59 @@ typedef struct {
     int drop_prefix;           /* leading code points of partial that came before the recitation */
 } tsm_handoff;
 
-tsm_handoff tsm_heard_handoff(const tsm_heard *h, int heard_start);
+TSM_API tsm_handoff tsm_heard_handoff(const tsm_heard *h, int heard_start);
+
+/* ---- tsm_checker.c: TasmeeChecker without the microphone and the timer ------------------ */
+
+/*
+ * The whole checker for one passage: an engine listening, a lane grading and what joins them
+ * (a hypothesis is graded on a copy of the session and only a final is kept, a partial that
+ * stays unchanged for 0.4 s of audio has its tail judged, the take is cut where the reciter
+ * moves on to the next ayah, and the session completes on the final of its last take). Passive
+ * like the engine: one thread feeds it and reads the session after each call.
+ *
+ *     tsm_checker *c = tsm_checker_new(model, table, 1, 1, 7);
+ *     while (more audio && !tsm_checker_done(c))
+ *         if (tsm_checker_feed(c, pcm, n)) show(tsm_checker_session(c));
+ *     tsm_checker_end(c);
+ */
+typedef struct tsm_checker tsm_checker;
+
+/* Ayat first..last of sura; last <= 0 means up to the end of the sura. The model and the table
+ * must outlive the checker. model may be NULL for a checker that only hears text
+ * (tsm_checker_hear). NULL when the table has none of the ayat. */
+TSM_API tsm_checker *tsm_checker_new(const tsm_model *model, const tsm_table *table, int sura, int first, int last);
+TSM_API void tsm_checker_free(tsm_checker *c);
+/* The mushaf text of an ayah's last word, before any audio: the grader reads it only to know
+ * that the word ends in a ta marbuta, which is stopped on with a ha. Optional. */
+TSM_API void tsm_checker_set_last_word(tsm_checker *c, int ayah_idx, const tsm_cp *mushaf_text, int n);
+
+/* Audio as it arrives, any amount (16 kHz mono; the engine is given it 100 ms at a time). Each
+ * of these four returns whether the session changed. A whole recording needs a second of
+ * silence fed first: one cut right at the first sound gives the voice gate no room noise to
+ * measure, as a microphone always does. */
+TSM_API bool tsm_checker_feed(tsm_checker *c, const float *samples, size_t n);
+TSM_API bool tsm_checker_feed_pcm16(tsm_checker *c, const int16_t *samples, size_t n);
+/* The audio is over: the open take is finished and judged. Audio fed after this is a new
+ * microphone session going on with the same passage (the apps' stop() and start()). */
+TSM_API bool tsm_checker_end(tsm_checker *c);
+/* A transcript in the phoneme script (a partial or a final) in place of audio. */
+TSM_API bool tsm_checker_hear(tsm_checker *c, const tsm_cp *phonemes, int n, bool final);
+
+/* The session as it stands; valid until the next call that feeds, ends, hears or frees. */
+TSM_API const tsm_session *tsm_checker_session(const tsm_checker *c);
+/* Every ayah is complete: nothing fed after this is heard. */
+TSM_API bool tsm_checker_done(const tsm_checker *c);
+TSM_API int tsm_checker_sura(const tsm_checker *c);
+/* The index, in the session, of the ayah the reciter is on. */
+TSM_API int tsm_checker_current_ayah(const tsm_checker *c);
+/* NULL, "mic-silent" (ten seconds of near-silence from the start: a capture problem) or
+ * "engine-crashed" (out of memory: the checker hears nothing more). */
+TSM_API const char *tsm_checker_error(const tsm_checker *c);
+/* The latest level 0..1 and, in *speech (may be NULL), whether the gate hears a voice. */
+TSM_API float tsm_checker_level(const tsm_checker *c, bool *speech);
+/* A word as the span table writes it, readable Arabic; NULL and 0 outside the session. */
+TSM_API const tsm_cp *tsm_checker_expected(const tsm_checker *c, int ayah_idx, int word_idx, int *n);
 
 #ifdef __cplusplus
 }

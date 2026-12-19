@@ -6,6 +6,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
 #define TSM_MAGIC 0x314D5354u /* 'TSM1' */
 #define TSM_FILE_VERSION 1u
 #define HEADER_WORDS 64
@@ -49,7 +54,13 @@ const char *tsm_op_name(int opcode) { return opcode >= 0 && opcode < TSM_OP_COUN
 
 /* --- shapes ---------------------------------------------------------------------------- */
 
+/* At most 2^31 - 1 (check_tensor), so it fits a size_t everywhere; a product of two of these
+ * does not where size_t has 32 bits (32-bit ARM, WebAssembly), and the checks below that
+ * multiply do it in 64. */
 static size_t numel(const tsm_tensor *t) { return (size_t)t->dims[0] * t->dims[1] * t->dims[2] * t->dims[3]; }
+
+/* The most floats a convolution may ask of the scratch block: 1 GB of them. */
+#define SCRATCH_FLOATS_MAX ((uint64_t)1 << 28)
 
 /* The shape with leading ones, as broadcasting and transposes line dimensions up. */
 static void right4(const tsm_tensor *t, int d[4]) {
@@ -130,8 +141,9 @@ static int check_op(tsm_model *m, const tsm_op *op, const char **error) {
         if (group == 1) {
             /* Room for the kernel's packing, and for im2col unless the conv is pointwise. */
             const int pointwise = kh == 1 && kw == 1 && sh == 1 && sw == 1 && !ia[5] && !ia[6];
-            const size_t need = (size_t)xc * kh * kw * (TSM_GEMM_COLS + (pointwise ? 0 : (size_t)oh * ow));
-            if (need > m->scratch_floats) m->scratch_floats = need;
+            const uint64_t need = (uint64_t)xc * (uint64_t)kh * (uint64_t)kw * (TSM_GEMM_COLS + (pointwise ? 0 : (uint64_t)oh * (uint64_t)ow));
+            if (need > SCRATCH_FLOATS_MAX) FAIL("conv: too large");
+            if (need > m->scratch_floats) m->scratch_floats = (size_t)need;
         }
         break;
     }
@@ -169,7 +181,7 @@ static int check_op(tsm_model *m, const tsm_op *op, const char **error) {
         if (!F32(x) || !out_f32 || !same_shape(x, out)) FAIL("unary op");
         break;
     case TSM_OP_REDUCE_MEAN: case TSM_OP_REDUCE_SUM:
-        if (!F32(x) || !out_f32 || ia[0] < 0 || ia[0] >= x->ndim || numel(out) * (size_t)x->dims[ia[0]] != numel(x)) FAIL("reduce");
+        if (!F32(x) || !out_f32 || ia[0] < 0 || ia[0] >= x->ndim || (uint64_t)numel(out) * (uint64_t)x->dims[ia[0]] != numel(x)) FAIL("reduce");
         break;
     case TSM_OP_GATHER_ELEMENTS: {
         if (!F32(x) || !out_f32 || !CONST_OF(y, TSM_I32) || x->ndim != 2 || y->ndim != 2 || !same_shape(y, out) || y->dims[0] != x->dims[0]) FAIL("gather");
@@ -203,7 +215,7 @@ static int check_op(tsm_model *m, const tsm_op *op, const char **error) {
         if (!F32(x) || !out_f32 || !broadcasts_to(x, out)) FAIL("expand");
         break;
     case TSM_OP_MASKFILL:
-        if (!F32(x) || !out_f32 || !same_shape(x, out) || !CONST_OF(y, TSM_U8) || numel(y) != numel(x) * m->mask_rows) FAIL("maskfill");
+        if (!F32(x) || !out_f32 || !same_shape(x, out) || !CONST_OF(y, TSM_U8) || numel(y) != (uint64_t)numel(x) * m->mask_rows) FAIL("maskfill");
         break;
     default:
         FAIL("unknown op");
@@ -249,8 +261,8 @@ static int parse(tsm_model *m, const uint8_t *file, size_t bytes, const char **e
     }
     if (m->input >= m->n_tensors || m->output >= m->n_tensors) FAIL("bad header");
     const tsm_tensor *in = &m->tensors[m->input], *out = &m->tensors[m->output];
-    if (in->kind != TSM_KIND_ARENA || in->dtype != TSM_F32 || numel(in) != (size_t)m->chunk_frames * m->feature_dim) FAIL("bad input tensor");
-    if (out->kind != TSM_KIND_ARENA || out->dtype != TSM_F32 || numel(out) != (size_t)m->out_frames * m->vocab) FAIL("bad output tensor");
+    if (in->kind != TSM_KIND_ARENA || in->dtype != TSM_F32 || numel(in) != (uint64_t)m->chunk_frames * m->feature_dim) FAIL("bad input tensor");
+    if (out->kind != TSM_KIND_ARENA || out->dtype != TSM_F32 || numel(out) != (uint64_t)m->out_frames * m->vocab) FAIL("bad output tensor");
     if (!m->chunk_shift || m->chunk_shift > m->chunk_frames || !m->out_frames) FAIL("bad header");
 
     m->tokens = (const char **)calloc(m->vocab, sizeof(char *));
@@ -282,11 +294,22 @@ tsm_model *tsm_model_from_memory(const void *data, size_t bytes, int copy, const
     return m;
 }
 
+/* fopen for reading bytes. On Windows the path is UTF-8, as it is everywhere else: fopen
+ * there reads it in the process's code page and cannot open a path outside it. */
+static FILE *open_file(const char *path) {
+#if defined(_WIN32)
+    wchar_t wide[1024];
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, (int)(sizeof wide / sizeof wide[0])) > 0)
+        return _wfopen(wide, L"rb");
+#endif
+    return fopen(path, "rb");
+}
+
 tsm_model *tsm_model_load(const char *path, const char **error) {
     const char *ignored;
     if (!error) error = &ignored;
     *error = "cannot read the model file";
-    FILE *f = fopen(path, "rb");
+    FILE *f = path ? open_file(path) : NULL;
     if (!f) return NULL;
     tsm_model *m = NULL;
     void *buf = NULL;
@@ -301,6 +324,9 @@ tsm_model *tsm_model_load(const char *path, const char **error) {
     if (!m) free(buf);
     return m;
 }
+
+const char *tsm_version(void) { return TSM_VERSION; }
+const char *tsm_kernels(void) { return tsm_k_simd_name(tsm_k_simd_best()); }
 
 void tsm_model_free(tsm_model *m) {
     if (!m) return;
@@ -342,7 +368,7 @@ tsm_state *tsm_state_new(const tsm_model *m) {
     if (!s->arena || !s->state || !s->qscale || !s->qzero || !s->scratch) { tsm_state_free(s); return NULL; }
     memset(s->arena, 0, m->arena_bytes);
     memset(s->state, 0, m->state_bytes);
-    s->simd = 2;
+    s->simd = tsm_k_simd_pick(TSM_SIMD_BEST);    /* the CPU is asked here, once */
     return s;
 }
 
@@ -362,7 +388,7 @@ void tsm_state_free(tsm_state *s) {
 }
 
 void tsm_state_set_chunk(tsm_state *s, int chunk) { s->chunk = (uint32_t)chunk; }
-void tsm_state_set_simd(tsm_state *s, int level) { s->simd = level; }
+void tsm_state_set_simd(tsm_state *s, int level) { s->simd = tsm_k_simd_pick(level); }
 float *tsm_state_qscale(tsm_state *s, int id) { return &s->qscale[id]; }
 int32_t *tsm_state_qzero(tsm_state *s, int id) { return &s->qzero[id]; }
 
@@ -395,7 +421,7 @@ static void run_op(const tsm_model *m, tsm_state *s, const tsm_op *op) {
         const int four = x->ndim == 4;
         tsm_k_conv(xf, x->dims[1], four ? x->dims[2] : 1, four ? x->dims[3] : x->dims[2], (const float *)in[1], (const float *)in[2],
                    to->dims[1], ia[0], ia[1], ia[2], ia[3], ia[4], ia[5], ia[6],
-                   four ? to->dims[2] : 1, four ? to->dims[3] : to->dims[2], out, s->scratch);
+                   four ? to->dims[2] : 1, four ? to->dims[3] : to->dims[2], out, s->scratch, s->simd);
         break;
     }
     case TSM_OP_DQL:
@@ -411,7 +437,7 @@ static void run_op(const tsm_model *m, tsm_state *s, const tsm_op *op) {
         const int r = x->ndim, rows = x->dims[r - 2], k = x->dims[r - 1], cols = to->dims[r - 1];
         const size_t batch = numel(x) / ((size_t)rows * k);
         const float *b = (const float *)in[1];
-        for (size_t i = 0; i < batch; i++) tsm_k_matmul(xf + i * rows * k, b + i * k * cols, rows, k, cols, out + i * rows * cols);
+        for (size_t i = 0; i < batch; i++) tsm_k_matmul(xf + i * rows * k, b + i * k * cols, rows, k, cols, out + i * rows * cols, s->simd);
         break;
     }
     case TSM_OP_ADD: case TSM_OP_SUB: case TSM_OP_MUL: {
@@ -423,8 +449,8 @@ static void run_op(const tsm_model *m, tsm_state *s, const tsm_op *op) {
     case TSM_OP_POW:
         if (op->fa[0] == 2.0f) tsm_k_square(xf, n, out); else tsm_k_rsqrt(xf, n, out);
         break;
-    case TSM_OP_SWOOSH_A: tsm_k_swoosh_a(xf, n, op->fa[0], op->fa[1], op->fa[2], out); break;
-    case TSM_OP_SWOOSH_B: tsm_k_swoosh_b(xf, n, op->fa[0], op->fa[1], op->fa[2], out); break;
+    case TSM_OP_SWOOSH_A: tsm_k_swoosh_a(xf, n, op->fa[0], op->fa[1], op->fa[2], out, s->simd); break;
+    case TSM_OP_SWOOSH_B: tsm_k_swoosh_b(xf, n, op->fa[0], op->fa[1], op->fa[2], out, s->simd); break;
     case TSM_OP_SIGMOID: tsm_k_sigmoid(xf, n, out); break;
     case TSM_OP_TANH: tsm_k_tanh(xf, n, out); break;
     case TSM_OP_SOFTMAX: tsm_k_softmax(xf, n / (size_t)last_dim(x), last_dim(x), out); break;

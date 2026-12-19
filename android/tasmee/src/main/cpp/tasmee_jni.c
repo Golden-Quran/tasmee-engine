@@ -410,7 +410,7 @@ JNI(jboolean, policySilentLongEnough)(JNIEnv *env, jclass cls, jlong fed, jint r
 
 JNI(void, policyPcm16ToFloat)(JNIEnv *env, jclass cls, jshortArray shorts, jint count, jfloatArray out) {
     (void)cls;
-    if (count <= 0) return;
+    if (count <= 0 || count > (*env)->GetArrayLength(env, shorts) || count > (*env)->GetArrayLength(env, out)) return;
     jshort *in = (*env)->GetPrimitiveArrayCritical(env, shorts, NULL);
     jfloat *o = in ? (*env)->GetPrimitiveArrayCritical(env, out, NULL) : NULL;
     if (o) tsm_policy_pcm16_to_float(in, count, o);
@@ -427,11 +427,14 @@ static jlong model_handle(JNIEnv *env, tsm_model *m, const char *error) {
 
 JNI(jlong, modelLoadPath)(JNIEnv *env, jclass cls, jstring path) {
     (void)cls;
-    const char *p = (*env)->GetStringUTFChars(env, path, NULL);
-    if (!p) return 0;
+    /* Not GetStringUTFChars: that is modified UTF-8, which no file system reads past the BMP. */
+    tsm_buf cps = {0};
+    to_cps(env, path, &cps);
+    char *p = tsm_utf8_encode(cps.p, cps.n, NULL);
+    tsm_buf_free(&cps);
     const char *error = NULL;
     tsm_model *m = tsm_model_load(p, &error);
-    (*env)->ReleaseStringUTFChars(env, path, p);
+    free(p);
     return model_handle(env, m, error);
 }
 

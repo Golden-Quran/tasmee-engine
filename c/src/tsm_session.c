@@ -29,6 +29,9 @@ int tsm_session_add_ayah(tsm_session *s, int number, int n_words) {
 
 tsm_session *tsm_session_of(tsm_spans_fn spans, void *ctx, int sura, int from_ayah, int to_ayah) {
     tsm_session *s = tsm_session_new();
+    /* No sura is longer than al-Baqara: a caller's `to` of a billion is not a billion lookups. */
+    if (from_ayah < 1) from_ayah = 1;
+    if (to_ayah > TSM_LONGEST_SURA) to_ayah = TSM_LONGEST_SURA;
     for (int a = from_ayah; a <= to_ayah; a++) {
         tsm_span span;
         if (spans(ctx, sura, a, &span)) tsm_session_add_ayah(s, a, span.n_cuts);

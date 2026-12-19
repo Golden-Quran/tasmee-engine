@@ -91,7 +91,7 @@ void tsm_skel_free(tsm_skel *k) {
 
 const char *tsm_grade_name(tsm_grade g) {
     static const char *const NAMES[] = {"CORRECT", "HARAKAT", "MADD", "WRONG", "SKIPPED", "PENDING"};
-    return NAMES[g];
+    return (unsigned)g < sizeof NAMES / sizeof NAMES[0] ? NAMES[g] : "?";
 }
 
 /* ---- AyahResult's derived values -------------------------------------------------------- */
@@ -308,14 +308,20 @@ static tsm_cp *reduce_repeats(const tsm_skel *e, const tsm_cp *heard, int n_hear
     if (n_before > 0) {
         tsm_skel bk = tsm_skeleton(before, n_before);
         int best_p = 0;
+        int *from_p = NULL;            /* align_cost(e, ck.s + p, ck.n - p) for every p, once one is asked for */
         for (int p = REPEAT_MIN; p <= imin(REPEAT_MAX, ck.n - REPEAT_MIN); p++) {
             if (tsm_substring_cost(ck.s, p, bk.s, bk.n) > (int)(p * TANDEM_SLACK)) continue;
-            int c = align_cost(e, ck.s + p, ck.n - p);
+            if (!from_p) {
+                from_p = tsm_xalloc(((size_t)ck.n + 1) * sizeof(int));
+                tsm_prefix_costs_from(e->s, e->n, ck.s, ck.n, from_p);
+            }
+            int c = from_p[p];
             if (c < cost) {
                 cost = c;
                 best_p = p;
             }
         }
+        free(from_p);
         if (best_p > 0) {
             repeated += best_p;
             int from = ck.idx[best_p];

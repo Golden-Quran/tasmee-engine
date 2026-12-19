@@ -3,9 +3,14 @@
  * a product and a sum fuse (tsm_madd in tsm_math.h), so a given input gives the same bits on
  * every CPU of a family. Loops are written so the compiler can vectorize them without
  * reordering: each output element is its own chain of sums, and the vector runs across
- * elements. The integer product has hand-written SIMD (qmatmul_dotprod, qmatmul_neon): it is
- * exact either way. On 32-bit ARM, where compilers leave float loops scalar, the hot float
- * loops have NEON copies too (TSM_NEON32), step for step.
+ * elements. The integer product has hand-written SIMD (qmatmul_dotprod, qmatmul_neon, and
+ * tsm_kernels_vq.h on x86-64 and WebAssembly): it is exact either way. On 32-bit ARM, where
+ * compilers leave float loops scalar, the hot float loops have NEON copies too (TSM_NEON32),
+ * step for step; on x86-64 and WebAssembly they come from tsm_kernels_vf.h, step for step
+ * again, because GCC and MSVC leave the Swoosh loops scalar and no compiler uses AVX2 unasked.
+ *
+ * Which kernels run is a level (tsm_kernels.h): 0 is the plain C below, and every level gives
+ * the bits of level 0.
  */
 #include "tsm_kernels.h"
 #include "tsm_math.h"
@@ -46,6 +51,308 @@ static void gemm4_neon32(const float *pack, int rows, const float *w0, const flo
 }
 #endif
 
+/* --- x86-64 and WebAssembly: the hot loops by hand -------------------------------------- */
+
+#if defined(__x86_64__) || defined(_M_X64)
+#define TSM_X86 1
+#include <immintrin.h>
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <intrin.h>
+#define TSM_TARGET(features)                /* MSVC compiles any intrinsic anywhere */
+#else
+#include <cpuid.h>
+#define TSM_TARGET(features) __attribute__((target(features)))
+#endif
+/* The VNNI intrinsics are younger than the rest: GCC 11, clang 12, Visual Studio 2022. */
+#if (defined(__clang__) && !defined(__apple_build_version__) && __clang_major__ >= 12) || \
+    (!defined(__clang__) && defined(__GNUC__) && __GNUC__ >= 11) || (!defined(__clang__) && defined(_MSC_VER) && _MSC_VER >= 1930)
+#define TSM_X86_VNNI 1
+#endif
+
+/* What tsm_k_qmatmul is handed above level 2: which of the two spellings of VNNI the CPU has. */
+enum { X86_VNNI512 = 3, X86_AVXVNNI = 4 };
+
+static void x86_cpuid(uint32_t leaf, uint32_t sub, uint32_t r[4]) {
+#if defined(_MSC_VER) && !defined(__clang__)
+    int out[4];
+    __cpuidex(out, (int)leaf, (int)sub);
+    for (int i = 0; i < 4; i++) r[i] = (uint32_t)out[i];
+#else
+    __cpuid_count(leaf, sub, r[0], r[1], r[2], r[3]);
+#endif
+}
+
+/* XCR0: which registers the operating system saves. */
+static uint64_t x86_xcr0(void) {
+#if defined(_MSC_VER) && !defined(__clang__)
+    return _xgetbv(0);
+#else
+    uint32_t lo, hi;
+    __asm__ volatile(".byte 0x0f, 0x01, 0xd0" : "=a"(lo), "=d"(hi) : "c"(0));       /* xgetbv */
+    return ((uint64_t)hi << 32) | lo;
+#endif
+}
+
+/* 1 = SSE2 (every x86-64), 2 = AVX2, X86_VNNI512 or X86_AVXVNNI = AVX2 with VNNI. */
+static int x86_pick(void) {
+    uint32_t r[4];
+    x86_cpuid(0, 0, r);
+    const uint32_t leaves = r[0];
+    x86_cpuid(1, 0, r);
+    if (leaves < 7 || (r[2] & (3u << 27)) != (3u << 27)) return 1;                   /* OSXSAVE, AVX */
+    const uint64_t xcr0 = x86_xcr0();
+    if ((xcr0 & 6) != 6) return 1;                                                   /* xmm and ymm saved */
+    x86_cpuid(7, 0, r);
+    if (!(r[1] & (1u << 5))) return 1;                                               /* AVX2 */
+#if TSM_X86_VNNI
+    const uint32_t avx512_vl = r[1] & (1u << 16) ? r[1] & (1u << 31) : 0, avx512_vnni = r[2] & (1u << 11);
+    const uint32_t subleaves = r[0];
+    if (subleaves >= 1) {
+        x86_cpuid(7, 1, r);
+        if (r[0] & (1u << 4)) return X86_AVXVNNI;
+    }
+    if (avx512_vl && avx512_vnni && (xcr0 & 0xe6) == 0xe6) return X86_VNNI512;       /* opmask and zmm saved */
+#endif
+    return 2;
+}
+
+static inline int32_t hsum_sse2(__m128i a) {
+    a = _mm_add_epi32(a, _mm_shuffle_epi32(a, 0x4e));
+    a = _mm_add_epi32(a, _mm_shuffle_epi32(a, 0xb1));
+    return _mm_cvtsi128_si32(a);
+}
+
+TSM_TARGET("avx2") static inline int32_t hsum_avx2(__m256i a) {
+    return hsum_sse2(_mm_add_epi32(_mm256_castsi256_si128(a), _mm256_extracti128_si256(a, 1)));
+}
+
+/* Lane t is the sum of a_t's lanes. */
+static inline __m128i hsum4_sse2(__m128i a0, __m128i a1, __m128i a2, __m128i a3) {
+    const __m128i u0 = _mm_add_epi32(_mm_unpacklo_epi32(a0, a1), _mm_unpackhi_epi32(a0, a1));
+    const __m128i u1 = _mm_add_epi32(_mm_unpacklo_epi32(a2, a3), _mm_unpackhi_epi32(a2, a3));
+    return _mm_add_epi32(_mm_unpacklo_epi64(u0, u1), _mm_unpackhi_epi64(u0, u1));
+}
+
+TSM_TARGET("avx2") static inline __m128i hsum4_avx2(__m256i a0, __m256i a1, __m256i a2, __m256i a3) {
+    const __m256i s = _mm256_hadd_epi32(_mm256_hadd_epi32(a0, a1), _mm256_hadd_epi32(a2, a3));
+    return _mm_add_epi32(_mm256_castsi256_si128(s), _mm256_extracti128_si256(s, 1));
+}
+
+/* tsm_k_qmatmul's last steps for four outputs: one subtract, one conversion, one multiply and
+ * one add an element, as the plain loop has them. */
+static inline void qfinish4_x86(__m128i sum, const int32_t *fix, float scale, const float *bias, float *out) {
+    __m128 v = _mm_mul_ps(_mm_cvtepi32_ps(_mm_sub_epi32(sum, _mm_loadu_si128((const __m128i *)fix))), _mm_set1_ps(scale));
+    if (bias) v = _mm_add_ps(_mm_loadu_ps(bias), v);
+    _mm_storeu_ps(out, v);
+}
+
+#define VEC_SUFFIX _sse2
+#define VEC_TARGET
+#define VW 4
+#define VF __m128
+#define VI __m128i
+#define VF_SET1(x) _mm_set1_ps(x)
+#define VF_LOAD(p) _mm_loadu_ps(p)
+#define VF_STORE(p, v) _mm_storeu_ps(p, v)
+#define VF_ADD(a, b) _mm_add_ps(a, b)
+#define VF_SUB(a, b) _mm_sub_ps(a, b)
+#define VF_MUL(a, b) _mm_mul_ps(a, b)
+#define VF_MINC(c, x) _mm_min_ps(c, x)      /* minps and maxps give their second operand for a NaN */
+#define VF_MAXC(c, x) _mm_max_ps(c, x)
+#define VF_LT(a, b) _mm_cmplt_ps(a, b)
+#define VF_GT(a, b) _mm_cmpgt_ps(a, b)
+#define VF_EQ(a, b) _mm_cmpeq_ps(a, b)
+#define VF_AND(a, b) _mm_and_ps(a, b)
+#define VF_SEL(m, a, b) _mm_or_ps(_mm_and_ps(m, a), _mm_andnot_ps(m, b))
+#define VF_NEG(a) _mm_xor_ps(a, _mm_set1_ps(-0.0f))
+#define VI_TRUNC(a) _mm_cvttps_epi32(a)
+#define VF_FROM_I(a) _mm_cvtepi32_ps(a)
+#define VI_SET1(x) _mm_set1_epi32(x)
+#define VI_ADD(a, b) _mm_add_epi32(a, b)
+#define VI_SUB(a, b) _mm_sub_epi32(a, b)
+#define VI_AND(a, b) _mm_and_si128(a, b)
+#define VI_OR(a, b) _mm_or_si128(a, b)
+#define VI_SRA(a, n) _mm_srai_epi32(a, n)
+#define VI_SRL(a, n) _mm_srli_epi32(a, n)
+#define VI_SLL(a, n) _mm_slli_epi32(a, n)
+#define VF_BITS(a) _mm_castsi128_ps(a)
+#define VI_BITS(a) _mm_castps_si128(a)
+#include "tsm_kernels_vf.h"
+
+/* No byte product that cannot saturate before SSSE3 and VNNI: both sides widened to 16 bits. */
+#define VEC_SUFFIX _sse2
+#define VEC_TARGET
+#define Q_STEP 16
+#define Q_ACC __m128i
+#define Q_ZERO _mm_setzero_si128()
+#define Q_X_DECL __m128i xlo, xhi
+#define Q_LOAD(p) \
+    do { \
+        const __m128i v_ = _mm_loadu_si128((const __m128i *)(p)); \
+        xlo = _mm_unpacklo_epi8(v_, _mm_setzero_si128()); \
+        xhi = _mm_unpackhi_epi8(v_, _mm_setzero_si128()); \
+    } while (0)
+#define Q_ACCUM(acc, wp) \
+    do { \
+        const __m128i w_ = _mm_loadu_si128((const __m128i *)(wp)); \
+        const __m128i s_ = _mm_cmpgt_epi8(_mm_setzero_si128(), w_);        /* the sign, a byte of it */ \
+        acc = _mm_add_epi32(acc, _mm_add_epi32(_mm_madd_epi16(xlo, _mm_unpacklo_epi8(w_, s_)), \
+                                               _mm_madd_epi16(xhi, _mm_unpackhi_epi8(w_, s_)))); \
+    } while (0)
+#define Q_SUM(acc) hsum_sse2(acc)
+#define Q_FINISH4(a0, a1, a2, a3, fix, scale, bias, out) qfinish4_x86(hsum4_sse2(a0, a1, a2, a3), fix, scale, bias, out)
+#include "tsm_kernels_vq.h"
+
+#define VEC_SUFFIX _avx2
+#define VEC_TARGET TSM_TARGET("avx2")
+#define VW 8
+#define VF __m256
+#define VI __m256i
+#define VF_SET1(x) _mm256_set1_ps(x)
+#define VF_LOAD(p) _mm256_loadu_ps(p)
+#define VF_STORE(p, v) _mm256_storeu_ps(p, v)
+#define VF_ADD(a, b) _mm256_add_ps(a, b)
+#define VF_SUB(a, b) _mm256_sub_ps(a, b)
+#define VF_MUL(a, b) _mm256_mul_ps(a, b)
+#define VF_MINC(c, x) _mm256_min_ps(c, x)
+#define VF_MAXC(c, x) _mm256_max_ps(c, x)
+#define VF_LT(a, b) _mm256_cmp_ps(a, b, _CMP_LT_OQ)
+#define VF_GT(a, b) _mm256_cmp_ps(a, b, _CMP_GT_OQ)
+#define VF_EQ(a, b) _mm256_cmp_ps(a, b, _CMP_EQ_OQ)
+#define VF_AND(a, b) _mm256_and_ps(a, b)
+#define VF_SEL(m, a, b) _mm256_blendv_ps(b, a, m)
+#define VF_NEG(a) _mm256_xor_ps(a, _mm256_set1_ps(-0.0f))
+#define VI_TRUNC(a) _mm256_cvttps_epi32(a)
+#define VF_FROM_I(a) _mm256_cvtepi32_ps(a)
+#define VI_SET1(x) _mm256_set1_epi32(x)
+#define VI_ADD(a, b) _mm256_add_epi32(a, b)
+#define VI_SUB(a, b) _mm256_sub_epi32(a, b)
+#define VI_AND(a, b) _mm256_and_si256(a, b)
+#define VI_OR(a, b) _mm256_or_si256(a, b)
+#define VI_SRA(a, n) _mm256_srai_epi32(a, n)
+#define VI_SRL(a, n) _mm256_srli_epi32(a, n)
+#define VI_SLL(a, n) _mm256_slli_epi32(a, n)
+#define VF_BITS(a) _mm256_castsi256_ps(a)
+#define VI_BITS(a) _mm256_castps_si256(a)
+#include "tsm_kernels_vf.h"
+
+#define VEC_SUFFIX _avx2
+#define VEC_TARGET TSM_TARGET("avx2")
+#define Q_STEP 16
+#define Q_ACC __m256i
+#define Q_ZERO _mm256_setzero_si256()
+#define Q_X_DECL __m256i xv
+#define Q_LOAD(p) xv = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i *)(p)))
+#define Q_ACCUM(acc, wp) \
+    acc = _mm256_add_epi32(acc, _mm256_madd_epi16(xv, _mm256_cvtepi8_epi16(_mm_loadu_si128((const __m128i *)(wp)))))
+#define Q_SUM(acc) hsum_avx2(acc)
+#define Q_FINISH4(a0, a1, a2, a3, fix, scale, bias, out) qfinish4_x86(hsum4_avx2(a0, a1, a2, a3), fix, scale, bias, out)
+#include "tsm_kernels_vq.h"
+
+#if TSM_X86_VNNI
+/* VNNI: unsigned bytes by signed bytes straight into int32 lanes, 32 of them a step. Intel
+ * gave it two encodings; a CPU may have either or both, and the product is the same. */
+#define VEC_SUFFIX _vnni512
+#define VEC_TARGET TSM_TARGET("avx2,avx512vl,avx512vnni")
+#define Q_STEP 32
+#define Q_ACC __m256i
+#define Q_ZERO _mm256_setzero_si256()
+#define Q_X_DECL __m256i xv
+#define Q_LOAD(p) xv = _mm256_loadu_si256((const __m256i *)(p))
+#define Q_ACCUM(acc, wp) acc = _mm256_dpbusd_epi32(acc, xv, _mm256_loadu_si256((const __m256i *)(wp)))
+#define Q_SUM(acc) hsum_avx2(acc)
+#define Q_FINISH4(a0, a1, a2, a3, fix, scale, bias, out) qfinish4_x86(hsum4_avx2(a0, a1, a2, a3), fix, scale, bias, out)
+#include "tsm_kernels_vq.h"
+
+#define VEC_SUFFIX _avxvnni
+#define VEC_TARGET TSM_TARGET("avx2,avxvnni")
+#define Q_STEP 32
+#define Q_ACC __m256i
+#define Q_ZERO _mm256_setzero_si256()
+#define Q_X_DECL __m256i xv
+#define Q_LOAD(p) xv = _mm256_loadu_si256((const __m256i *)(p))
+#define Q_ACCUM(acc, wp) acc = _mm256_dpbusd_avx_epi32(acc, xv, _mm256_loadu_si256((const __m256i *)(wp)))
+#define Q_SUM(acc) hsum_avx2(acc)
+#define Q_FINISH4(a0, a1, a2, a3, fix, scale, bias, out) qfinish4_x86(hsum4_avx2(a0, a1, a2, a3), fix, scale, bias, out)
+#include "tsm_kernels_vq.h"
+#endif
+
+#elif defined(__wasm_simd128__)
+#define TSM_WASM_SIMD 1
+#include <wasm_simd128.h>
+
+#define VEC_SUFFIX _wasm
+#define VEC_TARGET
+#define VW 4
+#define VF v128_t
+#define VI v128_t
+#define VF_SET1(x) wasm_f32x4_splat(x)
+#define VF_LOAD(p) wasm_v128_load(p)
+#define VF_STORE(p, v) wasm_v128_store(p, v)
+#define VF_ADD(a, b) wasm_f32x4_add(a, b)
+#define VF_SUB(a, b) wasm_f32x4_sub(a, b)
+#define VF_MUL(a, b) wasm_f32x4_mul(a, b)
+#define VF_MINC(c, x) wasm_f32x4_pmin(x, c)     /* pmin(a, b) is b < a ? b : a, pmax(a, b) is a < b ? b : a */
+#define VF_MAXC(c, x) wasm_f32x4_pmax(x, c)
+#define VF_LT(a, b) wasm_f32x4_lt(a, b)
+#define VF_GT(a, b) wasm_f32x4_gt(a, b)
+#define VF_EQ(a, b) wasm_f32x4_eq(a, b)
+#define VF_AND(a, b) wasm_v128_and(a, b)
+#define VF_SEL(m, a, b) wasm_v128_bitselect(a, b, m)
+#define VF_NEG(a) wasm_f32x4_neg(a)
+#define VI_TRUNC(a) wasm_i32x4_trunc_sat_f32x4(a)
+#define VF_FROM_I(a) wasm_f32x4_convert_i32x4(a)
+#define VI_SET1(x) wasm_i32x4_splat(x)
+#define VI_ADD(a, b) wasm_i32x4_add(a, b)
+#define VI_SUB(a, b) wasm_i32x4_sub(a, b)
+#define VI_AND(a, b) wasm_v128_and(a, b)
+#define VI_OR(a, b) wasm_v128_or(a, b)
+#define VI_SRA(a, n) wasm_i32x4_shr(a, n)
+#define VI_SRL(a, n) wasm_u32x4_shr(a, n)
+#define VI_SLL(a, n) wasm_i32x4_shl(a, n)
+#define VF_BITS(a) (a)
+#define VI_BITS(a) (a)
+#include "tsm_kernels_vf.h"
+
+static inline int32_t hsum_wasm(v128_t a) {
+    return wasm_i32x4_extract_lane(a, 0) + wasm_i32x4_extract_lane(a, 1) + wasm_i32x4_extract_lane(a, 2) + wasm_i32x4_extract_lane(a, 3);
+}
+
+/* Lane t is the sum of a_t's lanes; then tsm_k_qmatmul's last steps for the four outputs, as
+ * the plain loop has them. */
+static inline void qfinish4_wasm(v128_t a0, v128_t a1, v128_t a2, v128_t a3, const int32_t *fix, float scale,
+                                 const float *bias, float *out) {
+    const v128_t u0 = wasm_i32x4_add(wasm_i32x4_shuffle(a0, a1, 0, 4, 1, 5), wasm_i32x4_shuffle(a0, a1, 2, 6, 3, 7));
+    const v128_t u1 = wasm_i32x4_add(wasm_i32x4_shuffle(a2, a3, 0, 4, 1, 5), wasm_i32x4_shuffle(a2, a3, 2, 6, 3, 7));
+    const v128_t sum = wasm_i32x4_add(wasm_i32x4_shuffle(u0, u1, 0, 1, 4, 5), wasm_i32x4_shuffle(u0, u1, 2, 3, 6, 7));
+    v128_t v = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(wasm_i32x4_sub(sum, wasm_v128_load(fix))), wasm_f32x4_splat(scale));
+    if (bias) v = wasm_f32x4_add(wasm_v128_load(bias), v);
+    wasm_v128_store(out, v);
+}
+
+#define VEC_SUFFIX _wasm
+#define VEC_TARGET
+#define Q_STEP 16
+#define Q_ACC v128_t
+#define Q_ZERO wasm_i32x4_splat(0)
+#define Q_X_DECL v128_t xlo, xhi
+#define Q_LOAD(p) \
+    do { \
+        const v128_t v_ = wasm_v128_load(p); \
+        xlo = wasm_u16x8_extend_low_u8x16(v_); \
+        xhi = wasm_u16x8_extend_high_u8x16(v_); \
+    } while (0)
+#define Q_ACCUM(acc, wp) \
+    do { \
+        const v128_t w_ = wasm_v128_load(wp); \
+        acc = wasm_i32x4_add(acc, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xlo, wasm_i16x8_extend_low_i8x16(w_)), \
+                                                 wasm_i32x4_dot_i16x8(xhi, wasm_i16x8_extend_high_i8x16(w_)))); \
+    } while (0)
+#define Q_SUM(acc) hsum_wasm(acc)
+#define Q_FINISH4(a0, a1, a2, a3, fix, scale, bias, out) qfinish4_wasm(a0, a1, a2, a3, fix, scale, bias, out)
+#include "tsm_kernels_vq.h"
+#endif
+
 /* out[j] += a * x[j] */
 static inline void axpy(float *restrict out, const float *restrict x, float a, int n) {
     int j = 0;
@@ -53,6 +360,18 @@ static inline void axpy(float *restrict out, const float *restrict x, float a, i
     for (; j + 4 <= n; j += 4) vst1q_f32(out + j, vaddq_f32(vmulq_n_f32(vld1q_f32(x + j), a), vld1q_f32(out + j)));
 #endif
     for (; j < n; j++) out[j] = tsm_madd(a, x[j], out[j]);
+}
+
+/* axpy at a kernel level. */
+static inline void axpy_at(float *restrict out, const float *restrict x, float a, int n, int simd) {
+#if TSM_X86
+    if (simd >= 2) { axpy_avx2(out, x, a, n); return; }
+    if (simd == 1) { axpy_sse2(out, x, a, n); return; }
+#elif TSM_WASM_SIMD
+    if (simd) { axpy_wasm(out, x, a, n); return; }
+#endif
+    (void)simd;
+    axpy(out, x, a, n);
 }
 
 /*
@@ -64,7 +383,8 @@ static inline void axpy(float *restrict out, const float *restrict x, float a, i
  * compiler vectorizing across the block, change no bits.
  */
 static void gemm_rows(const float *cols, int rows, int n, const float *weight, const float *bias, int m_count,
-                      float *out, float *restrict pack) {
+                      float *out, float *restrict pack, int simd) {
+    (void)simd;
     enum { JB = TSM_GEMM_COLS };
     for (int j0 = 0; j0 < n; j0 += JB) {
         const int jb = n - j0 < JB ? n - j0 : JB;
@@ -81,6 +401,15 @@ static void gemm_rows(const float *cols, int rows, int n, const float *weight, c
 #if TSM_NEON32
             gemm4_neon32(pack, rows, w0, w1, w2, w3, bias + m, a0, a1, a2, a3);
 #else
+#if TSM_X86
+            if (simd >= 2) gemm4_avx2(pack, rows, w0, w1, w2, w3, bias + m, a0, a1, a2, a3);
+            else if (simd == 1) gemm4_sse2(pack, rows, w0, w1, w2, w3, bias + m, a0, a1, a2, a3);
+            else
+#elif TSM_WASM_SIMD
+            if (simd) gemm4_wasm(pack, rows, w0, w1, w2, w3, bias + m, a0, a1, a2, a3);
+            else
+#endif
+            {
             for (int t = 0; t < JB; t++) { a0[t] = bias[m]; a1[t] = bias[m + 1]; a2[t] = bias[m + 2]; a3[t] = bias[m + 3]; }
             for (int r = 0; r < rows; r++) {
                 const float *c = pack + (size_t)r * JB;
@@ -93,6 +422,7 @@ static void gemm_rows(const float *cols, int rows, int n, const float *weight, c
                     a3[t] = tsm_madd(v3, x, a3[t]);
                 }
             }
+            }
 #endif
             float *o = out + (size_t)m * n + j0;
             for (int t = 0; t < jb; t++) { o[t] = a0[t]; o[n + t] = a1[t]; o[2 * (size_t)n + t] = a2[t]; o[3 * (size_t)n + t] = a3[t]; }
@@ -101,7 +431,7 @@ static void gemm_rows(const float *cols, int rows, int n, const float *weight, c
             const float *w = weight + (size_t)m * rows;
             float a[JB];
             for (int t = 0; t < JB; t++) a[t] = bias[m];
-            for (int r = 0; r < rows; r++) axpy(a, pack + (size_t)r * JB, w[r], JB);
+            for (int r = 0; r < rows; r++) axpy_at(a, pack + (size_t)r * JB, w[r], JB, simd);
             float *o = out + (size_t)m * n + j0;
             for (int t = 0; t < jb; t++) o[t] = a[t];
         }
@@ -110,11 +440,11 @@ static void gemm_rows(const float *cols, int rows, int n, const float *weight, c
 
 void tsm_k_conv(const float *x, int channels, int h, int w, const float *weight, const float *bias,
                 int out_channels, int group, int kh, int kw, int sh, int sw, int pad_top, int pad_left,
-                int oh, int ow, float *out, float *scratch) {
+                int oh, int ow, float *out, float *scratch, int simd) {
     const int n = oh * ow;
     if (group == 1) {
         if (kh == 1 && kw == 1 && sh == 1 && sw == 1 && pad_top == 0 && pad_left == 0) {
-            gemm_rows(x, channels, n, weight, bias, out_channels, out, scratch);
+            gemm_rows(x, channels, n, weight, bias, out_channels, out, scratch, simd);
             return;
         }
         /* im2col: row (c, ky, kx) holds that tap of every output position. It sits after the
@@ -141,7 +471,7 @@ void tsm_k_conv(const float *x, int channels, int h, int w, const float *weight,
                 }
             }
         }
-        gemm_rows(cols, channels * kh * kw, n, weight, bias, out_channels, out, scratch);
+        gemm_rows(cols, channels * kh * kw, n, weight, bias, out_channels, out, scratch, simd);
         return;
     }
     /* Depthwise: one kernel per channel. Taps in ascending (ky, kx); a tap that falls in the
@@ -166,7 +496,7 @@ void tsm_k_conv(const float *x, int channels, int h, int w, const float *weight,
                     const float *row = plane + (size_t)iy * w;
                     float *dst = o + (size_t)oy * ow;
                     if (sw == 1) {
-                        axpy(dst + lo, row + (lo + kx - pad_left), a, hi - lo);
+                        axpy_at(dst + lo, row + (lo + kx - pad_left), a, hi - lo, simd);
                     } else {
                         for (int ox = lo; ox < hi; ox++) dst[ox] = tsm_madd(a, row[ox * sw + kx - pad_left], dst[ox]);
                     }
@@ -275,9 +605,14 @@ static void qmatmul_neon(const uint8_t *q, int rows, int k, const int8_t *wt, co
     }
 }
 
-/* arm64 and clang only: GCC spells the attribute differently and was not tried (it gets plain NEON). */
-#if defined(__aarch64__) && defined(__clang__)
+/* arm64, clang and GCC: each spells the attribute its own way. */
+#if defined(__aarch64__) && (defined(__clang__) || defined(__GNUC__))
 #define TSM_HAVE_DOTPROD 1
+#if defined(__clang__)
+#define TSM_DOTPROD_TARGET __attribute__((target("dotprod")))
+#else
+#define TSM_DOTPROD_TARGET __attribute__((target("+dotprod")))
+#endif
 /* Armv8.2 dot product: four int8 products summed into each int32 lane. */
 #if defined(__APPLE__)
 #include <sys/sysctl.h>
@@ -295,15 +630,43 @@ static int cpu_has_dotprod(void) { return 0; }
 #endif /* dotprod */
 #endif /* NEON */
 
-const char *tsm_k_simd_name(void) {
+int tsm_k_simd_best(void) {
 #if defined(TSM_HAVE_DOTPROD)
-    if (cpu_has_dotprod()) return "neon-dotprod";
+    if (cpu_has_dotprod()) return 2;
 #endif
-#if defined(TSM_HAVE_NEON)
-    return "neon";
+#if defined(TSM_HAVE_NEON) || defined(TSM_WASM_SIMD)
+    return 1;
+#elif defined(TSM_X86)
+    const int pick = x86_pick();
+    return pick > 3 ? 3 : pick;
 #else
-    return "none";
+    return 0;
 #endif
+}
+
+int tsm_k_simd_pick(int level) {
+    const int best = tsm_k_simd_best();
+    if (level < 0) level = 0;
+    if (level > best) level = best;
+#if defined(TSM_X86)
+    if (level == 3) level = x86_pick();          /* which VNNI */
+#endif
+    return level;
+}
+
+const char *tsm_k_simd_name(int level) {
+    if (level < 0) level = 0;
+#if defined(TSM_HAVE_NEON)
+    static const char *const names[] = { "portable", "neon", "neon-dotprod" };
+#elif defined(TSM_X86)
+    static const char *const names[] = { "portable", "sse2", "avx2", "avx2-vnni" };
+#elif defined(TSM_WASM_SIMD)
+    static const char *const names[] = { "portable", "simd128" };
+#else
+    static const char *const names[] = { "portable" };
+#endif
+    const int count = (int)(sizeof names / sizeof names[0]);
+    return names[level < count ? level : count - 1];
 }
 
 #if defined(TSM_HAVE_DOTPROD)
@@ -313,7 +676,7 @@ const char *tsm_k_simd_name(void) {
  * and biased as vectors. Integer sums are exact and the float steps are one multiply and one
  * add per element, so this gives the bits of the plain loop.
  */
-__attribute__((target("dotprod")))
+TSM_DOTPROD_TARGET
 static void qmatmul_dotprod(const uint8_t *q, int rows, int k, const int8_t *wt, const int32_t *wsum,
                             const float *bias, int m, int32_t zero, float scale, float *out) {
     const uint8x16_t flip = vdupq_n_u8(0x80);
@@ -383,10 +746,20 @@ void tsm_k_qmatmul(const uint8_t *q, int rows, int k, const int8_t *wt, const in
                    const float *bias, int m, int32_t zero, float scale, float *out, int simd) {
     (void)simd;
 #if defined(TSM_HAVE_DOTPROD)
-    if (simd > 1 && cpu_has_dotprod()) {
+    if (simd > 1) {                              /* tsm_k_simd_pick found the instructions */
         qmatmul_dotprod(q, rows, k, wt, wsum, bias, m, zero, scale, out);
         return;
     }
+#endif
+#if defined(TSM_X86)
+#if TSM_X86_VNNI
+    if (simd == X86_AVXVNNI) { qmatmul_avxvnni(q, rows, k, wt, wsum, bias, m, zero, scale, out); return; }
+    if (simd == X86_VNNI512) { qmatmul_vnni512(q, rows, k, wt, wsum, bias, m, zero, scale, out); return; }
+#endif
+    if (simd >= 2) { qmatmul_avx2(q, rows, k, wt, wsum, bias, m, zero, scale, out); return; }
+    if (simd == 1) { qmatmul_sse2(q, rows, k, wt, wsum, bias, m, zero, scale, out); return; }
+#elif defined(TSM_WASM_SIMD)
+    if (simd) { qmatmul_wasm(q, rows, k, wt, wsum, bias, m, zero, scale, out); return; }
 #endif
 #if defined(TSM_HAVE_NEON)
     if (simd) {
@@ -405,11 +778,11 @@ void tsm_k_qmatmul(const uint8_t *q, int rows, int k, const int8_t *wt, const in
 
 /* --- float matrices and elementwise ---------------------------------------------------- */
 
-void tsm_k_matmul(const float *a, const float *b, int n, int k, int m, float *out) {
+void tsm_k_matmul(const float *a, const float *b, int n, int k, int m, float *out, int simd) {
     for (int i = 0; i < n; i++) {
         float *o = out + (size_t)i * m;
         for (int j = 0; j < m; j++) o[j] = 0.0f;
-        for (int t = 0; t < k; t++) axpy(o, b + (size_t)t * m, a[(size_t)i * k + t], m);
+        for (int t = 0; t < k; t++) axpy_at(o, b + (size_t)t * m, a[(size_t)i * k + t], m, simd);
     }
 }
 
@@ -513,8 +886,15 @@ static inline float32x4_t logf_neon32(float32x4_t x) {
 }
 #endif
 
-void tsm_k_swoosh_a(const float *x, size_t n, float b, float slope, float c, float *out) {
+void tsm_k_swoosh_a(const float *x, size_t n, float b, float slope, float c, float *out, int simd) {
     size_t i = 0;
+    (void)simd;
+#if TSM_X86
+    if (simd >= 2) i = swoosh_a_avx2(x, n, b, slope, c, out);
+    else if (simd == 1) i = swoosh_a_sse2(x, n, b, slope, c, out);
+#elif TSM_WASM_SIMD
+    if (simd) i = swoosh_a_wasm(x, n, b, slope, c, out);
+#endif
 #if TSM_NEON32
     for (; i + 4 <= n; i += 4) {
         const float32x4_t xv = vld1q_f32(x + i), zero = vdupq_n_f32(0.0f);
@@ -535,8 +915,15 @@ void tsm_k_swoosh_a(const float *x, size_t n, float b, float slope, float c, flo
     }
 }
 
-void tsm_k_swoosh_b(const float *x, size_t n, float b, float slope, float c, float *out) {
+void tsm_k_swoosh_b(const float *x, size_t n, float b, float slope, float c, float *out, int simd) {
     size_t i = 0;
+    (void)simd;
+#if TSM_X86
+    if (simd >= 2) i = swoosh_b_avx2(x, n, b, slope, c, out);
+    else if (simd == 1) i = swoosh_b_sse2(x, n, b, slope, c, out);
+#elif TSM_WASM_SIMD
+    if (simd) i = swoosh_b_wasm(x, n, b, slope, c, out);
+#endif
 #if TSM_NEON32
     for (; i + 4 <= n; i += 4) {
         const float32x4_t xv = vld1q_f32(x + i);

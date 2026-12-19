@@ -13,6 +13,7 @@
  *
  * Exit status 1 when an integer op is not exact or a float op is beyond the tolerances below.
  */
+#include "tsm_kernels.h"
 #include "tsm_model.h"
 
 #include <math.h>
@@ -80,7 +81,7 @@ static void compare(const tsm_tensor *t, const void *got, const record *ref, flo
 
 int main(int argc, char **argv) {
     if (argc < 3) { fprintf(stderr, "usage: tsm_verify model.tsm reference.bin [--no-simd]\n"); return 2; }
-    const int simd = argc > 3 && !strcmp(argv[3], "--no-simd") ? 0 : 2;
+    const int simd = argc > 3 && !strcmp(argv[3], "--no-simd") ? 0 : TSM_SIMD_BEST;
     const char *error = NULL;
     tsm_model *m = tsm_model_load(argv[1], &error);
     if (!m) { fprintf(stderr, "%s: %s\n", argv[1], error); return 2; }

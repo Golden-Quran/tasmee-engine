@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasmee: check a recitation</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #faf8f3; --ink: #1d1b16; --muted: #6f6a5e; --line: #dcd6c8; --card: #fffdf8;
+    --ok: #1f7a4d; --ok-bg: #e3f3e9; --warn: #8a5a00; --warn-bg: #fdefc8; --bad: #a3261f; --bad-bg: #fbe1dd;
+    --accent: #7a5a12;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16150f; --ink: #ece7da; --muted: #a29b89; --line: #3a372c; --card: #1e1c15;
+      --ok: #7fd3a4; --ok-bg: #173224; --warn: #f0c35a; --warn-bg: #3a2d0c; --bad: #f29a92; --bad-bg: #3d1a17;
+      --accent: #e0b85a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+  p.lead { margin: 0 0 1.25rem; color: var(--muted); }
+  form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; padding: 1rem; background: var(--card);
+         border: 1px solid var(--line); border-radius: .75rem; }
+  label { display: grid; gap: .2rem; font-size: .8rem; color: var(--muted); }
+  input[type=number] { width: 5.5rem; }
+  input, button { font: inherit; color: inherit; padding: .45rem .7rem; border-radius: .5rem; border: 1px solid var(--line);
+                  background: var(--bg); }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #status { margin: .9rem 0 .4rem; min-height: 1.5em; color: var(--muted); }
+  #status.error { color: var(--bad); }
+  #meter { height: .4rem; border-radius: .2rem; background: var(--line); overflow: hidden; }
+  #meter i { display: block; height: 100%; width: 0; background: var(--muted); transition: width .08s linear; }
+  #meter.speech i { background: var(--ok); }
+  #ayat { margin-top: 1.25rem; display: grid; gap: .75rem; }
+  .ayah { direction: rtl; padding: .9rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: .75rem;
+          font: 1.7rem/2.3 "Amiri", "Scheherazade New", "Noto Naskh Arabic", "Traditional Arabic", serif; }
+  .ayah.current { border-color: var(--accent); }
+  .ayah .number { font: .8rem system-ui, sans-serif; color: var(--muted); margin-inline-start: .5rem; }
+  .word { padding: .1rem .35rem; border-radius: .4rem; margin-inline: .08rem; }
+  .word.pending { color: var(--muted); }
+  .word.current { outline: 2px solid var(--accent); }
+  .word.correct { color: var(--ok); background: var(--ok-bg); }
+  .word.harakat { color: var(--warn); background: var(--warn-bg); }
+  .word.wrong { color: var(--bad); background: var(--bad-bg); }
+  .word small { font: .7rem system-ui, sans-serif; margin-inline-start: .3rem; }
+  footer { margin-top: 2rem; font-size: .85rem; color: var(--muted); }
+  code { font-size: .9em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tasmee</h1>
+  <p class="lead">Recite a passage and see each word marked as it is heard. Everything runs in this page: no audio leaves it.</p>
+
+  <form id="form">
+    <label>Sura <input id="sura" type="number" min="1" max="114" value="1" required></label>
+    <label>From ayah <input id="first" type="number" min="1" value="1" required></label>
+    <label>To ayah <input id="last" type="number" min="1" placeholder="end"></label>
+    <button id="start" class="primary" type="submit">Start reciting</button>
+    <button id="stop" type="button" disabled>Stop</button>
+    <label>or a 16 kHz mono WAV <input id="file" type="file" accept=".wav,audio/wav"></label>
+  </form>
+
+  <div id="status" role="status" aria-live="polite">Loading the engine…</div>
+  <div id="meter" aria-hidden="true"><i></i></div>
+  <div id="ayat" aria-live="polite"></div>
+
+  <footer>
+    <span id="engine"></span>
+    Words are shown as the span table writes them. Amber is a vowel, madd, ghunnah or qalqalah slip; red is a wrong word, with what was heard beside it.
+  </footer>
+</main>
+
+<script type="module">
+import { LiveChecker } from "../src/live.js";
+import { decodeWav, LEAD_SECONDS, RATE } from "../src/tasmee.js";
+
+const $ = (id) => document.getElementById(id);
+const status = (text, error = false) => {
+  $("status").textContent = text;
+  $("status").classList.toggle("error", error);
+};
+const ERRORS = {
+  "mic-unavailable": "The microphone could not be opened. Allow it for this page and try again.",
+  "mic-silent": "The microphone is giving only silence. Check that it is not muted.",
+  "engine-crashed": "The engine stopped. Reload the page.",
+};
+const REASONS = { vowel: "vowel", madd: "madd", ghunnah: "ghunnah", qalqalah: "qalqalah" };
+
+let checker = null;
+
+function render(ayahs, current) {
+  const box = $("ayat");
+  box.replaceChildren(...ayahs.map((ayah, a) => {
+    const row = document.createElement("div");
+    row.className = "ayah" + (a === current && !ayah.complete ? " current" : "");
+    for (const w of ayah.words) {
+      const span = document.createElement("span");
+      span.className = "word " + w.status;
+      span.textContent = w.expected;
+      const note = w.status === "wrong" && w.heard ? w.heard : w.status === "harakat" ? REASONS[w.reason] ?? "" : "";
+      if (note) span.appendChild(Object.assign(document.createElement("small"), { textContent: note }));
+      row.append(span, " ");
+    }
+    row.appendChild(Object.assign(document.createElement("span"), { className: "number", textContent: ayah.number }));
+    return row;
+  }));
+}
+
+function running(on) {
+  $("start").disabled = on;
+  $("stop").disabled = !on;
+}
+
+async function open() {
+  checker?.release();
+  checker = null;
+  const sura = +$("sura").value, first = +$("first").value || 1, last = +$("last").value || 0;
+  checker = await LiveChecker.create({
+    sura, first, last,
+    onProgress: render,
+    onListening: () => status("Listening…"),
+    onLevel: (level, speech) => {
+      $("meter").firstElementChild.style.width = Math.round(level * 100) + "%";
+      $("meter").classList.toggle("speech", speech);
+    },
+    onComplete: () => { running(false); status("Complete."); },
+    onError: (reason) => { running(false); status(ERRORS[reason] ?? reason, true); },
+  });
+  $("engine").textContent = `Engine ${checker.engine.version}, ${checker.engine.kernels} kernels. `;
+  render(checker.ayahs, checker.currentAyah);
+  return checker;
+}
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  running(true);
+  try {
+    status("Opening the microphone…");
+    await (await open()).start();
+    if (!checker.isRunning) running(false);
+  } catch (err) {
+    running(false);
+    status(err.message, true);
+  }
+});
+
+$("stop").addEventListener("click", () => {
+  checker?.stop();
+  running(false);
+  status("Stopped.");
+});
+
+$("file").addEventListener("change", async () => {
+  const file = $("file").files[0];
+  if (!file) return;
+  try {
+    const samples = decodeWav(await file.arrayBuffer());
+    status(`Checking ${file.name} (${(samples.length / RATE).toFixed(1)} s)…`);
+    const c = await open();
+    c.feed(new Float32Array(RATE * LEAD_SECONDS));        // a second of quiet first, as a microphone gives
+    c.feed(samples);
+    await c.end();
+    status(c.done ? "Complete." : "Checked: the recording ended before the passage did.");
+  } catch (err) {
+    status(err.message, true);
+  }
+});
+
+// For whoever drives this page from a test.
+window.tasmeeDemo = { open, get checker() { return checker; } };
+
+open().then(() => status("Ready."), (err) => status(err.message, true));
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+name: tasmee_example
+description: "Check a recitation with package:tasmee"
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  record: ^7.2.0
+  tasmee:
+    path: ..
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  # model.tsm, word_spans.json and the two .wasm modules: `dart run tool/example_assets.dart`
+  # in flutter/tasmee puts them here.
+  assets:
+    - assets/tasmee/

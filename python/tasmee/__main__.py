@@ -7,6 +7,9 @@ import tasmee
 
 
 def main(argv=None):
+    # The output is Arabic: a console or a pipe in a legacy code page (Windows) cannot take it.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(prog="python -m tasmee", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)

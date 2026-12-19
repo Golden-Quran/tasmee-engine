@@ -23,11 +23,12 @@ struct tsm_fbank {
     size_t frames_cap;
     int first_frame, n_frames;
     double *re, *im;            /* FFT work, fft each */
+    double *trig;               /* the cos and sin tables: a copy, 8-aligned wherever the file is */
     uint16_t *reversed;         /* bit-reversal permutation */
 };
 
 tsm_fbank *tsm_fbank_new(const void *tables, size_t bytes) {
-    if (!tables || bytes < 32 || ((uintptr_t)tables & 7)) return NULL;
+    if (!tables || bytes < 32 || ((uintptr_t)tables & 3)) return NULL;
     const uint32_t *h = (const uint32_t *)tables;
     const uint32_t rate = h[0], length = h[1], shift = h[2], fft = h[3], n_mel = h[4], n_weights = h[5];
     if (rate != 16000 || !length || !shift || shift > length || length > fft || fft > 4096 || (fft & (fft - 1)) || !n_mel || n_mel > 512 || n_weights > (1u << 20)) return NULL;
@@ -44,14 +45,19 @@ tsm_fbank *tsm_fbank_new(const void *tables, size_t bytes) {
     f->mel_start = (const uint32_t *)(p + 32 + (size_t)length * 4);
     f->mel_count = f->mel_start + n_mel;
     f->weights = (const float *)(f->mel_count + n_mel);
-    f->cos_table = (const double *)(p + at);
-    f->sin_table = f->cos_table + fft / 2;
+    /* The file's doubles sit at a multiple of 8 in the file, which a model used in place may
+     * hold at any multiple of 4: read them from a copy (fft * 8 bytes). */
+    f->trig = (double *)malloc(sizeof(double) * fft);
+    if (!f->trig) { free(f); return NULL; }
+    memcpy(f->trig, p + at, sizeof(double) * fft);
+    f->cos_table = f->trig;
+    f->sin_table = f->trig + fft / 2;
     uint64_t total = 0;
     for (uint32_t b = 0; b < n_mel; b++) {
-        if ((uint64_t)f->mel_start[b] + f->mel_count[b] > fft / 2) { free(f); return NULL; }
+        if ((uint64_t)f->mel_start[b] + f->mel_count[b] > fft / 2) { tsm_fbank_free(f); return NULL; }
         total += f->mel_count[b];
     }
-    if (total != n_weights) { free(f); return NULL; }
+    if (total != n_weights) { tsm_fbank_free(f); return NULL; }
     f->re = (double *)malloc(sizeof(double) * fft);
     f->im = (double *)malloc(sizeof(double) * fft);
     f->reversed = (uint16_t *)malloc(sizeof(uint16_t) * fft);
@@ -73,6 +79,7 @@ void tsm_fbank_free(tsm_fbank *f) {
     free(f->re);
     free(f->im);
     free(f->reversed);
+    free(f->trig);
     free(f);
 }
 

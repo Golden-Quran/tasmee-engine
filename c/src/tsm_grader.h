@@ -18,6 +18,7 @@ typedef struct {
 tsm_alignment tsm_align_to(const tsm_cp *expected, int n, const tsm_cp *heard, int m);
 int tsm_substring_cost(const tsm_cp *pattern, int n, const tsm_cp *text, int m);
 int tsm_prefix_cost(const tsm_cp *pattern, int n, const tsm_cp *text, int m);
+void tsm_prefix_costs_from(const tsm_cp *pattern, int n, const tsm_cp *text, int m, int *out);
 /* The heard slice as [*from, *to) offsets into heard; empty when *from == *to. */
 void tsm_heard_slice(const tsm_skel *h, int n_heard, int prev_last, int end, int *from, int *to);
 tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp *heard, int n_heard,

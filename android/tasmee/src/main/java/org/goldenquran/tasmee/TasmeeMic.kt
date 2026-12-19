@@ -83,6 +83,7 @@ internal object TasmeeMic {
                 dataLen = size
                 break
             }
+            require(size >= 0) { "damaged chunk in $path" }
             pos += 8 + size + (size and 1)
         }
         require(dataOff >= 0) { "no data chunk in $path" }

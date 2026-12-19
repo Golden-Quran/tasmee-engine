@@ -39,7 +39,7 @@ def _version():
     except ImportError:   # a checkout: the version the Android build gives the library
         import re
         with open(os.path.join(_REPO, "android", "tasmee", "build.gradle.kts")) as f:
-            return re.search(r'orElse\("([^"]*)"\)', f.read()).group(1)
+            return re.search(r'"VERSION"\)\.orElse\("([^"]*)"\)', f.read()).group(1)
 
 
 __version__ = _version()
@@ -292,6 +292,7 @@ class Recognizer:
     def _chunks(self, audio):
         """Feeds every whole chunk of the audio held so far, yielding after each."""
         samples = self._left + _floats(audio)
+        self._left = array.array("f")      # all of it is in `samples` now: end() must not feed it again
         at = 0
         while len(samples) - at >= CHUNK:
             self._feed(samples, at, CHUNK)
@@ -402,6 +403,8 @@ class Checker:
         return self._shown
 
     def feed(self, audio) -> List[Ayah]:
+        if self.done:              # nothing is listening any more: the audio would only queue up
+            return self._shown
         if self._recognizer is None:
             self._recognizer = Recognizer(self._model)
             _lib.tsm_lane_reset(self._lane)

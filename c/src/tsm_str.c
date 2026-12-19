@@ -1,6 +1,7 @@
 /* Code-point strings for the grader: a growable buffer, UTF-8 in and out, Kotlin's whitespace. */
 #include "tsm_grader.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -23,8 +24,9 @@ void tsm_buf_free(tsm_buf *b) {
 }
 
 static void reserve(tsm_buf *b, int extra) {
-    if (b->n + extra <= b->cap) return;
-    int cap = b->cap ? b->cap * 2 : 32;
+    if (extra <= b->cap - b->n) return;
+    if (extra > INT_MAX / 2 - b->n) abort();        /* past what an int counts: as out of memory */
+    int cap = b->cap ? b->cap : 32;
     while (cap < b->n + extra) cap *= 2;
     b->p = tsm_xrealloc(b->p, (size_t)cap * sizeof(tsm_cp));
     b->cap = cap;

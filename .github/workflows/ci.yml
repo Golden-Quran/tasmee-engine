@@ -24,8 +24,40 @@ jobs:
       - run: cmake -S c -B build-san -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.cc }} -DTASMEE_SANITIZE=ON && cmake --build build-san -j4
       - run: ctest --test-dir build-san --output-on-failure
 
+  # MSVC (x86-64 and arm64) and MinGW: the same hashes as every other compiler of the family.
+  c-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: msvc, generator: "" }
+          - { os: windows-11-arm, name: msvc-arm64, generator: "" }
+          - { os: windows-latest, name: mingw, generator: '-G "MinGW Makefiles" -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Release' }
+    name: c-windows (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S c -B build -DTASMEE_BUILD_SHARED=ON ${{ matrix.generator }}
+      - run: cmake --build build --config Release -j4
+      - run: ctest --test-dir build -C Release --output-on-failure
+
+  # The shared library, the install, and an outside CMake project that finds and links both.
+  c-install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S c -B build -DCMAKE_BUILD_TYPE=Release -DTASMEE_BUILD_SHARED=ON -DTASMEE_BUILD_TESTS=OFF && cmake --build build -j4
+      - run: cmake --install build --prefix "$PWD/prefix"
+      - run: cmake -S c/tests/consumer -B build-consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/prefix" && cmake --build build-consumer
+      - run: build-consumer/consumer prefix/share/tasmee && LD_LIBRARY_PATH=prefix/lib build-consumer/consumer_shared prefix/share/tasmee
+      # Nothing but the API leaves the shared library.
+      - run: '! nm -D --defined-only prefix/lib/libtasmee.so | grep -v " tsm_\| TSM_"'
+
   android:
     runs-on: ubuntu-latest
+    env:
+      # The two whole-mushaf locator tests only run when they are told where the table is.
+      TASMEE_SPANS: ${{ github.workspace }}/Sources/TasmeeEngine/Resources/tasmee/word_spans.json
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -49,11 +81,129 @@ jobs:
   python:
     strategy:
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install . && python -m unittest discover -s python/tests -v
+      - run: pip install .
+      - run: python -m unittest discover -s python/tests -v
+
+  # The engine as WebAssembly: the JavaScript package in Node and in a browser, and the C
+  # tests themselves compiled to wasm (the pinned hashes, with and without SIMD).
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Emscripten
+        run: |
+          git clone --depth 1 --branch 7.0.5 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 7.0.5
+          "$RUNNER_TEMP/emsdk/emsdk" activate 7.0.5
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          echo "$PATH" | tr ':' '\n' | grep emsdk >> "$GITHUB_PATH"
+          echo "EMSDK=$EMSDK" >> "$GITHUB_ENV"
+      - run: node build.mjs
+        working-directory: web
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm test
+        working-directory: web
+      - run: npm run test:c
+        working-directory: web
+      - run: npm pack
+        working-directory: web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tasmee-web
+          path: web/tasmee-*.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tasmee-wasm
+          path: web/dist/*.wasm
+
+  # The Dart package on each desktop: the build hook compiles c/src with the platform's own
+  # compiler, and the tests run over it through dart:ffi.
+  dart:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: flutter/tasmee
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      # --no-example: example/ is a Flutter app, which a plain Dart SDK cannot resolve.
+      - run: dart pub get --no-example
+      - run: dart analyze --fatal-infos lib test hook tool
+      - run: dart test test/native_test.dart
+
+  # The same tests in a browser, over the WebAssembly module, as JavaScript and as wasm.
+  dart-web:
+    needs: web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter/tasmee
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: tasmee-wasm
+          path: web/dist
+      - run: dart pub get --no-example
+      - run: dart run tool/web_test_data.dart
+      - run: dart test -p chrome test/web_test.dart
+      - run: dart test -p chrome --compiler dart2wasm test/web_test.dart
+
+  # The example app: its widget test over the real engine, and a build for every platform
+  # the runner can make.
+  flutter:
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, builds: "linux web apk" }
+          - { os: windows-latest, builds: "windows" }
+          - { os: macos-latest, builds: "macos ios" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgtk-3-dev
+      - if: contains(matrix.builds, 'apk')
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v4
+        with:
+          name: tasmee-wasm
+          path: web/dist
+      - run: dart pub get && dart run tool/example_assets.dart
+        working-directory: flutter/tasmee
+      - run: flutter analyze && flutter test
+        working-directory: flutter/tasmee/example
+      - shell: bash
+        working-directory: flutter/tasmee/example
+        run: |
+          for target in ${{ matrix.builds }}; do
+            case $target in
+              apk) flutter build apk --debug ;;
+              ios) flutter build ios --debug --no-codesign ;;
+              *) flutter build $target ;;
+            esac
+          done

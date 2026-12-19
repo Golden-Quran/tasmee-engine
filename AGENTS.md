@@ -16,7 +16,8 @@ swift test
 pip install . && python3 -m unittest discover -s python/tests
 python3 tools/test_quran_phonemizer.py
 (cd web && node build.mjs && npm test && npm run test:c)                    # needs emcc
-(cd flutter/tasmee && dart pub get && dart analyze && dart test)            # builds c/src through the hook
+(cd flutter/tasmee && dart pub get && dart analyze && dart test)            # builds c/src through the hook;
+                                                                             # without Flutter: dart pub get --no-example
 (cd flutter/tasmee && dart run tool/web_test_data.dart && dart test -p chrome)   # after the web build
 ```
 

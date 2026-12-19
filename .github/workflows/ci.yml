@@ -141,8 +141,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
-      - run: dart pub get
-      - run: dart analyze --fatal-infos
+      # --no-example: example/ is a Flutter app, which a plain Dart SDK cannot resolve.
+      - run: dart pub get --no-example
+      - run: dart analyze --fatal-infos lib test hook tool
       - run: dart test test/native_test.dart
 
   # The same tests in a browser, over the WebAssembly module, as JavaScript and as wasm.
@@ -159,7 +160,7 @@ jobs:
         with:
           name: tasmee-wasm
           path: web/dist
-      - run: dart pub get
+      - run: dart pub get --no-example
       - run: dart run tool/web_test_data.dart
       - run: dart test -p chrome test/web_test.dart
       - run: dart test -p chrome --compiler dart2wasm test/web_test.dart

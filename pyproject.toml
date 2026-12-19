@@ -27,3 +27,6 @@ test-command = "python -m unittest discover -s {project}/python/tests -v"
 
 [tool.cibuildwheel.macos]
 archs = ["universal2"]
+
+[tool.cibuildwheel.windows]
+archs = ["AMD64"]

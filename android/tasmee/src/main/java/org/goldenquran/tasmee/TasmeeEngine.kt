@@ -59,14 +59,20 @@ class TasmeeEngine(
     private val main = Handler(Looper.getMainLooper())
 
     @Volatile private var running = false
+    /** The number of the run [running] speaks of: an earlier run's late failure is not this one's. */
+    @Volatile private var run = 0
+    /** After [release] nothing more is delivered: the screen it was for may be gone. */
+    @Volatile private var released = false
     private var source: Job? = null
     private var decoding: Job? = null
     private var prepareJob: Job? = null
 
     // Decoder-owned from here down.
-    private var model = 0L
-    private var engine = 0L
+    @Volatile private var model = 0L
+    @Volatile private var engine = 0L
     private var loadFailed = false
+    /** The run the decoder is on. */
+    private var decodingRun = 0
     private val levels = MainThreadLevelPoster(onLevel)
     /** The run's [recording], as the decoder took it when the run began. */
     private var hearing: TasmeeRecording? = null
@@ -85,6 +91,7 @@ class TasmeeEngine(
             val rec = hearing
             val at = rec?.samples ?: 0L
             main.post {
+                if (released) return@post
                 rec?.eventSample = at
                 this@TasmeeEngine.onPartial(text)
             }
@@ -96,17 +103,20 @@ class TasmeeEngine(
             val at = rec?.samples ?: 0L
             rec?.markTakeEnd()
             main.post {
+                if (released) return@post
                 rec?.eventSample = at
                 this@TasmeeEngine.onFinal(text)
             }
         }
 
-        override fun onLevel(level: Float, speech: Boolean) = levels.post(level, speech)
+        override fun onLevel(level: Float, speech: Boolean) {
+            if (!released) levels.post(level, speech)
+        }
 
         // mic-silent: some devices open an AudioRecord that only ever yields silence (seen on
         // HONOR/Huawei with certain source/encoding combos).
         override fun onError(reason: String) {
-            if (running) fail(reason)
+            if (running) fail(reason, decodingRun)
         }
     }
 
@@ -146,15 +156,15 @@ class TasmeeEngine(
 
     fun start() {
         if (running) return
-        listen { send ->
-            val mic = TasmeeMic.open(RATE) ?: return@listen fail("mic-unavailable")
-            val reader = TasmeeMicReader.start(mic) ?: return@listen fail("mic-unavailable")
+        listen { id, send ->
+            val mic = TasmeeMic.open(RATE) ?: return@listen fail("mic-unavailable", id)
+            val reader = TasmeeMicReader.start(mic) ?: return@listen fail("mic-unavailable", id)
             if (mic.rate != RATE) Log.i(TAG, "resampling mic from ${mic.rate} Hz to $RATE Hz")
-            main.post(onListening)
+            main.post { if (!released) onListening() }
             try {
                 while (isActive && running) {
                     val n = reader.read()
-                    if (n < 0) return@listen fail("mic-unavailable")
+                    if (n < 0) return@listen fail("mic-unavailable", id)
                     if (n > 0) reader.chunk(n)?.let(send)
                 }
             } finally {
@@ -166,10 +176,10 @@ class TasmeeEngine(
 
     fun feedTestWav(path: String) {
         stop()
-        listen { send ->
+        listen { id, send ->
             val samples = TasmeeMic.readPcm16Wav(path)
             Log.i(TAG, "feeding ${samples.size / RATE.toFloat()} s from $path")
-            main.post(onListening)
+            main.post { if (!released) onListening() }
             val t0 = SystemClock.elapsedRealtime()
             var i = 0
             while (i < samples.size && isActive && running) {
@@ -178,12 +188,14 @@ class TasmeeEngine(
                 i = end
                 delay(t0 + i * 1000L / RATE - SystemClock.elapsedRealtime())
             }
-            running = false
+            if (id == run) running = false
         }
     }
 
     /** One audio source into a fresh queue; the decoder ends the take when the source closes it. */
-    private fun listen(produce: suspend CoroutineScope.(send: (FloatArray) -> Unit) -> Unit) {
+    private fun listen(produce: suspend CoroutineScope.(id: Int, send: (FloatArray) -> Unit) -> Unit) {
+        val id = run + 1
+        run = id
         running = true
         val queue = Channel<FloatArray>(Channel.UNLIMITED)
         val lastSource = source
@@ -192,8 +204,9 @@ class TasmeeEngine(
         decoding = scope.launch(decoder) {
             lastDecoding?.join()
             hearing = rec
+            decodingRun = id
             val native = load()
-            if (native == 0L) return@launch fail("model-load-failed")
+            if (native == 0L) return@launch fail("model-load-failed", id)
             for (chunk in queue) {
                 rec?.append(chunk)
                 TasmeeNative.engineFeed(native, chunk, chunk.size, events)
@@ -201,25 +214,29 @@ class TasmeeEngine(
             // The source closed: what was still being heard is the last final.
             TasmeeNative.engineEnd(native, events)
         }
-        source = scope.launch(Dispatchers.IO) {
+        val producing = scope.launch(Dispatchers.IO) {
             // One AudioRecord at a time.
             lastSource?.join()
             try {
-                produce { queue.trySend(it) }
+                produce(id) { queue.trySend(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 Log.e(TAG, "audio source failed", e)
-                fail("engine-crashed")
-            } finally {
-                queue.close()
+                fail("engine-crashed", id)
             }
         }
+        // Not in a finally: a source cancelled before it ran, or while it waited for the last
+        // one, never reaches it, and the decoder would wait on this queue for good.
+        producing.invokeOnCompletion { queue.close() }
+        source = producing
     }
 
-    private fun fail(reason: String) {
+    /** Run [id] failed. One that is no longer the current run has nothing left to stop or report. */
+    private fun fail(reason: String, id: Int) {
+        if (id != run) return
         running = false
-        main.post { onError(reason) }
+        main.post { if (!released) onError(reason) }
     }
 
     fun stop() {
@@ -234,6 +251,7 @@ class TasmeeEngine(
     }
 
     fun release() {
+        released = true
         stop()
         scope.launch(decoder) {
             decoding?.join()
@@ -243,6 +261,13 @@ class TasmeeEngine(
             model = 0L
             scope.cancel()
         }
+    }
+
+    // [release] was never called: the model (25 MB) and the engine are still there to free.
+    @Suppress("unused")
+    protected fun finalize() {
+        TasmeeNative.engineFree(engine)
+        TasmeeNative.modelFree(model)
     }
 }
 

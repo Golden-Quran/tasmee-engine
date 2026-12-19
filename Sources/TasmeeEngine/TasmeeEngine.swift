@@ -48,6 +48,8 @@ public final class TasmeeEngine {
     /// The audio source feeding the decoder now; 0 for none. A chunk from any other is dropped.
     private var source = 0
     private var lastSource = 0
+    /// Set by [release]: nothing more is delivered, the screen it was for may be gone.
+    private var _closed = false
 
     // Main-thread.
     private var audioEngine: AVAudioEngine?
@@ -93,6 +95,8 @@ public final class TasmeeEngine {
 
     public var isRunning: Bool { running }
 
+    private var closed: Bool { lock.withLock { _closed } }
+
     /// Decoder queue.
     private func load() -> OpaquePointer? {
         if let engine { return engine }
@@ -125,7 +129,9 @@ public final class TasmeeEngine {
             let session = AVAudioSession.sharedInstance()
             // .measurement: no voice processing. The model was trained on unprocessed recitation
             // audio, and noise suppression and AGC distort the low-energy consonant tails.
-            try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
+            // No options: .duckOthers is for the playback categories, and .record already
+            // silences other audio.
+            try session.setCategory(.record, mode: .measurement)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
             #endif
             let engine = AVAudioEngine()
@@ -146,7 +152,7 @@ public final class TasmeeEngine {
             }
             engine.prepare()
             try engine.start()
-            DispatchQueue.main.async(execute: onListening)
+            DispatchQueue.main.async { if !self.closed { self.onListening() } }
         } catch {
             Self.log.error("mic open failed: \(String(describing: error))")
             fail("mic-unavailable")
@@ -163,7 +169,7 @@ public final class TasmeeEngine {
                 return self.fail("engine-crashed")
             }
             Self.log.info("feeding \(Float(samples.count) / Float(Self.RATE)) s from \(url.path)")
-            DispatchQueue.main.async(execute: self.onListening)
+            DispatchQueue.main.async { if !self.closed { self.onListening() } }
             let t0 = DispatchTime.now().uptimeNanoseconds
             var i = 0
             while i < samples.count && self.running && self.lock.withLock({ self.source == id }) {
@@ -245,7 +251,7 @@ public final class TasmeeEngine {
         running = false
         closeMic()
         endSource()
-        DispatchQueue.main.async { self.onError(reason) }
+        DispatchQueue.main.async { if !self.closed { self.onError(reason) } }
     }
 
     /// Close the mic. What was still being heard arrives as one last final.
@@ -268,6 +274,7 @@ public final class TasmeeEngine {
 
     /// Free the native model. The engine is unusable afterwards.
     public func release() {
+        lock.withLock { _closed = true }
         stop()
         decoder.async {
             self.released = true
@@ -295,6 +302,7 @@ public final class TasmeeEngine {
                 Self.log.debug("partial: \(text)")
                 let rec = hearing, at = rec?.samples ?? 0
                 DispatchQueue.main.async {
+                    if self.closed { return }
                     rec?.eventSample = at
                     self.onPartial(text)
                 }
@@ -304,6 +312,7 @@ public final class TasmeeEngine {
                 let rec = hearing, at = rec?.samples ?? 0
                 rec?.markTakeEnd()
                 DispatchQueue.main.async {
+                    if self.closed { return }
                     rec?.eventSample = at
                     self.onFinal(text)
                 }

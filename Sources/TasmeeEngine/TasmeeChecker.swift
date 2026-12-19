@@ -107,7 +107,7 @@ public final class TasmeeChecker {
         pendingPartial = text
         judge(text, isFinal: false, judgeTail: false)
         settle?.cancel()
-        if !text.allSatisfy(\.isWhitespace) {
+        if !text.unicodeScalars.allSatisfy(\.isWhitespace) {
             let item = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.judge(self.pendingPartial, isFinal: false, judgeTail: true)

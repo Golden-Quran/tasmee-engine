@@ -2,7 +2,7 @@ name: tasmee
 description: >-
   Hear a Quran recitation and mark its mistakes word by word, offline. The Tasmee engine for
   Dart and Flutter: Android, iOS, macOS, Linux, Windows and the web.
-version: 0.4.7
+version: 0.4.8
 repository: https://github.com/Golden-Quran/tasmee-engine
 # It builds the C sources of the repository it sits in (../../c), so it is used as a git or
 # path dependency, not from pub.dev.

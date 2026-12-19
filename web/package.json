@@ -1,6 +1,6 @@
 {
   "name": "tasmee",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "description": "Hear a Quran recitation and mark its mistakes word by word, offline in the browser: the Tasmee engine as WebAssembly",
   "type": "module",
   "main": "./src/tasmee.js",

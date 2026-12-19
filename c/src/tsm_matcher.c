@@ -477,7 +477,9 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
         } else if (word->heard_from == word->heard_to) {
             grade = TSM_GRADE_SKIPPED;
         } else {
-            grade = tsm_align_compare(expected, n_expected, heard, n_heard, &e, &h, land, lo, hi, prev, &word->reason);
+            /* The ayah's last word, with nothing heard after it in a complete segment: a stop. */
+            const bool at_stop = complete && r->remainder_length == 0 && w == n_cuts - 1;
+            grade = tsm_align_compare(expected, n_expected, heard, n_heard, &e, &h, land, lo, hi, prev, at_stop, &word->reason);
             /* The segment ends inside this word: a pause for breath, or the one consonant
              * two words share. Not a wrong word: it stays open, and the lane carries what
              * was heard of it into the next segment. */

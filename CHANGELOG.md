@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.8
+
 - Qalqalah at a stop, when the letter is not heard at all. With no release the closure is
   quiet, and the model often writes the word without its last letter: أَحَدٌ heard as ءَحَ.
   When a segment is complete and ends there, the ayah's last word heard whole up to a last

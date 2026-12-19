@@ -54,7 +54,7 @@ final tasmee = await LiveTasmee.start(
 final checker = await tasmee.checker(1);
 checker.states.listen((state) {
   // state.ayahs[i].words[j]: expected, status (pending, current, correct, harakat, wrong),
-  // reason (vowel, madd, ghunnah) and heard; state.currentAyah, state.done,
+  // reason (vowel, madd, ghunnah, qalqalah) and heard; state.currentAyah, state.done,
   // state.level and state.speech for a meter, state.error ("mic-silent", ...).
 });
 

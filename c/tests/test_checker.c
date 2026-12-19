@@ -136,9 +136,19 @@ static void test_text(const tsm_table *table) {
     const tsm_ayah *ayah = &tsm_checker_session(c)->ayahs[0];
     CHECK(ayah->words[11].status == TSM_WORD_HARAKAT && ayah->words[11].reason == TSM_REASON_GHUNNAH);
     CHECK(ayah->words[10].status == TSM_WORD_CORRECT && ayah->words[10].reason == TSM_REASON_NONE);
-    tsm_buf_free(&whole);
     tsm_buf_free(&noon);
     tsm_buf_free(&sign);
+    tsm_checker_free(c);
+
+    /* A stop with no qalqalah: the same ayah ends on the ب of الغيوب, word 14, and the engine
+     * writes its sign of no qalqalah after it. */
+    tsm_buf_push(&whole, TSM_NO_QALQALAH);
+    c = tsm_checker_new(NULL, table, 5, 109, 109);
+    tsm_checker_hear(c, whole.p, whole.n, true);
+    ayah = &tsm_checker_session(c)->ayahs[0];
+    CHECK(ayah->words[14].status == TSM_WORD_HARAKAT && ayah->words[14].reason == TSM_REASON_QALQALAH);
+    CHECK(ayah->words[13].status == TSM_WORD_CORRECT && ayah->words[13].reason == TSM_REASON_NONE);
+    tsm_buf_free(&whole);
     tsm_checker_free(c);
 
     /* A wrong word says what was heard. */

@@ -1,7 +1,7 @@
 # Tasmee example
 
 Pick a passage, press Start and recite: each word turns green (correct), amber (a vowel, a
-madd or a ghunnah, with the reason) or red (another word, with what was heard). One screen,
+madd, a ghunnah or a qalqalah, with the reason) or red (another word, with what was heard). One screen,
 `lib/main.dart`, over `package:tasmee` and the `record` plugin for the microphone.
 
 The engine's files are not in this directory in git. Put them there first:

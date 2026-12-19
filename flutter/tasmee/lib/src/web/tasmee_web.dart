@@ -362,7 +362,7 @@ final class _WebChecker extends _Owned implements Checker {
         index: w,
         expected: _expected[a][w],
         status: status,
-        reason: status == WordStatus.harakat && reason > 0 ? MistakeReason.values[reason - 1] : null,
+        reason: status == WordStatus.harakat ? MistakeReason.of(reason) : null,
         heard: n.str(n.u32[(at + 12) >> 2], n.i32[(at + 16) >> 2]),
         excluded: n.u8[at + 8] != 0,
       );

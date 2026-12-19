@@ -11,7 +11,7 @@ export const CHUNK: 1600;
 export const LEAD_SECONDS: 1;
 
 export type WordStatus = "pending" | "current" | "correct" | "harakat" | "wrong";
-export type MistakeReason = "vowel" | "madd" | "ghunnah";
+export type MistakeReason = "vowel" | "madd" | "ghunnah" | "qalqalah";
 
 export interface Word {
   /** 0-based within its ayah, one per word of the mushaf. */

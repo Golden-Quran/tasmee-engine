@@ -200,8 +200,8 @@ did.
 (built with no warnings; not run here), Emscripten 7. The CI adds MSVC and Apple clang.
 
 **Tests**: `test_engine` 528 checks (every kernel level; a model used in place at a
-4-aligned address; a damaged file at every one of 400 bytes), `test_checker` 60,
-`test_grader` 20,723, all also under ASan + UBSan (GCC) and compiled to WebAssembly.
+4-aligned address; a damaged file at every one of 400 bytes), `test_checker` 62,
+`test_grader` 20,730, all also under ASan + UBSan (GCC) and compiled to WebAssembly.
 
 **The lane on a take that does not anchor** (55:13 said over and over in a session on 2:282,
 one `tsm_lane_judge` of a partial): 7 times 24.5 ms before, 9.0 ms now; 13 times 79 ms, 45

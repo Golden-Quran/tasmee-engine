@@ -22,7 +22,7 @@ export const CHUNK = RATE / 10;
 export const LEAD_SECONDS = 1;
 
 const STATUS = ["pending", "current", "correct", "harakat", "wrong"];
-const REASON = [null, "vowel", "madd", "ghunnah"];
+const REASON = [null, "vowel", "madd", "ghunnah", "qalqalah"];
 const KIND = ["partial", "final", "level", "error"];
 const LOCATE = ["found", "listening", "ambiguous", "gave-up"];
 
@@ -238,7 +238,7 @@ export class Checker extends Handle {
           index: w,
           expected: this._expected[a].words[w],
           status: STATUS[status],
-          reason: status === 3 ? REASON[i32[(word + 4) >> 2]] : null,
+          reason: status === 3 ? REASON[i32[(word + 4) >> 2]] ?? null : null,
           heard: n.str(u32[(word + 12) >> 2], i32[(word + 16) >> 2]),
           excluded: u8[word + 8] !== 0,
         };
@@ -413,7 +413,7 @@ export class Tasmee {
     this._modelData = modelData;
     this._table = table;
     this.closed = false;
-    /** The library's version, e.g. "0.4.6". */
+    /** The library's version, e.g. "0.4.7". */
     this.version = native.cstr(native.x.tsm_version());
     /** The kernels this build runs: "simd128" or "portable". */
     this.kernels = native.cstr(native.x.tsm_kernels());

@@ -50,7 +50,7 @@ final class LiveState {
 final class LiveTasmee {
   final Transport _transport;
 
-  /// The library's version, e.g. "0.4.6".
+  /// The library's version, e.g. "0.4.7".
   final String version;
 
   /// The kernels the engine runs here: "neon-dotprod", "avx2", "simd128", ...

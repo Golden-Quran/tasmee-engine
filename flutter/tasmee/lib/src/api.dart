@@ -39,7 +39,7 @@ abstract interface class Tasmee {
   /// Loads the engine from files on disk. Not on the web.
   static Future<Tasmee> open({required String spans, String? model}) => platform.open(spans: spans, model: model);
 
-  /// The library's version, e.g. "0.4.6".
+  /// The library's version, e.g. "0.4.7".
   String get version;
 
   /// The kernels the engine runs on this machine: "avx2-vnni", "avx2", "sse2", "neon-dotprod",

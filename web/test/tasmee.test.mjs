@@ -99,6 +99,16 @@ test("a ghunnah left out is a ghunnah mistake", () => {
   c.free();
 });
 
+test("a stop with no qalqalah is a qalqalah mistake", () => {
+  // 5:109 ends on the ب of الغيوب; the engine writes U+06E0 after it when it hears no release.
+  const c = tasmee.checker(5, 109, 109);
+  c.hear(spans["5:109"].p + "\u06E0");
+  const words = c.ayahs[0].words;
+  assert.deepEqual([words[14].status, words[14].reason], ["harakat", "qalqalah"]);
+  assert.deepEqual([words[13].status, words[13].reason], ["correct", null]);
+  c.free();
+});
+
 test("a wrong word says what was heard", () => {
   const c = tasmee.checker(114, 1, 1);
   c.hear(passage(114, 1, 1).replace("قُل", "كُل"));

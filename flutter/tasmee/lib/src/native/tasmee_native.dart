@@ -288,7 +288,7 @@ final class _NativeChecker extends _Owned implements Checker {
           index: w,
           expected: _expected[a][w],
           status: status,
-          reason: status == WordStatus.harakat && word.reason > 0 ? MistakeReason.values[word.reason - 1] : null,
+          reason: status == WordStatus.harakat ? MistakeReason.of(word.reason) : null,
           heard: _str(word.spoken, word.spokenLen),
           excluded: word.excluded,
         ));

@@ -46,4 +46,4 @@ SIZE(tsm_locate_result, 20);
 _Static_assert(TSM_EVENT_PARTIAL == 0 && TSM_EVENT_FINAL == 1 && TSM_EVENT_LEVEL == 2 && TSM_EVENT_ERROR == 3, "tsm_event_kind");
 _Static_assert(TSM_WORD_PENDING == 0 && TSM_WORD_CURRENT == 1 && TSM_WORD_CORRECT == 2 && TSM_WORD_HARAKAT == 3 &&
                TSM_WORD_WRONG == 4, "tsm_word_status");
-_Static_assert(TSM_REASON_NONE == 0 && TSM_REASON_VOWEL == 1 && TSM_REASON_MADD == 2 && TSM_REASON_GHUNNAH == 3, "tsm_reason");
+_Static_assert(TSM_REASON_NONE == 0 && TSM_REASON_VOWEL == 1 && TSM_REASON_MADD == 2 && TSM_REASON_GHUNNAH == 3 && TSM_REASON_QALQALAH == 4, "tsm_reason");

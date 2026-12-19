@@ -75,6 +75,16 @@ void sharedTests(Future<Files> Function() read, {required Set<String> kernels}) 
     c.dispose();
   });
 
+  test('a stop with no qalqalah is a qalqalah mistake', () {
+    // 5:109 ends on the ب of الغيوب; the engine writes U+06E0 after it when it hears no release.
+    final c = tasmee.checker(5, first: 109, last: 109);
+    c.hear('${span(files.spans, 5, 109)['p']}\u06E0');
+    final words = c.ayahs[0].words;
+    expect((words[14].status, words[14].reason), (WordStatus.harakat, MistakeReason.qalqalah));
+    expect((words[13].status, words[13].reason), (WordStatus.correct, null));
+    c.dispose();
+  });
+
   test('a wrong word says what was heard', () {
     final c = tasmee.checker(114, last: 1);
     c.hear(passage(files.spans, 114, 1, 1).replaceFirst('قُل', 'كُل'));

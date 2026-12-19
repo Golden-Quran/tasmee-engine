@@ -19,8 +19,8 @@ stopButton.onclick = () => checker.stop();
 ```
 
 `ayahs[i].words[j]` has `expected` (the word, readable Arabic), `status` (`"pending"`,
-`"current"`, `"correct"`, `"harakat"`, `"wrong"`), `reason` (`"vowel"`, `"madd"`, `"ghunnah"`
-for a harakat word) and `heard` (what was said instead).
+`"current"`, `"correct"`, `"harakat"`, `"wrong"`), `reason` (`"vowel"`, `"madd"`, `"ghunnah"`,
+`"qalqalah"` for a harakat word) and `heard` (what was said instead).
 
 ## Build
 

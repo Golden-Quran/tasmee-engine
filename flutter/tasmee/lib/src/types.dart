@@ -12,7 +12,7 @@ enum WordStatus {
   /// Said as written.
   correct,
 
-  /// The letters are right; a vowel, a madd or a ghunnah is not ([Word.reason]).
+  /// The letters are right; a vowel, a madd, a ghunnah or a qalqalah is not ([Word.reason]).
   harakat,
 
   /// Another word was said ([Word.heard]), or it was skipped.
@@ -29,6 +29,13 @@ enum MistakeReason {
 
   /// A doubled noon or meem said with no ghunnah.
   ghunnah,
+
+  /// A stop on ق ط ب ج or د said with no qalqalah.
+  qalqalah;
+
+  /// The reason for the C library's number (TSM_REASON_*); null for none, and for one a
+  /// newer engine added that this package does not know.
+  static MistakeReason? of(int code) => code > 0 && code <= values.length ? values[code - 1] : null;
 }
 
 /// One word of the mushaf and its verdict.

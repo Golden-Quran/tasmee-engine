@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Qalqalah at a stop, when the letter is not heard at all. With no release the closure is
+  quiet, and the model often writes the word without its last letter: أَحَدٌ heard as ءَحَ.
+  When a segment is complete and ends there, the ayah's last word heard whole up to a last
+  ق ط ب ج or د that was not heard is marked HARAKAT with reason `QALQALAH`. It was left
+  unjudged (أحد: two letters of three) or passed (ٱلۡفَلَقِ: four of five). Not when anything
+  was heard after it, nor while the reciter may still be saying it. Measured with
+  `tsm_tajweed --bench` (the ب of الغيوب, 159 people): 25 of the 58 left out are marked (21
+  before), and 7 of the 101 said (5). On 162 recordings of ayat that end on such a letter,
+  copied with the release cut off after the closure: 54 marked (40); Al-Ikhlas, 5 of 9 (0).
+  `tsm_score`: no change on 1,075 studio recitations; on 1,497 Tarteel users' recordings 5
+  more words marked (755), unlabelled. The grader vectors change where a segment ends before
+  that letter (11 lines).
+
 ## 0.4.7
 
 - Qalqalah at a stop. A take's final that ends where the reciter stopped, on ق ط ب ج or د,

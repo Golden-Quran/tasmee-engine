@@ -202,6 +202,11 @@ static bool unsure_at(const tsm_cp *heard, int n_heard, const tsm_skel *h, int a
     return after < n_heard && heard[after] == UNSURE;
 }
 
+/* Expected consonant k landed on the same letter. */
+static bool exact(const tsm_skel *e, const tsm_skel *h, const int *land, int k) {
+    return k >= 0 && k < e->n && land[k] >= 0 && land[k] < h->n && e->s[k] == h->s[land[k]];
+}
+
 /*
  * A و or ف with a fatha at the head of a word is a word of its own ("and", "so"). Said where
  * the ayah has none, left out, or one said for the other, it is the slip into a similar ayah
@@ -246,7 +251,7 @@ static bool conjunction_slip(const tsm_cp *expected, int n_expected, const tsm_c
 
 tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp *heard, int n_heard,
                             const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi, int prev,
-                            tsm_reason *why) {
+                            bool at_stop, tsm_reason *why) {
     int matched = 0, total = 0, madd_dropped = 0;
     bool harakat = false, madd = false, cut_short = false, no_ghunnah = false, no_qalqalah = false;
     *why = TSM_REASON_NONE;
@@ -260,6 +265,16 @@ tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp
     for (int k = lo; k <= hi; k++) {
         total++;
         int at = k >= 0 && k < e->n ? land[k] : -1;
+        /* The ayah's last letter, a qalqalah letter, not heard after a word heard whole up to
+         * it: at a stop that letter is a closure and its release, and with no release the
+         * closure is quiet. The model then writes the word without it, and the word was left
+         * unjudged (three letters of three, two heard) or passed (more). */
+        if (at_stop && k == hi && hi > lo && (at < 0 || at >= h->n) && is_qalqalah(expected[e->idx[k]]) &&
+            exact(e, h, land, k - 1)) {
+            total--;
+            no_qalqalah = true;
+            continue;
+        }
         if (at < 0 || at >= h->n) {
             if (is_long(expected[e->idx[k]])) madd_dropped++;
             /* A still noon before a waw, not heard, is not a missing letter: everywhere else

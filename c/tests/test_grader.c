@@ -1239,6 +1239,26 @@ static tsm_grade grade_with_no_qalqalah(const tsm_table *table, int sura, int ay
     return g;
 }
 
+/* The last word of an ayah read as written up to its last letter, then `after` (a NUL-ended
+ * string of code points, "" for nothing): its grade when the segment is `complete`. */
+static tsm_grade grade_without_last_letter(const tsm_table *table, int sura, int ayah, bool complete, const tsm_cp *after) {
+    tsm_span e;
+    CHECK(tsm_table_get(table, sura, ayah, &e));
+    int at = e.n - 1;
+    while (at > 0 && !tsm_script_is_consonant(&e.phonemes[at], 1)) at--;
+    tsm_buf heard = {0};
+    tsm_buf_append(&heard, e.phonemes, at);
+    while (*after) tsm_buf_push(&heard, *after++);
+    tsm_ayah_result *r = tsm_matcher_grade(e.phonemes, e.n, e.cuts, e.n_cuts, heard.p, heard.n, complete, NULL, 0);
+    const tsm_word_result *w = &r->words[e.n_cuts - 1];
+    tsm_grade g = w->grade;
+    last_reason = w->reason;
+    CHECK(!w->end_heard);
+    tsm_ayah_result_free(r);
+    tsm_buf_free(&heard);
+    return g;
+}
+
 /* 16 kHz audio of a vowel that stops at 0.5 s, then quiet; with a release 60 ms into the
  * closure when `release`. The letter's token time is 0.7 s, as late as the model writes it. */
 static float *stop_audio(bool release, size_t n) {
@@ -1272,6 +1292,18 @@ static void test_qalqalah(const tsm_table *table) {
     /* ٱلۡغُيُوبِ, the last word of 5:109, is marked; عَلَّٰمُ before it, which ends on a meem, is not. */
     CHECK(grade_with_no_qalqalah(table, 5, 109, 14) == TSM_GRADE_HARAKAT && last_reason == TSM_REASON_QALQALAH);
     CHECK(grade_with_no_qalqalah(table, 5, 109, 13) == TSM_GRADE_CORRECT && last_reason == TSM_REASON_NONE);
+
+    /* With no release the closure is quiet, and the model often writes the word without the
+     * letter: at the end of a segment that is the same mistake. أَحَدٌ (112:1) heard as
+     * ءَحَ was left unjudged, ٱلۡفَلَقِ (113:1) heard as ٱلۡفَلَ passed. */
+    static const tsm_cp none[] = {0}, other[] = {0x0636, 0};
+    CHECK(grade_without_last_letter(table, 112, 1, true, none) == TSM_GRADE_HARAKAT && last_reason == TSM_REASON_QALQALAH);
+    CHECK(grade_without_last_letter(table, 113, 1, true, none) == TSM_GRADE_HARAKAT && last_reason == TSM_REASON_QALQALAH);
+    /* Not while the reciter may still be saying it, nor with another letter said after it. */
+    CHECK(grade_without_last_letter(table, 112, 1, false, none) == TSM_GRADE_PENDING);
+    CHECK(grade_without_last_letter(table, 112, 1, true, other) != TSM_GRADE_HARAKAT);
+    /* A last letter that is no qalqalah letter: the meem of 1:1. */
+    CHECK(grade_without_last_letter(table, 1, 1, true, none) != TSM_GRADE_HARAKAT);
 }
 
 int main(void) {

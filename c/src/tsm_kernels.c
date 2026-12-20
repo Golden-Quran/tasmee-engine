@@ -684,12 +684,37 @@ static void qmatmul_dotprod(const uint8_t *q, int rows, int k, const int8_t *wt,
     const float32x4_t vscale = vdupq_n_f32(scale);
     const int k16 = k & ~15;
     int j = 0;
-    /* Outputs outside, input rows inside: eight rows of weights stay in the nearest cache
-     * while every input row passes over them. */
+    /* Reuse each weight vector across four inputs. Four outputs keep the 16
+     * accumulators in registers. Leave odd rows and partial vectors to the loop below. */
+    const int tiled_rows = k == k16 ? rows - rows % 4 : 0;
     for (; j + 8 <= m; j += 8) {
         const int8_t *w = wt + (size_t)j * k;
         const int32x4_t fix_lo = vmulq_s32(fix, vld1q_s32(wsum + j)), fix_hi = vmulq_s32(fix, vld1q_s32(wsum + j + 4));
-        for (int r = 0; r < rows; r++) {
+        for (int r = 0; r < tiled_rows; r += 4) {
+            const uint8_t *x = q + (size_t)r * k;
+            for (int b = 0; b < 8; b += 4) {
+                int32x4_t acc[4][4] = {0};
+                for (int i = 0; i < k16; i += 16) {
+                    int8x16_t v[4];
+                    for (int t = 0; t < 4; t++)
+                        v[t] = vreinterpretq_s8_u8(veorq_u8(vld1q_u8(x + (size_t)t * k + i), flip));
+                    for (int c = 0; c < 4; c++) {
+                        const int8x16_t weight = vld1q_s8(w + (size_t)(b + c) * k + i);
+                        for (int t = 0; t < 4; t++)
+                            acc[t][c] = vdotq_s32(acc[t][c], v[t], weight);
+                    }
+                }
+                for (int t = 0; t < 4; t++) {
+                    const int32x4_t sum = vpaddq_s32(vpaddq_s32(acc[t][0], acc[t][1]),
+                                                     vpaddq_s32(acc[t][2], acc[t][3]));
+                    const int32x4_t corrected = vaddq_s32(sum, b ? fix_hi : fix_lo);
+                    float32x4_t value = vmulq_f32(vcvtq_f32_s32(corrected), vscale);
+                    if (bias) value = vaddq_f32(vld1q_f32(bias + j + b), value);
+                    vst1q_f32(out + (size_t)(r + t) * m + j + b, value);
+                }
+            }
+        }
+        for (int r = tiled_rows; r < rows; r++) {
             const uint8_t *x = q + (size_t)r * k;
             int32x4_t a0 = vdupq_n_s32(0), a1 = a0, a2 = a0, a3 = a0, a4 = a0, a5 = a0, a6 = a0, a7 = a0;
             for (int i = 0; i < k16; i += 16) {

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.9
 
 - Hadr with no breath is followed to the end. A take that runs through several ayat, each
   heard with its first word wrong (the model hears the head of a joined ayah badly), was

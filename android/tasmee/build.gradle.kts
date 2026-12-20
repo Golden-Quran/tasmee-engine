@@ -5,7 +5,7 @@ plugins {
 
 // Maven Central: org.goldenquran. JitPack sets GROUP to its own (com.github.Golden-Quran).
 group = providers.environmentVariable("GROUP").orElse("org.goldenquran").get()
-version = providers.environmentVariable("VERSION").orElse("0.4.8").get()
+version = providers.environmentVariable("VERSION").orElse("0.4.9").get()
 
 android {
     namespace = "org.goldenquran.tasmee"

@@ -1,7 +1,9 @@
 # Model licence
 
 The model weights in `Sources/TasmeeEngine/Model/tasmee/model.tsm` (the same weights as ONNX:
-`model/model.int8.onnx`) are licensed under
+`model/model.int8.onnx`, and in fp32 on the
+[`model-wasl-e31` release](https://github.com/Golden-Quran/tasmee-engine/releases/tag/model-wasl-e31))
+are licensed under
 **Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)**:
 https://creativecommons.org/licenses/by-sa/4.0/legalcode
 

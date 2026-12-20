@@ -521,11 +521,14 @@ web/                                  the engine as WebAssembly, the JavaScript 
 flutter/tasmee/                       Dart package (dart:ffi natively, WebAssembly on the web), example app
 tools/                                phonemizer and table builder (Python 3, no dependencies);
                                       model converter and checks (onnx, numpy, onnxruntime)
+training/                             how the model was trained (icefall recipe, Apache-2.0);
+                                      fp32 weights on the model-wasl-e31 release
 ```
 
 ## Licences
 
 - Code: public domain, [Unlicense](LICENSE): use, change and redistribute it with no conditions.
+  The training recipe in `training/` is Apache-2.0 ([training/LICENSE](training/LICENSE)).
 - Model weights: [CC BY-SA 4.0](MODEL_LICENSE.md). Credit the model; a changed or retrained
   model must stay CC BY-SA 4.0.
 - Quran text: derived from the [Tanzil Project](https://tanzil.net) text (CC BY 3.0).

@@ -1,0 +1,1 @@
+../tools/quran_phonemizer.py

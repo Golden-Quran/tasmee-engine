@@ -371,7 +371,35 @@ static void test_empty_feed(const tsm_model *m) {
     tsm_engine_free(e);
 }
 
+/* Exercise complete tiles, row and column remainders, and a partial input vector. */
+static void test_qmatmul_tiles(void) {
+    enum { M = 19, K = 33, R = 9 };
+    uint8_t q[R * K];
+    int8_t w[M * K];
+    int32_t sums[M];
+    float bias[M], expected[R * M], actual[R * M];
+    for (int i = 0; i < R * K; i++) q[i] = (uint8_t)(73 * i + 9);
+    for (int i = 0; i < M * K; i++) w[i] = (int8_t)((31 * i % 255) - 127);
+    for (int k = K - 1; k <= K; k++) {
+        for (int j = 0; j < M; j++) {
+            sums[j] = 0;
+            for (int i = 0; i < k; i++) sums[j] += w[j * k + i];
+            bias[j] = (float)j * 0.03f;
+        }
+        for (int rows = 3; rows <= R; rows++) {
+            for (int b = 0; b <= 1; b++) {
+                const float *add = b ? bias : NULL;
+                tsm_k_qmatmul(q, rows, k, w, sums, add, M, 103, 0.007f, expected, 0);
+                memset(actual, 0, sizeof(actual));
+                tsm_k_qmatmul(q, rows, k, w, sums, add, M, 103, 0.007f, actual, tsm_k_simd_best());
+                CHECK(!memcmp(expected, actual, rows * M * sizeof(float)));
+            }
+        }
+    }
+}
+
 int main(void) {
+    test_qmatmul_tiles();
     const char *error = NULL;
     tsm_model *m = tsm_model_load(MODEL_PATH, &error);
     if (!m) { fprintf(stderr, "%s: %s (run from the repository root)\n", MODEL_PATH, error); return 1; }

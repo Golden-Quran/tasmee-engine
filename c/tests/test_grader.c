@@ -288,6 +288,30 @@ static void test_lane_run_on(const tsm_table *table) {
           s->ayahs[0].words[2].status == TSM_WORD_WRONG && s->ayahs[1].words[0].status == TSM_WORD_CORRECT &&
           s->ayahs[1].words[3].status == TSM_WORD_CORRECT);
     tsm_session_free(s);
+
+    /* Hadr with no breath: every ayah joined to the one before, and each heard with its
+     * first word wrong (إِنَّا as إِمَّا, as the model wrote 18:7 and 18:8 at 1.5x). The take
+     * is followed through all three; 0.4.8 dropped it and left the rest of the session
+     * unplaced. */
+    tsm_span a7, a8, a9;
+    CHECK(tsm_table_get(table, 18, 7, &a7) && tsm_table_get(table, 18, 8, &a8) && tsm_table_get(table, 18, 9, &a9));
+    heard.n = 0;
+    const tsm_span *joined[] = {&a7, &a8, &a9};
+    for (int j = 0; j < 3; j++)
+        for (int i = 0; i < joined[j]->n; i++) {
+            tsm_cp c = joined[j]->phonemes[i];
+            tsm_buf_push(&heard, j < 2 && i < joined[j]->cuts[0] && c == 0x0646 ? 0x0645 : c);
+        }
+    for (int is_final = 0; is_final <= 1; is_final++) {
+        s = tsm_session_of(tsm_table_spans, (void *)table, 18, 7, 10);
+        tsm_lane_reset(lane);
+        CHECK(tsm_lane_judge(lane, s, 18, heard.p, heard.n, is_final, true) == TSM_OUTCOME_GRADED);
+        CHECK(s->ayahs[0].complete && s->ayahs[1].complete && tsm_session_current_ayah_index(s) >= 2);
+        CHECK(s->ayahs[0].words[0].status == TSM_WORD_WRONG && s->ayahs[1].words[0].status == TSM_WORD_WRONG);
+        for (int a = 0; a < 3; a++)
+            for (int w = 1; w < s->ayahs[a].n_words; w++) CHECK(s->ayahs[a].words[w].status == TSM_WORD_CORRECT);
+        tsm_session_free(s);
+    }
     tsm_lane_free(lane);
     tsm_buf_free(&heard);
 }

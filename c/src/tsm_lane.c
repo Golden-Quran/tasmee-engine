@@ -335,10 +335,14 @@ static void links_free(links_t *links) {
 }
 
 /* Every word of the ayah has a verdict and none is against it: the ayah was read, whatever
- * came after it. */
+ * came after it. The first word may be against it when there are more: it is the head of an
+ * ayah the reciter may have joined to the one before (heard badly, see follows_on), and the
+ * word furthest from the next ayah, so it cannot have taken that ayah's head. In hadr read
+ * with no breath every ayah is joined, and holding its first word against it dropped the
+ * whole take from the second such ayah on: the session stopped following the reciter. */
 static bool read_whole(const tsm_ayah_result *r) {
     if (!tsm_result_finished(r)) return false;
-    for (int i = 0; i < r->n_words; i++)
+    for (int i = r->n_words > 1 ? 1 : 0; i < r->n_words; i++)
         if (!said(r->words[i].grade)) return false;
     return true;
 }

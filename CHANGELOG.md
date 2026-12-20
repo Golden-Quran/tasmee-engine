@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Hadr with no breath is followed to the end. A take that runs through several ayat, each
+  heard with its first word wrong (the model hears the head of a joined ayah badly), was
+  dropped from the second such ayah, and the session stopped following the reciter: in 117
+  ten-ayah EveryAyah sessions at 1.5x with no gap, 43 words were never placed; now none. The
+  first word of an ayah no longer keeps the next one from starting a word late. At 1x and 2x
+  nothing changes.
+- ARM64: the dot-product kernel reuses each weight vector across four input rows, with the
+  same bits; one 0.64 s step on an Apple M-series core 11.6 ms before, 10.6 ms now.
 - The web: `web/` builds the engine as WebAssembly (`node web/build.mjs`, Emscripten) with a
   JavaScript package over it: `LiveChecker` (microphone, worker and checker), `Tasmee`
   (checker, whole recordings, recognizer, locator) for a worker or Node, a 16 kHz microphone

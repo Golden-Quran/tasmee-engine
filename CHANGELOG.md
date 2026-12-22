@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - A ghunnah left out is heard, not only timed. The model writes a doubled noon or meem with
   its ghunnah, and a hidden noon (ikhfa), wherever the mushaf has one, said or not; what its

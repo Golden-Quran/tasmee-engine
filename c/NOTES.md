@@ -53,7 +53,7 @@ Written with 0.2.0 (2026-12-13). The public description is in the README and in
   `dllimport` on Windows and default visibility elsewhere (the shared library is built with
   `-fvisibility=hidden`).
 
-- **Ghunnah from the encoder** (`tsm_nasal.h`, `tsm_recognizer_nasal`, after 0.4.9). The model
+- **Ghunnah from the encoder** (`tsm_nasal.h`, `tsm_recognizer_nasal`, 0.5.0). The model
   writes `ن~` and the hidden noon `N` wherever the mushaf has them, said or not, so its tokens
   cannot show a ghunnah left out; the 256 values a frame that its output layer reads still can.
   The recognizer keeps the encoder's rows of the last two chunks (32 KB) and, for each noon,

@@ -60,6 +60,17 @@ void tsm_state_free(tsm_state *state);
  */
 const float *tsm_model_run(const tsm_model *model, tsm_state *state, const float *features);
 
+/*
+ * What the output layer read in the last run: out_frames rows of tsm_model_encoder_dim floats,
+ * valid until the next call on this state. The tokens say what the mushaf has at a place; these
+ * rows still hold how it was said (tsm_nasal.h). NULL and 0 for a model file that does not leave
+ * them whole. tsm_model_head_hash tells one trained model from another: a hash of the output
+ * layer's weights.
+ */
+const float *tsm_model_encoder(const tsm_model *model, tsm_state *state);
+int tsm_model_encoder_dim(const tsm_model *model);
+uint32_t tsm_model_head_hash(const tsm_model *model);
+
 /* --- for the verification tools (c/tools) and tests ------------------------------------ */
 
 int tsm_model_op_count(const tsm_model *m);

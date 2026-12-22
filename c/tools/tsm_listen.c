@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
             const char *token = tsm_model_token(m, tsm_recognizer_tokens(r)[t]);
             tsm_utf8_decode(token, strlen(token), &tokens);
         }
-        if (tokens.n == tsm_recognizer_count(r)) tsm_script_convert_held(tokens.p, tsm_recognizer_times(r), tokens.n, &whole);
+        if (tokens.n == tsm_recognizer_count(r)) tsm_script_convert_heard(tokens.p, tsm_recognizer_times(r), tsm_recognizer_nasal(r), tokens.n, &whole);
         else tsm_script_convert(tokens.p, tokens.n, &whole);
         const int eq = tsm_cp_eq(finals.p, finals.n, whole.p, whole.n);
         printf("%s\t%d finals\t%s\n", argv[i], n_finals, eq ? "same" : "differs");

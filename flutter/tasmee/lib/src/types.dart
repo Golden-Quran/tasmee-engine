@@ -27,7 +27,7 @@ enum MistakeReason {
   /// A madd not said, or a muttasil or lazim madd cut short.
   madd,
 
-  /// A doubled noon or meem said with no ghunnah.
+  /// A doubled noon or meem, or a hidden noon (ikhfa), said with no ghunnah.
   ghunnah,
 
   /// A stop on ق ط ب ج or د said with no qalqalah.

@@ -24,6 +24,13 @@
  * is coarse (a token's time is a step of 40 ms), so the cut is set where it is nearly never
  * wrong, and most ghunnahs left out pass. In plain seconds it tells the 1,505 apart far
  * better and is useless: it marks half of a fast reciter's.
+ *
+ * What the times miss, the encoder holds (tsm_recognizer_nasal, fitted by tools/fit_nasal.py):
+ * tsm_script_convert_heard also writes TSM_NO_GHUNNAH after a doubled noon or meem, and after a
+ * hidden noon, whose rows say no ghunnah was said. On the 159 readers of obadx/qdat_bench, none
+ * of them fitted on: 28 of the 40 doubled noons a hafiz marked as said with no ghunnah and none
+ * of the 118 said with it; 52 of the 93 hidden noons marked as not hidden and 1 of the 64 that
+ * were. The figures of the whole engine are tsm_tajweed's.
  */
 #include "tsm_grader.h"
 
@@ -68,18 +75,22 @@ void tsm_script_hold(const tsm_cp *tokens, const float *times, int n, float *hol
     free(spans);
 }
 
-static void convert(const tsm_cp *tokens, const float *hold, int n, tsm_buf *out);
+static void convert(const tsm_cp *tokens, const float *hold, const float *nasal, int n, tsm_buf *out);
 
-void tsm_script_convert(const tsm_cp *tokens, int n, tsm_buf *out) { convert(tokens, NULL, n, out); }
+void tsm_script_convert(const tsm_cp *tokens, int n, tsm_buf *out) { convert(tokens, NULL, NULL, n, out); }
 
 void tsm_script_convert_held(const tsm_cp *tokens, const float *times, int n, tsm_buf *out) {
+    tsm_script_convert_heard(tokens, times, NULL, n, out);
+}
+
+void tsm_script_convert_heard(const tsm_cp *tokens, const float *times, const float *nasal, int n, tsm_buf *out) {
     float *hold = tsm_xalloc(sizeof(float) * (size_t)(n > 0 ? n : 1));
     tsm_script_hold(tokens, times, n, hold);
-    convert(tokens, hold, n, out);
+    convert(tokens, hold, nasal, n, out);
     free(hold);
 }
 
-static void convert(const tsm_cp *tokens, const float *hold, int n, tsm_buf *out) {
+static void convert(const tsm_cp *tokens, const float *hold, const float *nasal, int n, tsm_buf *out) {
     const int start = out->n;
     for (int i = 0; i < n; i++) {
         tsm_cp c = tokens[i];
@@ -100,11 +111,13 @@ static void convert(const tsm_cp *tokens, const float *hold, int n, tsm_buf *out
         } else if (c == ':' || c == '~') {
             if (out->n > start) tsm_buf_push(out, out->p[out->n - 1]);
             /* Where the labelled readers were measured: a noon or meem after a short vowel. */
-            const bool no_ghunnah = c == '~' && hold && hold[i] > 0 && hold[i] < TSM_HOLD_GHUNNAH && i >= 2 &&
-                                    (tokens[i - 1] == 0x0646 || tokens[i - 1] == 0x0645) && is_short(tokens[i - 2]);
-            if (no_ghunnah) tsm_buf_push(out, TSM_NO_GHUNNAH);
+            const bool brief = c == '~' && hold && hold[i] > 0 && hold[i] < TSM_HOLD_GHUNNAH && i >= 2 &&
+                               (tokens[i - 1] == 0x0646 || tokens[i - 1] == 0x0645) && is_short(tokens[i - 2]);
+            const bool unheard = c == '~' && nasal && i >= 1 && (tokens[i - 1] == 0x0646 || tokens[i - 1] == 0x0645) && nasal[i - 1] < 0;
+            if (brief || unheard) tsm_buf_push(out, TSM_NO_GHUNNAH);
         } else if (c == 'N') {
             tsm_buf_push(out, 0x06BA);
+            if (nasal && nasal[i] < 0) tsm_buf_push(out, TSM_NO_GHUNNAH);
         } else if (c == 'M') {
             tsm_buf_push(out, 0x06FE);
         } else {

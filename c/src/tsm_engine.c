@@ -291,7 +291,7 @@ static bool track(tsm_engine *e, const float *samples, size_t n) {
 }
 
 /* Tokens [from, to) in the span table's script, into e->text. */
-/* A final carries what the times say (tsm_script_convert_held). A partial does not: the pace
+/* A final carries what the times and the encoder say (tsm_script_convert_heard). A partial does not: the pace
  * it is measured against is the take's so far, and a mark made on four syllables was gone by
  * the final for one in six of a set of ordinary readers' marks. */
 static void text_of(tsm_engine *e, int from, int to, bool final) {
@@ -300,7 +300,8 @@ static void text_of(tsm_engine *e, int from, int to, bool final) {
     for (int i = from; i < to; i++)
         tsm_buf_append(&e->scratch, e->token_cp.p + e->token_at[tokens[i]], e->token_at[tokens[i] + 1] - e->token_at[tokens[i]]);
     /* Every token is one code point, so the times line up. */
-    if (final && e->scratch.n == to - from) tsm_script_convert_held(e->scratch.p, tsm_recognizer_times(e->rec) + from, e->scratch.n, &e->text);
+    if (final && e->scratch.n == to - from)
+        tsm_script_convert_heard(e->scratch.p, tsm_recognizer_times(e->rec) + from, tsm_recognizer_nasal(e->rec) + from, e->scratch.n, &e->text);
     else tsm_script_convert(e->scratch.p, e->scratch.n, &e->text);
 }
 

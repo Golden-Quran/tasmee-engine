@@ -407,6 +407,11 @@ int main(void) {
     float *pcm = voice(n);
     CHECK(!strcmp(tsm_version(), TSM_VERSION));
     CHECK(!strcmp(tsm_kernels(), tsm_k_simd_name(tsm_k_simd_best())));
+    {   /* The model in the repository is the one tsm_nasal.h was fitted on (tools/fit_nasal.py). */
+        tsm_recognizer *r = tsm_recognizer_new(m);
+        CHECK(r && tsm_recognizer_judges_nasals(r));
+        tsm_recognizer_free(r);
+    }
     test_policy();
     test_watchdog(m);
     test_determinism(m, pcm, n);

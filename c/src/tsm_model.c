@@ -32,6 +32,8 @@ struct tsm_model {
     uint32_t n_tensors, n_ops, n_states, arena_bytes, state_bytes;
     uint32_t input, output, chunk_frames, chunk_shift, feature_dim, out_frames, vocab, mask_rows;
     size_t scratch_floats;
+    int32_t encoder;            /* the tensor the output layer reads, when a run leaves it whole; else -1 */
+    uint32_t head_hash;
 };
 
 struct tsm_state {
@@ -225,6 +227,28 @@ static int check_op(tsm_model *m, const tsm_op *op, const char **error) {
     return 1;
 }
 
+/* The encoder's rows, out_frames of them: what the output layer (DQL, QMATMUL, LOGSOFTMAX, the
+ * last three ops) turns into log-probabilities. The arena is planned by lifetime, so the tensor
+ * is only offered when none of those three writes where it lies. Called on a checked file. */
+static void find_encoder(tsm_model *m) {
+    m->encoder = -1;
+    m->head_hash = 0;
+    if (m->n_ops < 3) return;
+    const tsm_op *dql = &m->ops[m->n_ops - 3], *mul = dql + 1, *soft = dql + 2;
+    if (dql->opcode != TSM_OP_DQL || mul->opcode != TSM_OP_QMATMUL || soft->opcode != TSM_OP_LOGSOFTMAX) return;
+    if ((uint32_t)soft->out != m->output || soft->in[0] != mul->out || mul->in[0] != dql->out || mul->in[1] < 0) return;
+    const tsm_tensor *t = &m->tensors[dql->in[0]], *w = &m->tensors[mul->in[1]];
+    if (t->kind != TSM_KIND_ARENA || t->dtype != TSM_F32 || numel(t) % m->out_frames || w->kind != TSM_KIND_CONST) return;
+    for (const tsm_op *op = dql; op <= soft; op++) {
+        const tsm_tensor *o = &m->tensors[op->out];
+        if (o->kind == TSM_KIND_ARENA && o->offset < t->offset + t->bytes && t->offset < o->offset + o->bytes) return;
+    }
+    uint32_t hash = 2166136261u;                    /* FNV-1a of the output layer's weights */
+    for (uint32_t i = 0; i < w->bytes; i++) hash = (hash ^ m->data[w->offset + i]) * 16777619u;
+    m->encoder = dql->in[0];
+    m->head_hash = hash;
+}
+
 static int parse(tsm_model *m, const uint8_t *file, size_t bytes, const char **error) {
     const uint16_t one = 1;
     if (*(const uint8_t *)&one != 1) FAIL("big-endian hosts are not supported");
@@ -265,6 +289,7 @@ static int parse(tsm_model *m, const uint8_t *file, size_t bytes, const char **e
     if (out->kind != TSM_KIND_ARENA || out->dtype != TSM_F32 || numel(out) != (uint64_t)m->out_frames * m->vocab) FAIL("bad output tensor");
     if (!m->chunk_shift || m->chunk_shift > m->chunk_frames || !m->out_frames) FAIL("bad header");
 
+    find_encoder(m);
     m->tokens = (const char **)calloc(m->vocab, sizeof(char *));
     if (!m->tokens) FAIL("out of memory");
     const char *p = (const char *)(file + tokens_at), *end = p + tokens_bytes;
@@ -342,6 +367,8 @@ int tsm_model_out_frames(const tsm_model *m) { return (int)m->out_frames; }
 int tsm_model_vocab(const tsm_model *m) { return (int)m->vocab; }
 const char *tsm_model_token(const tsm_model *m, int id) { return id >= 0 && (uint32_t)id < m->vocab ? m->tokens[id] : ""; }
 const void *tsm_model_frontend(const tsm_model *m, size_t *bytes) { *bytes = m->frontend_bytes; return m->frontend; }
+int tsm_model_encoder_dim(const tsm_model *m) { return m->encoder < 0 ? 0 : (int)(numel(&m->tensors[m->encoder]) / m->out_frames); }
+uint32_t tsm_model_head_hash(const tsm_model *m) { return m->head_hash; }
 int tsm_model_input_id(const tsm_model *m) { return (int)m->input; }
 int tsm_model_output_id(const tsm_model *m) { return (int)m->output; }
 int tsm_model_op_count(const tsm_model *m) { return (int)m->n_ops; }
@@ -519,4 +546,8 @@ const float *tsm_model_run(const tsm_model *m, tsm_state *s, const float *featur
     }
     s->chunk++;
     return (const float *)tsm_state_tensor(m, s, (int)m->output);
+}
+
+const float *tsm_model_encoder(const tsm_model *m, tsm_state *s) {
+    return m->encoder < 0 ? NULL : (const float *)tsm_state_tensor(m, s, m->encoder);
 }

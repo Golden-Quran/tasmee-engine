@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- A ghunnah left out is heard, not only timed. The model writes a doubled noon or meem with
+  its ghunnah, and a hidden noon (ikhfa), wherever the mushaf has one, said or not; what its
+  encoder held around the token still tells the two apart (`c/src/tsm_nasal.h`, a weight per
+  value, fitted by `tools/fit_nasal.py`). A final now has `TSM_NO_GHUNNAH` after such a
+  doubled noon or meem however long it was held, and after a hidden noon said as a plain
+  one, and the grader marks the word HARAKAT with the reason `GHUNNAH`. Ikhfa was not graded
+  before. On the 159 readers of obadx/qdat_bench, none of them fitted on (`tsm_tajweed
+  --bench`): a ghunnah left out is heard 63.4% of the time (19.5% before) and one that was
+  said is marked 0.8% of the time (0.8%); a hidden noon said plain 52.1% (0%), one that was
+  hidden 0% (0%); tajweed score 49.1 (30.5). Where two labellers agree that it was left out:
+  24 of 29 ghunnahs, 49 of 73 hidden noons.
+  Correct recitation is marked as before: `tsm_score` on the five EveryAyah reciters, 29 of
+  1,075 recitations and 30 of 4,970 words, the same; 117 ten-ayah sessions at 1x and 2x, the
+  same; six mujawwad reciters, the same. Reciters a fit did not hear have 0.0% to 0.2% of their
+  ghunnahs marked from 0.6x to 1.25x, 0.6% at 1.5x and 0.5% to 2.6% at 2x; no hidden noon.
+  Measured on one ayah (5:109). On other ayat the ghunnah marks follow how briefly the noon
+  was held; the hidden noon before letters other than ت is not checked by anything.
+- `tsm_script_convert_heard`: `tsm_script_convert_held` with the recognizer's verdict on each
+  noon and meem. `TSM_REASON_GHUNNAH` (`GHUNNAH`, `.ghunnah`, `"ghunnah"`) now also names a
+  hidden noon said with no ghunnah.
+- `model.tsm` is the same file and gives the same tokens, times and bits. A recognizer keeps
+  32 KB more.
+
 ## 0.4.9
 
 - Hadr with no breath is followed to the end. A take that runs through several ayat, each

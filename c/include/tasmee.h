@@ -215,6 +215,11 @@ TSM_API void tsm_script_hold(const tsm_cp *tokens, const float *times, int n, fl
  * TSM_NO_GHUNNAH: said with no ghunnah. The sign is no letter and no vowel to the grader. */
 #define TSM_HOLD_GHUNNAH 1.3f
 #define TSM_NO_GHUNNAH 0x06E1
+/* tsm_script_convert_held with what the recognizer made of each noon and meem (one float a
+ * token: below 0, said with no ghunnah; NULL for none): TSM_NO_GHUNNAH then also follows such a
+ * doubled noon or meem, however long it was held, and such a hidden noon (ikhfa). What the
+ * engine's finals are. */
+TSM_API void tsm_script_convert_heard(const tsm_cp *tokens, const float *times, const float *nasal, int n, tsm_buf *out);
 /* And a final that ends where the reciter stopped, on ق ط ب ج or د, is followed by
  * TSM_NO_QALQALAH when the audio shows no release after the letter (tsm_qalqalah_missing).
  * No letter and no vowel to the grader either. */
@@ -278,7 +283,7 @@ typedef enum {
     TSM_REASON_NONE,
     TSM_REASON_VOWEL,          /* a wrong short vowel */
     TSM_REASON_MADD,           /* a madd not said, or a muttasil or lazim madd cut short */
-    TSM_REASON_GHUNNAH,        /* a doubled noon or meem said with no ghunnah */
+    TSM_REASON_GHUNNAH,        /* a doubled noon or meem, or a hidden noon (ikhfa), said with no ghunnah */
     TSM_REASON_QALQALAH,       /* a stop on ق ط ب ج د said with no qalqalah */
 } tsm_reason;
 

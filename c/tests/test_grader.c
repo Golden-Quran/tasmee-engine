@@ -395,6 +395,25 @@ static tsm_grade grade_with_no_ghunnah(const tsm_table *table, int sura, int aya
     return g;
 }
 
+/* The same for the first hidden noon of the word: heard with the sign of no ghunnah after it. */
+static tsm_grade grade_with_noon_not_hidden(const tsm_table *table, int sura, int ayah, int w) {
+    tsm_span e;
+    CHECK(tsm_table_get(table, sura, ayah, &e));
+    int at = w ? e.cuts[w - 1] : 0;
+    while (at < e.cuts[w] && e.phonemes[at] != 0x06BA) at++;
+    CHECK(at < e.cuts[w]);
+    tsm_buf heard = {0};
+    tsm_buf_append(&heard, e.phonemes, at + 1);
+    tsm_buf_push(&heard, TSM_NO_GHUNNAH);
+    tsm_buf_append(&heard, e.phonemes + at + 1, e.n - at - 1);
+    tsm_ayah_result *r = tsm_matcher_grade(e.phonemes, e.n, e.cuts, e.n_cuts, heard.p, heard.n, true, NULL, 0);
+    tsm_grade g = r->words[w].grade;
+    last_reason = r->words[w].reason;
+    tsm_ayah_result_free(r);
+    tsm_buf_free(&heard);
+    return g;
+}
+
 /* The grade of word `w` of an ayah read as written but for the first long madd of that word
  * (a run of four or more), heard as a run of `to`. */
 static tsm_grade grade_with_madd_cut(const tsm_table *table, int sura, int ayah, int w, int to) {
@@ -476,6 +495,35 @@ static void test_madd_held(const tsm_table *table) {
     CHECK(text.n == held.n);
     tsm_buf_free(&take); tsm_buf_free(&text); tsm_buf_free(&held); tsm_buf_free(&cut);
 
+    /* What the encoder made of a noon counts however long it was held (tsm_script_convert_heard):
+     * below 0, the sign follows the doubled noon of إِنَّكَ, and the hidden noon of أَنتَ; above 0 or
+     * not judged, nothing does. A plain meem's score is never read. */
+    {
+        tsm_buf slow = cps("بaتaكaمaجaءiن~aكaءaNتa"), plain = {0}, out = {0};
+        float t[22], heard[22] = {0};
+        for (int i = 0; i < 22; i++) t[i] = 0.5f * (float)i;
+        tsm_script_convert(slow.p, slow.n, &plain);
+        heard[6] = -5.f;                                                 /* the م of مَ */
+        tsm_script_convert_heard(slow.p, t, heard, slow.n, &out);
+        CHECK(tsm_cp_eq(out.p, out.n, plain.p, plain.n));
+        heard[12] = 3.f; heard[19] = 2.f;
+        out.n = 0;
+        tsm_script_convert_heard(slow.p, t, heard, slow.n, &out);
+        CHECK(tsm_cp_eq(out.p, out.n, plain.p, plain.n));
+        heard[12] = -1.f;
+        out.n = 0;
+        tsm_script_convert_heard(slow.p, t, heard, slow.n, &out);
+        CHECK(out.n == plain.n + 1 && out.p[13] == 0x0646 && out.p[14] == TSM_NO_GHUNNAH);
+        heard[12] = 1.f; heard[19] = -0.5f;
+        out.n = 0;
+        tsm_script_convert_heard(slow.p, t, heard, slow.n, &out);
+        CHECK(out.n == plain.n + 1 && out.p[out.n - 4] == 0x06BA && out.p[out.n - 3] == TSM_NO_GHUNNAH);
+        out.n = 0;
+        tsm_script_convert_heard(slow.p, t, NULL, slow.n, &out);
+        CHECK(tsm_cp_eq(out.p, out.n, plain.p, plain.n));
+        tsm_buf_free(&slow); tsm_buf_free(&plain); tsm_buf_free(&out);
+    }
+
     /* Muttasil, أُو۟لَٰٓئِكَ (2:5), and lazim, ٱلضَّآلِّينَ (1:7), measured short: a mistake. */
     CHECK(grade_with_madd_cut(table, 2, 5, 0, 3) == TSM_GRADE_HARAKAT && last_reason == TSM_REASON_MADD);
     CHECK(grade_with_madd_cut(table, 1, 7, 8, 3) == TSM_GRADE_HARAKAT && last_reason == TSM_REASON_MADD);
@@ -490,6 +538,8 @@ static void test_madd_held(const tsm_table *table) {
     /* إِنَّكَ (5:109) with the sign after its noon is a mistake; after a lam it is nothing. */
     CHECK(grade_with_no_ghunnah(table, 5, 109, 11, 0x0646) == TSM_GRADE_HARAKAT && last_reason == TSM_REASON_GHUNNAH);
     CHECK(grade_with_no_ghunnah(table, 5, 109, 13, 0x0644) == TSM_GRADE_CORRECT && last_reason == TSM_REASON_NONE);
+    /* So is أَنتَ, the word after it, with the sign after its hidden noon. */
+    CHECK(grade_with_noon_not_hidden(table, 5, 109, 12) == TSM_GRADE_HARAKAT && last_reason == TSM_REASON_GHUNNAH);
     CHECK(grade_with_madd_cut(table, 5, 109, 5, 3) == TSM_GRADE_MADD && last_reason == TSM_REASON_NONE);
 
     /* The reason reaches the session, a wrong vowel comes before the others, and going back

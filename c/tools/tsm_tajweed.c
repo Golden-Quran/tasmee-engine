@@ -7,7 +7,9 @@
  * reading the end of 5:109 (قالوا لا علم لنا إنك أنت علام الغيوب), and labels.tsv with what a
  * hafiz heard at nine spots of it: the length of each madd, and whether the ghunnah of إنّك,
  * the ikhfa of أنت and the qalqalah of الغيوب were said. --bench keeps the 159 clips that carry
- * every mark (obadx/qdat_bench); the others mark ghunnah and ikhfa only. --clips adds a line
+ * every mark (obadx/qdat_bench); the others mark ghunnah and ikhfa only. The others are also
+ * what the ghunnah and ikhfa weights were fitted on (tools/fit_nasal.py), so for those two rules
+ * only --bench is a test. --clips adds a line
  * per clip: its marks, what the model wrote at the nine spots, the grader's verdicts.
  *
  * Each clip goes through the engine once, with a second of quiet after it as an open mic gives:
@@ -16,7 +18,8 @@
  *
  *   heard   the engine wrote the mistake itself there: a short vowel for a madd, a natural
  *           madd for a long one (it measures how long one was held, tsm_script_hold), a
- *           plain shadda for the ghunnah, a plain noon for the ikhfa, and no release after the
+ *           plain shadda for the ghunnah, a plain noon for the ikhfa (the model's own token, or
+ *           what the encoder says of it, tsm_recognizer_nasal), and no release after the
  *           ب of الغيوب (tsm_qalqalah_missing, at the time the model wrote it). Anything else it
  *           wrote instead ("other": a lost word, another letter) counts as not heard.
  *   marked  the grader marked the word WRONG or HARAKAT, graded as 5:109 from its eighth
@@ -59,15 +62,18 @@ static int counts(tsm_cp c) {
     return c >= '1' && c <= '6' ? 4 : c >= '7' && c <= '9' ? 6 : 0;
 }
 
-/* The engine's own rules (tsm_script_convert_held): a long madd held no longer than a natural
- * one is one, whatever class the model wrote, and a ghunnah held too briefly is a shadda. */
-static void shorten(tsm_cp *tokens, const float *times, int n) {
+/* The engine's own rules (tsm_script_convert_heard): a long madd held no longer than a natural
+ * one is one, whatever class the model wrote; a ghunnah held too briefly, or that the encoder
+ * did not hear, is a shadda; and a hidden noon the encoder heard as plain is a noon. */
+static void shorten(tsm_cp *tokens, const float *times, const float *nasal, int n) {
     float *hold = tsm_xalloc(sizeof(float) * (size_t)(n > 0 ? n : 1));
     tsm_script_hold(tokens, times, n, hold);
     for (int i = 0; i < n; i++)
         if (tokens[i] >= '1' && tokens[i] <= '9' && hold[i] > 0 && hold[i] < TSM_HOLD_SHORT && tsm_script_is_consonant(&tokens[i - 1], 1)) tokens[i] = (tsm_cp)"AIU"[(tokens[i] - '1') % 3];
         else if (tokens[i] == '~' && hold[i] > 0 && hold[i] < TSM_HOLD_GHUNNAH && i >= 2 && (tokens[i - 1] == 0x0646 || tokens[i - 1] == 0x0645) &&
                  (tokens[i - 2] == 'a' || tokens[i - 2] == 'i' || tokens[i - 2] == 'u')) tokens[i] = ':';
+        else if (tokens[i] == '~' && i >= 1 && (tokens[i - 1] == 0x0646 || tokens[i - 1] == 0x0645) && nasal[i - 1] < 0) tokens[i] = ':';
+        else if (tokens[i] == 'N' && nasal[i] < 0) tokens[i] = 0x0646;
     free(hold);
 }
 
@@ -156,7 +162,7 @@ int main(int argc, char **argv) {
         for (int t = 0; t < tokens.n && tokens.n == tsm_recognizer_count(r); t++)
             if (tokens.p[t] == 0x0628) qal_at = tsm_recognizer_times(r)[t];
         const bool qal_missing = qal_at >= 0 && tsm_qalqalah_missing(pcm, n + 16000, qal_at);
-        if (tokens.n == tsm_recognizer_count(r)) shorten(tokens.p, tsm_recognizer_times(r), tokens.n);
+        if (tokens.n == tsm_recognizer_count(r)) shorten(tokens.p, tsm_recognizer_times(r), tsm_recognizer_nasal(r), tokens.n);
         align(text.p, text.n, tokens.p, tokens.n, got);
 
         /* What the app would show: the engine's finals, graded from the eighth word on. */

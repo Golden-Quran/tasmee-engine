@@ -24,7 +24,7 @@ public enum WordMatchStatus: String, Sendable {
     /// Said right.
     case correct = "CORRECT"
     /// The right word with a wrong short vowel, a madd not said at all, a muttasil or lazim
-    /// madd held no longer than a natural one, or a doubled noon or meem said with no ghunnah.
+    /// madd held no longer than a natural one, or a doubled noon or meem or a hidden noon said with no ghunnah.
     /// A mistake.
     case harakat = "HARAKAT"
     /// Something else was said, or the word was left out.
@@ -42,7 +42,7 @@ public enum MistakeReason: Int, Sendable {
     case vowel
     /// A madd not said at all, or a muttasil or lazim madd held no longer than a natural one.
     case madd
-    /// A doubled noon or meem said with no ghunnah.
+    /// A doubled noon or meem, or a hidden noon (ikhfa), said with no ghunnah.
     case ghunnah
     /// A stop on ق ط ب ج د said with no qalqalah: no release after the letter.
     case qalqalah

@@ -24,7 +24,7 @@ enum class WordMatchStatus {
 
     /**
      * The right word with a wrong short vowel, a madd not said at all, a muttasil or lazim
-     * madd held no longer than a natural one, or a doubled noon or meem said with no ghunnah.
+     * madd held no longer than a natural one, or a doubled noon or meem or a hidden noon said with no ghunnah.
      * A mistake.
      */
     HARAKAT,
@@ -47,7 +47,7 @@ enum class MistakeReason {
     /** A madd not said at all, or a muttasil or lazim madd held no longer than a natural one. */
     MADD,
 
-    /** A doubled noon or meem said with no ghunnah. */
+    /** A doubled noon or meem, or a hidden noon (ikhfa), said with no ghunnah. */
     GHUNNAH,
 
     /** A stop on ق ط ب ج د said with no qalqalah: no release after the letter. */

@@ -335,6 +335,8 @@ tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp
         const int el = e->idx[k], hl = h->idx[at];
         if ((expected[el] == 0x0646 || expected[el] == 0x0645) && el + 1 < n_expected && expected[el + 1] == expected[el] &&
             hl + 2 < n_heard && heard[hl] == expected[el] && heard[hl + 1] == heard[hl] && heard[hl + 2] == TSM_NO_GHUNNAH) no_ghunnah = true;
+        /* So has a hidden noon: the sign after it, the encoder heard a plain noon (tsm_recognizer_nasal). */
+        if (expected[el] == 0x06BA && heard[hl] == 0x06BA && hl + 1 < n_heard && heard[hl + 1] == TSM_NO_GHUNNAH) no_ghunnah = true;
         /* The word's last letter, where the reciter stopped: TSM_NO_QALQALAH after it, the
          * audio showed no release (tsm_qalqalah_missing). */
         if (k == hi && is_qalqalah(expected[el]) && heard[hl] == expected[el] && hl + 1 < n_heard && heard[hl + 1] == TSM_NO_QALQALAH)

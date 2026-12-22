@@ -53,6 +53,22 @@ Written with 0.2.0 (2026-12-13). The public description is in the README and in
   `dllimport` on Windows and default visibility elsewhere (the shared library is built with
   `-fvisibility=hidden`).
 
+- **Ghunnah from the encoder** (`tsm_nasal.h`, `tsm_recognizer_nasal`, after 0.4.9). The model
+  writes `ن~` and the hidden noon `N` wherever the mushaf has them, said or not, so its tokens
+  cannot show a ghunnah left out; the 256 values a frame that its output layer reads still can.
+  The recognizer keeps the encoder's rows of the last two chunks (32 KB) and, for each noon,
+  meem and hidden noon, sums a weight over five rows around the token: the frame before, its
+  own, three after. Below 0 is "no ghunnah", and `tsm_script_convert_heard` writes
+  `TSM_NO_GHUNNAH` there in a final. Nothing in the model file changed: the rows are the
+  tensor three ops before the output, still whole in the arena after a run (`find_encoder`
+  checks that nothing later writes over it). Log-probabilities in place of the rows lose
+  about five points of the ghunnahs caught; the rows at 50 Hz add nothing. The weights are
+  one model's (hash of the output layer); a sum in a fixed order, so the same bits wherever
+  the encoder's are the same. A token three frames from the end of the decoded audio waits
+  for the next chunk; `tsm_recognizer_finish` judges what is left.
+  Not done: the hidden meem (ikhfa shafawi, iqlab) and idgham with ghunnah, which have no
+  marked readers; the qalqalah the same way (0.96 AUC on 159 clips, too few to fit and test).
+
 ## Arithmetic (read before touching a kernel)
 
 The model amplifies last-bit float differences through dynamic quantization: onnxruntime

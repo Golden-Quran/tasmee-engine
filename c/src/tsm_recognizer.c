@@ -1,11 +1,16 @@
 #include "tsm_recognizer.h"
 #include "tsm_fbank.h"
 #include "tsm_math.h"
+#include "tsm_nasal.h"
 
 #include <stdlib.h>
 #include <string.h>
 
 #define BLANK 0
+/* The encoder rows a token is judged on: the one before its frame, its own, three after. */
+#define WIN_BEFORE 1
+#define WIN_AFTER 3
+#define WIN (WIN_BEFORE + 1 + WIN_AFTER)
 
 struct tsm_recognizer {
     const tsm_model *model;
@@ -19,6 +24,15 @@ struct tsm_recognizer {
     int count, cap;
     int trailing_blanks;
     int frame_offset;           /* output frames decoded */
+    /* tsm_recognizer_nasal */
+    float *enc;                 /* the encoder's rows of the last two chunks; NULL = the model gives none */
+    float *window;              /* WIN rows */
+    float *nasal;               /* per token, with tokens */
+    int enc_dim, scored;        /* tokens [0, scored) have had their window */
+    bool fitted;                /* tsm_nasal.h was fitted on this model */
+    int32_t noon, meem, hidden; /* token ids; -1 when the model has none */
+    tsm_window_fn window_fn;
+    void *window_ctx;
 };
 
 tsm_recognizer *tsm_recognizer_new(const tsm_model *m) {
@@ -34,6 +48,20 @@ tsm_recognizer *tsm_recognizer_new(const tsm_model *m) {
         tsm_recognizer_free(r);
         return NULL;
     }
+    r->enc_dim = tsm_model_encoder_dim(m);
+    r->noon = r->meem = r->hidden = -1;
+    for (int v = 0; v < tsm_model_vocab(m); v++) {
+        const char *t = tsm_model_token(m, v);
+        if (!strcmp(t, "\xD9\x86")) r->noon = v;
+        else if (!strcmp(t, "\xD9\x85")) r->meem = v;
+        else if (!strcmp(t, "N")) r->hidden = v;
+    }
+    r->fitted = r->enc_dim == TSM_NASAL_DIM && tsm_model_head_hash(m) == TSM_NASAL_MODEL;
+    if (r->enc_dim > 0 && tsm_model_out_frames(m) > WIN) {
+        r->enc = (float *)calloc((size_t)2 * (size_t)tsm_model_out_frames(m) * (size_t)r->enc_dim, sizeof(float));
+        r->window = (float *)malloc(sizeof(float) * WIN * (size_t)r->enc_dim);
+        if (!r->enc || !r->window) { tsm_recognizer_free(r); return NULL; }
+    }
     return r;
 }
 
@@ -45,13 +73,16 @@ void tsm_recognizer_free(tsm_recognizer *r) {
     free(r->tokens);
     free(r->times);
     free(r->confidences);
+    free(r->nasal);
+    free(r->enc);
+    free(r->window);
     free(r);
 }
 
 void tsm_recognizer_reset(tsm_recognizer *r) {
     tsm_state_reset(r->model, r->state);
     tsm_fbank_reset(r->fbank);
-    r->processed = r->chunks = r->count = r->trailing_blanks = r->frame_offset = 0;
+    r->processed = r->chunks = r->count = r->trailing_blanks = r->frame_offset = r->scored = 0;
 }
 
 void tsm_recognizer_set_simd(tsm_recognizer *r, int level) { tsm_state_set_simd(r->state, level); }
@@ -61,6 +92,9 @@ const float *tsm_recognizer_times(const tsm_recognizer *r) { return r->times; }
 const float *tsm_recognizer_confidences(const tsm_recognizer *r) { return r->confidences; }
 int tsm_recognizer_trailing_blanks(const tsm_recognizer *r) { return r->trailing_blanks; }
 int tsm_recognizer_chunks(const tsm_recognizer *r) { return r->chunks; }
+const float *tsm_recognizer_nasal(const tsm_recognizer *r) { return r->nasal; }
+bool tsm_recognizer_judges_nasals(const tsm_recognizer *r) { return r->fitted && r->enc; }
+void tsm_recognizer_set_window(tsm_recognizer *r, tsm_window_fn fn, void *ctx) { r->window_fn = fn; r->window_ctx = ctx; }
 
 static int push(tsm_recognizer *r, int token, int frame, float log_prob) {
     if (r->count == r->cap) {
@@ -71,7 +105,9 @@ static int push(tsm_recognizer *r, int token, int frame, float log_prob) {
         if (s) r->times = s;
         float *c = (float *)realloc(r->confidences, sizeof(float) * (size_t)cap);
         if (c) r->confidences = c;
-        if (!t || !s || !c) return 0;
+        float *z = (float *)realloc(r->nasal, sizeof(float) * (size_t)cap);
+        if (z) r->nasal = z;
+        if (!t || !s || !c || !z) return 0;
         r->cap = cap;
     }
     /* Seconds as sherpa-onnx computes them, in float: 10 ms frames, the model outputs one in
@@ -81,6 +117,7 @@ static int push(tsm_recognizer *r, int token, int frame, float log_prob) {
     r->tokens[r->count] = token;
     r->times[r->count] = frame_seconds * (float)frame;
     r->confidences[r->count] = tsm_expf(log_prob);
+    r->nasal[r->count] = 0;
     r->count++;
     return 1;
 }
@@ -100,6 +137,34 @@ static int search(tsm_recognizer *r, const float *log_probs, int frames, int voc
     return 1;
 }
 
+/* The windows of the tokens that have theirs whole (at the end of the audio: of all that are
+ * left, the last row standing in for the rows that never came), and what tsm_nasal.h makes of a
+ * noon's, a meem's or a hidden noon's. A sum in the order written, so the same bits wherever
+ * the encoder's are the same. */
+static void score(tsm_recognizer *r, bool end) {
+    if (!r->enc) { r->scored = r->count; return; }
+    const int dim = r->enc_dim, kept = 2 * tsm_model_out_frames(r->model), decoded = r->frame_offset;
+    for (; r->scored < r->count; r->scored++) {
+        const int32_t token = r->tokens[r->scored];
+        const int frame = (int)(r->times[r->scored] * 25.0f + 0.5f);
+        if (!end && frame + WIN_AFTER >= decoded) break;
+        const float *w = !r->fitted ? NULL : token == r->hidden ? tsm_nasal_ikhfa : token == r->noon || token == r->meem ? tsm_nasal_ghunnah : NULL;
+        if (!w && !r->window_fn) continue;
+        for (int k = 0; k < WIN; k++) {
+            int row = frame - WIN_BEFORE + k;
+            row = row < 0 ? 0 : row >= decoded ? decoded - 1 : row;
+            row -= decoded - kept;
+            memcpy(r->window + (size_t)k * dim, r->enc + (size_t)(row < 0 ? 0 : row) * dim, sizeof(float) * (size_t)dim);
+        }
+        if (w) {
+            float sum = w[0];
+            for (int i = 0; i < WIN * dim; i++) sum += w[1 + i] * r->window[i];
+            r->nasal[r->scored] = sum;
+        }
+        if (r->window_fn) r->window_fn(r->window_ctx, r->scored, r->window, WIN * dim);
+    }
+}
+
 static int decode(tsm_recognizer *r) {
     const tsm_model *m = r->model;
     const int frames = tsm_model_chunk_frames(m), shift = tsm_model_chunk_shift(m), dim = tsm_model_feature_dim(m);
@@ -110,7 +175,13 @@ static int decode(tsm_recognizer *r) {
         r->processed += shift;
         r->chunks++;
         tsm_fbank_discard(r->fbank, r->processed);
+        if (r->enc) {
+            const size_t rows = sizeof(float) * (size_t)tsm_model_out_frames(m) * (size_t)r->enc_dim;
+            memmove(r->enc, (char *)r->enc + rows, rows);
+            memcpy((char *)r->enc + rows, tsm_model_encoder(m, r->state), rows);
+        }
         if (!search(r, log_probs, tsm_model_out_frames(m), tsm_model_vocab(m))) return 0;
+        score(r, false);
     }
     return 1;
 }
@@ -120,5 +191,7 @@ int tsm_recognizer_accept(tsm_recognizer *r, const float *samples, size_t n) {
 }
 
 int tsm_recognizer_finish(tsm_recognizer *r) {
-    return tsm_fbank_finish(r->fbank) && decode(r);
+    if (!tsm_fbank_finish(r->fbank) || !decode(r)) return 0;
+    score(r, true);
+    return 1;
 }

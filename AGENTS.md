@@ -44,6 +44,9 @@ must follow the header).
   against 0.1 (`tools/compare_engines.py`).
 - `model.tsm` is written by `tools/convert_model.py` from `model/model.int8.onnx`. Do not
   edit it; a new model means running the converter and the checks above.
+- `c/src/tsm_nasal.h` (whether a ghunnah was said) is written by `tools/fit_nasal.py --write`
+  for one `model.tsm`, whose hash it carries: with any other model the engine judges no
+  ghunnah that way, and `test_engine` fails. A new model means fitting again. Do not edit it.
 - The data files exist once, under `Sources/TasmeeEngine`, and Android reads them from there.
   Do not copy them. The web build and the Flutter example copy them into directories git
   ignores (`web/dist`, `flutter/tasmee/example/assets/tasmee`); no built `.wasm` is committed.

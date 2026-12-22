@@ -33,6 +33,21 @@ const int32_t *tsm_recognizer_tokens(const tsm_recognizer *r);
 const float *tsm_recognizer_times(const tsm_recognizer *r);
 const float *tsm_recognizer_confidences(const tsm_recognizer *r);
 
+/*
+ * Per token, how a noon or meem was said, which its token does not tell: the model writes a
+ * ghunnah and a hidden noon wherever the mushaf has one, said or not, and the encoder's rows
+ * around the token still tell the two apart (tsm_nasal.h, fitted by tools/fit_nasal.py).
+ * Below 0: said with no ghunnah. Above: with one, or a plain noon or meem. 0: not judged: no
+ * noon, meem or hidden noon, a token whose rows have not all come yet (the three frames after
+ * its own; tsm_recognizer_finish judges what is left), or a model the weights were not fitted on.
+ */
+const float *tsm_recognizer_nasal(const tsm_recognizer *r);
+/* Whether it judges any: false with a model tsm_nasal.h was not fitted on. */
+bool tsm_recognizer_judges_nasals(const tsm_recognizer *r);
+/* Every token's window as it becomes whole (n floats, valid during the call): for fit_nasal. */
+typedef void (*tsm_window_fn)(void *ctx, int index, const float *window, int n);
+void tsm_recognizer_set_window(tsm_recognizer *r, tsm_window_fn fn, void *ctx);
+
 /* Consecutive blank CTC frames at the end of the decoded audio (40 ms each). */
 int tsm_recognizer_trailing_blanks(const tsm_recognizer *r);
 

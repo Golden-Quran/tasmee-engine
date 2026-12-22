@@ -26,7 +26,7 @@ The reciter reads aloud; every word is marked as they go. On the device: no serv
 |---|---|
 | ✅ **Correct** | the word as the mushaf has it |
 | ❌ **Wrong** | another word, a word left out, or a slip into a similar ayah |
-| 🟠 **Harakat** | the right word with a wrong short vowel, a madd not said at all, a muttasil or lazim madd cut to the length of a natural one, a نّ or مّ plainly said with no ghunnah, or a stop on ق ط ب ج د said with no qalqalah; the reason comes with it (`VOWEL`, `MADD`, `GHUNNAH`, `QALQALAH`) |
+| 🟠 **Harakat** | the right word with a wrong short vowel, a madd not said at all, a muttasil or lazim madd cut to the length of a natural one, a نّ, a مّ or a hidden noon (ikhfa) said with no ghunnah, or a stop on ق ط ب ج د said with no qalqalah; the reason comes with it (`VOWEL`, `MADD`, `GHUNNAH`, `QALQALAH`) |
 
 Repeating a word or going back over an ayah is not a mistake. The reciter may run one ayah
 into the next, pause, breathe, or start anywhere in the passage. It is the engine behind
@@ -99,10 +99,11 @@ decodes in about 86 ms on one big core (127 ms in the 32-bit build), and the mod
 about 30 ms. On an Apple M-series Mac a step takes about 12 ms, on a 2.1 GHz Xeon core 22 ms
 (AVX2 with VNNI; 24 ms with AVX2 alone, 39 ms on a CPU with neither).
 
-Known limits: heavy/light ر and ل, ikhfa, the qalqalah inside a word and the exact length of a
-madd are not graded (a madd not said at all is, and so is a muttasil or lazim madd held no
-longer than a natural one); a ghunnah left out is caught only when it is plain, about one in
-four, and a qalqalah left out at a stop about one in three;
+Known limits: heavy/light ر and ل, the hidden meem (ikhfa shafawi, iqlab), idgham, the
+qalqalah inside a word and the exact length of a madd are not graded (a madd not said at all
+is, and so is a muttasil or lazim madd held no longer than a natural one); a ghunnah left out
+on a نّ is caught about three times in five and a noon not hidden about once in two, measured
+on one ayah, and a qalqalah left out at a stop about one in three;
 children's voices are noticeably harder than adults'; only the
 Hafs riwayah.
 
@@ -147,20 +148,33 @@ does the engine hear it? Its clips are 1,505 people, children among them, readin
 them whether the ghunnah of إنّك and the ikhfa of أنت were said, and on 159 also the length of
 every madd and the qalqalah of الغيوب ([obadx/qdat](https://huggingface.co/datasets/obadx/qdat),
 MIT, and [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench), Apache-2.0).
-"Heard" means the engine wrote the mistake itself at that spot.
+"Heard" means the engine wrote the mistake itself at that spot. The table is the 159
+(`--bench`): the other 1,346 are what the ghunnah and ikhfa rows were fitted on.
 
-| wasl-e31 (users-e29 in brackets) | Said wrong | Heard | Heard where it was said right | Score (0 to 100) |
+| wasl-e31 (0.4.9 in brackets) | Said wrong | Heard | Heard where it was said right | Score (0 to 100) |
 |---|---|---|---|---|
-| Natural madd cut short | 13 | 0.0% (15.4%) | 0.3% of 623 | -0.8 (19.8) |
-| Long madd read short (the munfasil of لنآ إنك) | 39 | 61.5% (76.9%) | 0.0% of 103 | 73.3 (84.1) |
-| Ghunnah left out | 298 | 27.2% (27.9%) | 0.9% of 1,206 (0.1%) | 43.7 (48.2) |
-| Ikhfa left out | 717 | 0.0% | 0.0% of 787 | 0.0 |
+| Natural madd cut short | 13 | 0.0% | 0.3% of 623 | -0.8 |
+| Long madd read short (the munfasil of لنآ إنك) | 39 | 61.5% | 0.0% of 103 | 73.3 |
+| Ghunnah left out | 41 | 63.4% (19.5%) | 0.8% of 118 (0.8%) | 72.9 (35.3) |
+| Ikhfa left out | 94 | 52.1% (0.0%) | 0.0% of 64 | 55.3 (0.0) |
 | Qalqalah left out (the ب of الغيوب at the stop) | 58 | 36.2% | 3.0% of 101 | 44.7 |
-| **Tajweed score** (the mean) | | | | **32.2** (30.4; 23.2 before the qalqalah) |
+| **Tajweed score** (the mean) | | | | **49.1** (30.5) |
 
 The model writes the ghunnah, the ikhfa and the class of a madd as the mushaf has them,
-whatever was said: the ikhfa row is at nothing. The qalqalah has no sign of the model's at
-all; the engine listens for it in the audio of a take's final that ends on a qalqalah letter:
+whatever was said, so its tokens never show a ghunnah left out. What its encoder held around
+the token does: for every noon, meem and hidden noon the recognizer sums a weight over the
+encoder's values of five frames (`tsm_recognizer_nasal`, `c/src/tsm_nasal.h`), and below
+zero the final carries the sign of no ghunnah after the letter. The weights are fitted
+(`tools/fit_nasal.py`) on seventeen EveryAyah reciters at seven speeds from 0.6x to 2x, who
+keep the rule, and on the 1,346 readers of obadx/qdat with a hafiz's mark; the cut is where
+1% of the readers' ghunnahs that were said would be marked. Reciters left out of a fit have
+0.0% to 0.2% of their ghunnahs marked from 0.6x to 1.25x, 0.6% at 1.5x, 1.6% at 1.75x and 2.6%
+at 2x (five reciters, 505 ghunnahs; 0.5% at 2x on 1,312 of 36 others), and none of their
+hidden noons at any speed. All the marked mistakes are in one ayah: on other ayat the ghunnah
+marks of ordinary readers follow how briefly the noon was held (three of the four held for
+less than one short syllable, one in two hundred of those held for more than two and a half),
+and the hidden noon before letters other than ت is checked by nothing. The qalqalah has no
+sign of the model's at all; the engine listens for it in the audio of a take's final that ends on a qalqalah letter:
 said, the voice falls into the closure and rises again in a short burst; left out, it just
 fades (`tsm_qalqalah_missing`). Each clip here is followed by a second of quiet, as an open
 mic gives: the clips were cut where the voice ends, often at the ب itself. The length of a long
@@ -169,20 +183,23 @@ reader's own short syllables (`tsm_script_hold`), in a take's final only. The mu
 by 0.35 counts (0.72 by the model's token alone) and the madd at the stop by 0.83 (0.97). The
 ayah has no muttasil or lazim madd, the two the grader marks when cut short, so the second
 row is the measure itself, on a madd of the same four counts; on five studio reciters no
-muttasil or lazim madd is measured short. The ghunnah is caught only when it is plainly
-missing: a token's time is a step of 40 ms, and the cut is set where a ghunnah that was said
-is nearly never marked (1 of 1,206 here, 1 of 353 of the studio reciters': `tsm_score` marks
-29 of 1,075 correct recitations, one more than before, and its sound error is 1.01% for
-0.89% because a munfasil a reciter reads short is now written short; with wasl-e31 it marks
-28, and 29 with the qalqalah). The grader marks 4.9% of these readers' words, 2.7% before it marked
-a qalqalah: about one reader in six is marked on الغيوب. The marks are one person's ear: on the
-159 clips marked twice, the two disagree on the ghunnah of 9% and the ikhfa of 17%. One ayah,
-and nothing on heavy and light letters.
+muttasil or lazim madd is measured short. By its time alone a ghunnah is caught only when it
+is plainly missing (one in five here): a token's time is a step of 40 ms, and that cut is set
+where a ghunnah that was said is nearly never marked. `tsm_score` marks 29 of 1,075 correct
+recitations, with the encoder's verdict as without it. The grader marks 9.7% of the 159
+readers' words (4.4% before it heard a ghunnah left out this way): about one reader in six is
+marked on الغيوب. The marks are one person's ear: on the
+159 clips marked twice, the two disagree on the ghunnah of 9% and the ikhfa of 17%, and most of
+what the engine misses is there: where both marked the ghunnah as left out it hears 24 of 29,
+and 49 of the 73 hidden noons both marked as said plain; of the 12 and 21 only one of them
+marked so, it hears 2 and none. A wider window, the length the noon was held, the audio's own
+features and a classifier that is not linear were each tried and give nothing more than
+chance does on 159 clips. One ayah, and nothing on heavy and light letters.
 
 ```bash
 tools/fetch_tajweed.sh                    # the clips, once (870 MB); needs curl, duckdb and ffmpeg
 build/tsm_tajweed Sources/TasmeeEngine/Model/tasmee/model.tsm \
-    Sources/TasmeeEngine/Resources/tasmee/word_spans.json tools/data/tajweed
+    Sources/TasmeeEngine/Resources/tasmee/word_spans.json tools/data/tajweed --bench
 ```
 
 ## In our apps

@@ -78,9 +78,10 @@ def wavs(folder):
     return sorted(os.path.join(d, f) for d, _, fs in os.walk(folder) for f in fs if f.endswith(".wav"))
 
 
-def windows(decode, model, work, name, paths):
+def windows(decode, model, work, name, paths, jobs=None):
     """What the engine wrote for each clip, and {(clip, token index): its encoder rows}."""
-    shards = [paths[k::os.cpu_count()] for k in range(os.cpu_count())]
+    jobs = jobs or os.cpu_count()
+    shards = [paths[k::jobs] for k in range(jobs)]
 
     def run(k):
         out = os.path.join(work, f"{name}.{k}.bin")
@@ -94,7 +95,7 @@ def windows(decode, model, work, name, paths):
         return tokens, {(int(h[0]), int(h[1])): x for h, x in zip(head, rows)}
 
     clips, found = [], {}
-    with ThreadPoolExecutor(os.cpu_count()) as pool:
+    with ThreadPoolExecutor(jobs) as pool:
         for k, (tokens, w) in enumerate(pool.map(run, range(len(shards)))):
             at = {i: len(clips) + i for i in range(len(tokens))}
             clips += [(shards[k][i], t) for i, t in enumerate(tokens)]

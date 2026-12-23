@@ -2,7 +2,9 @@
  * A whole Tasmee session off the mic: engine + lane + the committed baseline + the tail
  * settle + the ayah reset, as TasmeeChecker (and the app's TasmeeJudge) join them.
  *
- *   tsm_session model.tsm word_spans.json SURA FROM TO [--gap S] [--lag CHUNKS] [--trim] [-v] a.wav b.wav ...
+ *   tsm_session model.tsm word_spans.json SURA FROM TO [--gap S] [--lag CHUNKS] [--trim] [--expect] [-v] a.wav b.wav ...
+ *
+ * --expect tells the engine the ayat the reciter is on, as tsm_checker does (tsm_engine_expect).
  *
  * The files are joined with --gap seconds of silence (after --trim cuts each file's own
  * quiet ends). Prints a line for every word that was shown said and later turned WRONG, and,
@@ -26,6 +28,7 @@ static char *read_file(const char *path, size_t *bytes) {
 }
 
 static int verbose;
+static int expecting = -1;      /* --expect: the ayah the engine was last told to expect; -1: off */
 static tsm_table *table;
 static tsm_lane *lane;
 static tsm_session *committed, *shown;
@@ -98,6 +101,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[first], "--gap")) gap = atof(argv[++first]);
         else if (!strcmp(argv[first], "--lag")) lag = atoi(argv[++first]);
         else if (!strcmp(argv[first], "--trim")) trim = 1;
+        else if (!strcmp(argv[first], "--expect")) expecting = 0;
         else if (!strcmp(argv[first], "-v")) verbose = 1;
     }
     /* join */
@@ -133,6 +137,20 @@ int main(int argc, char **argv) {
         if (at < n) tsm_engine_feed(e, pcm + at, n - at < 1600 ? n - at : 1600);
         else { tsm_engine_end(e); ended = 1; }
         if (reset_due == 0) { tsm_engine_reset_ayah(e); n_resets++; if (verbose) printf("%6.1f RESET\n", now); }
+        if (expecting >= 0) {
+            /* as tsm_checker: the ayah before the one the reciter is on, the ayah, the two after */
+            int cur = tsm_session_current_ayah_index(shown);
+            cur = cur < 0 ? 0 : cur >= shown->n ? shown->n - 1 : cur;
+            const int number = shown->ayahs[cur].number;
+            if (number != expecting) {
+                tsm_span rows[4];
+                int k = 0;
+                for (int a = number - 1; a <= number + 2; a++)
+                    if (a >= 1 && tsm_table_get(table, sura, a, &rows[k])) k++;
+                tsm_engine_expect(e, rows, k);
+                expecting = number;
+            }
+        }
         if (reset_due >= 0) reset_due--;
         while (tsm_engine_poll(e, &ev)) {
             if (ev.kind == TSM_EVENT_PARTIAL) {

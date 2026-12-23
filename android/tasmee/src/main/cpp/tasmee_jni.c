@@ -524,6 +524,36 @@ JNI(void, engineEnd)(JNIEnv *env, jclass cls, jlong handle, jobject events) {
     drain(env, e, events);
 }
 
+/* The expected rows in order: each one's phonemes, how many cuts it has, and all the cuts. No
+ * rows: nothing is expected. */
+JNI(void, engineExpect)(JNIEnv *env, jclass cls, jlong handle, jobjectArray phonemes, jintArray counts, jintArray cuts) {
+    (void)cls;
+    enum { MAX_ROWS = 8 };
+    tsm_buf text[MAX_ROWS] = {{0}};
+    tsm_span rows[MAX_ROWS] = {{0}};
+    const jsize given = (*env)->GetArrayLength(env, phonemes);
+    const int n = given < MAX_ROWS ? given : MAX_ROWS;
+    const jsize n_cuts = (*env)->GetArrayLength(env, cuts);
+    if ((*env)->GetArrayLength(env, counts) < n) return;
+    jint *each = (*env)->GetIntArrayElements(env, counts, NULL);
+    jint *all = (*env)->GetIntArrayElements(env, cuts, NULL);
+    if (each && all) {
+        int at = 0;
+        for (int i = 0; i < n; i++) {
+            jstring s = (*env)->GetObjectArrayElement(env, phonemes, i);
+            to_cps(env, s, &text[i]);
+            (*env)->DeleteLocalRef(env, s);
+            const int c = each[i] >= 0 && each[i] <= n_cuts - at ? each[i] : 0;
+            rows[i] = (tsm_span){ .phonemes = text[i].p, .n = text[i].n, .cuts = (const int *)all + at, .n_cuts = c };
+            at += c;
+        }
+        tsm_engine_expect((tsm_engine *)(intptr_t)handle, rows, n);
+        for (int i = 0; i < n; i++) tsm_buf_free(&text[i]);
+    }
+    if (all) (*env)->ReleaseIntArrayElements(env, cuts, all, JNI_ABORT);
+    if (each) (*env)->ReleaseIntArrayElements(env, counts, each, JNI_ABORT);
+}
+
 JNI(void, engineResetAyah)(JNIEnv *env, jclass cls, jlong handle) {
     (void)env; (void)cls;
     tsm_engine_reset_ayah((tsm_engine *)(intptr_t)handle);

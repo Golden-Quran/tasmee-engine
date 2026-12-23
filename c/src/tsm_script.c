@@ -77,17 +77,57 @@ void tsm_script_hold(const tsm_cp *tokens, const float *times, int n, float *hol
 
 static void convert(const tsm_cp *tokens, const float *hold, const float *nasal, int n, tsm_buf *out);
 
-void tsm_script_convert(const tsm_cp *tokens, int n, tsm_buf *out) { convert(tokens, NULL, NULL, n, out); }
+/* The counts of the madd a token writes (the run convert gives it), 0 for any other token. */
+static int madd_counts(tsm_cp c) {
+    if (c == 'A' || c == 'I' || c == 'U') return 2;
+    return c >= '7' && c <= '9' ? 6 : c >= '4' && c <= '6' ? 4 : c >= '1' && c <= '3' ? 5 : 0;
+}
+static int madd_vowel(tsm_cp c) { return c == 'A' ? 0 : c == 'I' ? 1 : c == 'U' ? 2 : c >= '1' && c <= '9' ? (int)(c - '1') % 3 : -1; }
+
+/*
+ * A madd held for long comes out of the model twice now and then: the same long vowel again
+ * with nothing between (CTC parts the two with a blank frame). No word has that (no ayah's
+ * expected text does), and written as it came, the second one's short vowel read as a wrong
+ * vowel on the madd letter: لَغَفُور heard as لغَفُوُور at the end of an ayah was HARAKAT. One madd:
+ * the second token goes, the first takes the longer class of the two, and its hold then runs
+ * to the token after both. tokens, times and nasal (each may be NULL but tokens) are copied
+ * into t, tm and ns without the second tokens; returns how many are left.
+ */
+static int join_madds(const tsm_cp *tokens, const float *times, const float *nasal, int n, tsm_cp *t, float *tm, float *ns) {
+    int k = 0;
+    for (int i = 0; i < n; i++) {
+        if (k > 0 && madd_counts(tokens[i]) && madd_vowel(tokens[i]) == madd_vowel(t[k - 1])) {
+            if (madd_counts(tokens[i]) > madd_counts(t[k - 1])) t[k - 1] = tokens[i];
+            continue;
+        }
+        t[k] = tokens[i];
+        if (times) tm[k] = times[i];
+        if (nasal) ns[k] = nasal[i];
+        k++;
+    }
+    return k;
+}
+
+void tsm_script_convert(const tsm_cp *tokens, int n, tsm_buf *out) {
+    tsm_cp *t = tsm_xalloc(sizeof(tsm_cp) * (size_t)(n > 0 ? n : 1));
+    n = join_madds(tokens, NULL, NULL, n, t, NULL, NULL);
+    convert(t, NULL, NULL, n, out);
+    free(t);
+}
 
 void tsm_script_convert_held(const tsm_cp *tokens, const float *times, int n, tsm_buf *out) {
     tsm_script_convert_heard(tokens, times, NULL, n, out);
 }
 
 void tsm_script_convert_heard(const tsm_cp *tokens, const float *times, const float *nasal, int n, tsm_buf *out) {
-    float *hold = tsm_xalloc(sizeof(float) * (size_t)(n > 0 ? n : 1));
-    tsm_script_hold(tokens, times, n, hold);
-    convert(tokens, hold, nasal, n, out);
-    free(hold);
+    const size_t room = (size_t)(n > 0 ? n : 1);
+    tsm_cp *t = tsm_xalloc(sizeof(tsm_cp) * room);
+    float *f = tsm_xalloc(sizeof(float) * room * 3), *tm = f, *ns = f + room, *hold = f + 2 * room;
+    n = join_madds(tokens, times, nasal, n, t, tm, ns);
+    tsm_script_hold(t, tm, n, hold);
+    convert(t, hold, nasal ? ns : NULL, n, out);
+    free(f);
+    free(t);
 }
 
 static void convert(const tsm_cp *tokens, const float *hold, const float *nasal, int n, tsm_buf *out) {
@@ -122,6 +162,42 @@ static void convert(const tsm_cp *tokens, const float *hold, const float *nasal,
             tsm_buf_push(out, 0x06FE);
         } else {
             tsm_buf_push(out, c);
+        }
+    }
+}
+
+/*
+ * The way back: the model's tokens for a row of the span table. A vowel and the long letters
+ * after it are one token by their number (none: short; 2: natural; 4, 5, 6: the madd classes),
+ * a letter said twice is the letter and a doubling sign. The sign is the ghunnah's (~) after a
+ * noon or meem, and after a waw or ya that begins a word (the noon before it went into it);
+ * elsewhere the shadda's (:). The script does not keep which, and for 57 of 2,430 such waws and
+ * yas of the mushaf and 76 of 1,359 plain ones this guesses wrong: whoever compares the tokens
+ * takes the two signs as one.
+ */
+void tsm_script_tokens(const tsm_span *row, tsm_buf *out) {
+    const tsm_cp *p = row->phonemes;
+    for (int i = 0, cut = 0; i < row->n;) {
+        const tsm_cp c = p[i];
+        while (cut < row->n_cuts && row->cuts[cut] < i) cut++;
+        const bool word_start = i == 0 || (cut < row->n_cuts && row->cuts[cut] == i);
+        if (c == FATHA || c == KASRA || c == DAMMA) {
+            const char v = c == FATHA ? 'a' : c == KASRA ? 'i' : 'u';
+            int k = 0;
+            while (i + 1 + k < row->n && p[i + 1 + k] == long_of(v)) k++;
+            const int which = v == 'a' ? 0 : v == 'i' ? 1 : 2;
+            tsm_buf_push(out, k == 0 ? (tsm_cp)v : k <= 3 ? (tsm_cp)(v - ('a' - 'A')) : (tsm_cp)((k == 4 ? '4' : k == 5 ? '1' : '7') + which));
+            i += 1 + k;
+        } else if (c == 0x06BA || c == 0x06FE) {
+            tsm_buf_push(out, c == 0x06BA ? 'N' : 'M');
+            i++;
+        } else {
+            tsm_buf_push(out, c);
+            i++;
+            if (i < row->n && p[i] == c) {
+                tsm_buf_push(out, c == 0x0646 || c == 0x0645 || ((c == 0x0648 || c == 0x064A) && word_start) ? '~' : ':');
+                i++;
+            }
         }
     }
 }

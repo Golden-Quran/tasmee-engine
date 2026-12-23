@@ -68,6 +68,7 @@ internal object TasmeeNative {
     @JvmStatic external fun engineFeed(handle: Long, samples: FloatArray, count: Int, events: Events)
     @JvmStatic external fun engineEnd(handle: Long, events: Events)
     @JvmStatic external fun engineResetAyah(handle: Long)
+    @JvmStatic external fun engineExpect(handle: Long, phonemes: Array<String>, counts: IntArray, cuts: IntArray)
 
     /** The lane's log lines: 0 = the [Tasmee.debugLogging] lines, 1 = a warning. */
     @JvmStatic

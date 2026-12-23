@@ -49,8 +49,8 @@ Tasmee (التسميع) in the [Golden Quran](https://play.google.com/store/apps
 
 | Platform | Add it | Guide |
 |---|---|---|
-| Android | `implementation("org.goldenquran:tasmee-engine:0.5.0")` | [Android](#android) |
-| iOS / macOS | `.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.5.0")` | [iOS](#ios) |
+| Android | `implementation("org.goldenquran:tasmee-engine:0.6.0")` | [Android](#android) |
+| iOS / macOS | `.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.6.0")` | [iOS](#ios) |
 | Web (JavaScript, WebAssembly) | `cd web && node build.mjs && npm pack` | [Web](#web) |
 | Flutter / Dart (Android, iOS, macOS, Linux, Windows, web) | git dependency, `path: flutter/tasmee` | [Flutter](#flutter) |
 | Python (Linux, macOS, Windows) | `pip install tasmee` | [Python](#python) |
@@ -103,7 +103,8 @@ Known limits: heavy/light ر and ل, the hidden meem (ikhfa shafawi, iqlab), idg
 qalqalah inside a word and the exact length of a madd are not graded (a madd not said at all
 is, and so is a muttasil or lazim madd held no longer than a natural one); a ghunnah left out
 on a نّ is caught about three times in five and a noon not hidden about once in two, measured
-on one ayah, and a qalqalah left out at a stop about one in three;
+on one ayah, and a qalqalah left out at a stop about one in three on the two ayat it was fitted
+on and hardly ever on another (3% on an ayah left out of the fit);
 children's voices are noticeably harder than adults'; only the
 Hafs riwayah.
 
@@ -157,8 +158,8 @@ MIT, and [obadx/qdat_bench](https://huggingface.co/datasets/obadx/qdat_bench), A
 | Long madd read short (the munfasil of لنآ إنك) | 39 | 61.5% | 0.0% of 103 | 73.3 |
 | Ghunnah left out | 41 | 63.4% (19.5%) | 0.8% of 118 (0.8%) | 72.9 (35.3) |
 | Ikhfa left out | 94 | 52.1% (0.0%) | 0.0% of 64 | 55.3 (0.0) |
-| Qalqalah left out (the ب of الغيوب at the stop) | 58 | 36.2% | 3.0% of 101 | 44.7 |
-| **Tajweed score** (the mean) | | | | **49.1** (30.5) |
+| Qalqalah left out (the ب of الغيوب at the stop; these readers are in the fit) | 58 | 37.9% | 0.0% of 101 | 52.9 |
+| **Tajweed score** (the mean) | | | | **50.7** (30.5) |
 
 The model writes the ghunnah, the ikhfa and the class of a madd as the mushaf has them,
 whatever was said, so its tokens never show a ghunnah left out. What its encoder held around
@@ -174,9 +175,19 @@ hidden noons at any speed. All the marked mistakes are in one ayah: on other aya
 marks of ordinary readers follow how briefly the noon was held (three of the four held for
 less than one short syllable, one in two hundred of those held for more than two and a half),
 and the hidden noon before letters other than ت is checked by nothing. The qalqalah has no
-sign of the model's at all; the engine listens for it in the audio of a take's final that ends on a qalqalah letter:
-said, the voice falls into the closure and rises again in a short burst; left out, it just
-fades (`tsm_qalqalah_missing`). Each clip here is followed by a second of quiet, as an open
+sign of the model's at all; the encoder is read the same way for the letter a take's final ends
+on (`c/src/tsm_qalqalah.h`, `tools/fit_qalqalah.py`): fitted on 773 stops of nine of the
+reciters (all five letters, 0.6x to 2x, said), on these 159 readers and on the 384 of the Al-Ikhlas error
+set (Maghraby et al., Mendeley Data 2024, CC BY 4.0: an expert's mark on the د that ends each
+ayah). The row above is of weights that saw these readers; fitted without the reader it is
+32.8% and 0.0%, no better at catching than the loudness rule it replaces. What it changes is
+the false marks: on Al-Ikhlas, readers left out of the fit, the last word is marked for 2.6% of
+the stops the expert called right (29.0% before) and 30.2% of those he called wrong (29.3%
+before), and for no stop of the reciters left out (777, 0.6x to 2x; 69 before). It knows those
+two ayat: fitted on one set it catches nothing on the other, and an ayah of Al-Ikhlas left out
+of the fit has 3% of its marked stops caught. With a model the weights do not belong to, no
+stop is judged. The loudness after the letter (`tsm_qalqalah_missing`) is what the engine used
+before; it marked one studio ق in five. Each clip here is followed by a second of quiet, as an open
 mic gives: the clips were cut where the voice ends, often at the ب itself. The length of a long
 madd and of a نّ or مّ the engine measures itself, from the times of the tokens against the
 reader's own short syllables (`tsm_script_hold`), in a take's final only. The munfasil is off
@@ -185,8 +196,8 @@ ayah has no muttasil or lazim madd, the two the grader marks when cut short, so 
 row is the measure itself, on a madd of the same four counts; on five studio reciters no
 muttasil or lazim madd is measured short. By its time alone a ghunnah is caught only when it
 is plainly missing (one in five here): a token's time is a step of 40 ms, and that cut is set
-where a ghunnah that was said is nearly never marked. `tsm_score` marks 29 of 1,075 correct
-recitations, with the encoder's verdict as without it. The grader marks 9.7% of the 159
+where a ghunnah that was said is nearly never marked. `tsm_score --expect` marks 19 of 1,075 correct
+recitations (29 in 0.5.0). The grader marks 9.2% of the 159
 readers' words (4.4% before it heard a ghunnah left out this way): about one reader in six is
 marked on الغيوب. The marks are one person's ear: on the
 159 clips marked twice, the two disagree on the ghunnah of 9% and the ikhfa of 17%, and most of
@@ -222,7 +233,7 @@ The library is on Maven Central:
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("org.goldenquran:tasmee-engine:0.5.0")   // code, data and model
+    implementation("org.goldenquran:tasmee-engine:0.6.0")   // code, data and model
 }
 android {
     // Keep the model stored, so it is read straight out of the APK.
@@ -257,7 +268,8 @@ checker.release()
 
 `TrackedSession.of` builds the words from the span table; pass `text = { ayah, word -> ... }`
 to carry your own mushaf text for display. The parts can also be used on their own:
-`TasmeeEngine` (mic → phoneme text, partials and finals; set `recording` to a
+`TasmeeEngine` (mic → phoneme text, partials and finals; call `expect(sura, ayah)` before
+`start` and at each new ayah, which `TasmeeChecker` does by itself; set `recording` to a
 `TasmeeRecording` to keep the audio it hears, with where each event was heard), `TasmeePhonemeLane` (grades text
 against a session), `TasmeePhonemeMatcher` (one ayah), `TasmeeAyahLocator` /
 `TasmeeAutoDetector` (which ayah is being read, for starting anywhere).
@@ -279,7 +291,7 @@ cp build-jni/libtasmee.* path/to/app/src/test/jniLibs/
 Swift Package Manager, iOS 15+ (and macOS 12+):
 
 ```swift
-.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.5.0")
+.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.6.0")
 // target: .product(name: "TasmeeEngine", package: "tasmee-engine")
 ```
 

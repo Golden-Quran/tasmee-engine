@@ -7,9 +7,9 @@
  * --tail pads silence before the end, as the engine does for a take (default 1.0).
  * --features writes the first file's feature frames (80 float32 each) for comparison with
  * kaldi-native-fbank. tools/compare_engines.py runs this next to sherpa-onnx.
- * --windows writes, for every noon, meem and hidden noon the model wrote, a record of int32
+ * --windows writes, for every noon, meem, hidden noon and qalqalah letter the model wrote, a record of int32
  * file (0 = the first), token index, frame and count, then count float32: the encoder rows
- * tsm_recognizer_nasal judges it on. What tools/fit_nasal.py is fitted on.
+ * tsm_recognizer_nasal judges it on. What tools/fit_nasal.py and tools/fit_qalqalah.py are fitted on.
  */
 #include "tsm_fbank.h"
 #include "tsm_kernels.h"
@@ -26,7 +26,8 @@ typedef struct { FILE *out; tsm_recognizer *r; const tsm_model *m; int32_t file;
 static void write_window(void *ctx, int index, const float *window, int n) {
     dump *d = ctx;
     const char *t = tsm_model_token(d->m, tsm_recognizer_tokens(d->r)[index]);
-    if (strcmp(t, "N") && strcmp(t, "\xD9\x86") && strcmp(t, "\xD9\x85")) return;
+    if (strcmp(t, "N") && strcmp(t, "\xD9\x86") && strcmp(t, "\xD9\x85") &&      /* ن م, and ق ط ب ج د for fit_qalqalah */
+        strcmp(t, "\xD9\x82") && strcmp(t, "\xD8\xB7") && strcmp(t, "\xD8\xA8") && strcmp(t, "\xD8\xAC") && strcmp(t, "\xD8\xAF")) return;
     const int32_t head[4] = {d->file, index, (int32_t)(tsm_recognizer_times(d->r)[index] * 25.0f + 0.5f), n};
     fwrite(head, sizeof head, 1, d->out);
     fwrite(window, sizeof(float), (size_t)n, d->out);

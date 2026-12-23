@@ -2,8 +2,11 @@
  * The engine's benchmark: does it leave a correct recitation alone, and does it point to the
  * word when there is a mistake?
  *
- *     tsm_score model.tsm word_spans.json [--quiet] reciter/SSSAAA.wav ...
+ *     tsm_score model.tsm word_spans.json [--quiet] [--expect] reciter/SSSAAA.wav ...
  *     tsm_score model.tsm word_spans.json --list
+ *
+ * --expect tells the engine the text it is graded against, as a checker does (tsm_engine_expect):
+ * the recitation then goes through the engine once for its own ayah and once for each twin.
  *
  * Every file is one ayah read correctly (EveryAyah's naming: sura and ayah, three digits each).
  * It goes through the engine once, as a microphone would deliver it, and is then graded twice:
@@ -80,6 +83,31 @@ static void on_log(void *ctx, int level, const char *text) {
     fprintf(stderr, "    %d|%s\n", level, text);
 }
 
+/* What a checker expects on sura:ayah: the ayah before it, the ayah, the two after. */
+static void expect(tsm_engine *e, tsm_table *table, int sura, int ayah) {
+    tsm_span rows[4];
+    int n = 0;
+    for (int a = ayah - 1; a <= ayah + 2; a++)
+        if (a >= 1 && tsm_table_get(table, sura, a, &rows[n])) n++;
+    tsm_engine_expect(e, rows, n);
+}
+
+/* One recitation through the engine as a microphone would deliver it; its finals. */
+static int hear(const tsm_model *m, const float *pcm, size_t n, tsm_table *table, int sura, int ayah, tsm_buf *finals, int max) {
+    tsm_engine *e = tsm_engine_new(m);
+    if (table) expect(e, table, sura, ayah);
+    int n_finals = 0;
+    tsm_event ev;
+    for (size_t at = 0, ended = 0; !ended; at += 1600) {
+        if (at < n) tsm_engine_feed(e, pcm + at, n - at < 1600 ? n - at : 1600);
+        else { tsm_engine_end(e); ended = 1; }
+        while (tsm_engine_poll(e, &ev))
+            if (ev.kind == TSM_EVENT_FINAL && n_finals < max) tsm_buf_append(&finals[n_finals++], ev.text, ev.n);
+    }
+    tsm_engine_free(e);
+    return n_finals;
+}
+
 /* Grades the finals of one recitation as sura:ayah. marked[j] says word j was marked WRONG or
  * HARAKAT; line receives the statuses, comma separated. Returns the number of words. */
 static int grade(tsm_table *table, const tsm_buf *finals, int n_finals, int sura, int ayah, bool *marked, char *line, size_t line_size) {
@@ -145,10 +173,13 @@ int main(int argc, char **argv) {
     const char *error = NULL;
     tsm_model *m = tsm_model_load(argv[1], &error);
     if (!m) { fprintf(stderr, "%s: %s\n", argv[1], error); return 2; }
-    int first = 3, quiet = 0;
-    if (!strcmp(argv[first], "--quiet")) { quiet = 1; first++; }
+    int first = 3, quiet = 0, expecting = 0;
+    for (; first < argc && argv[first][0] == '-'; first++) {
+        if (!strcmp(argv[first], "--quiet")) quiet = 1;
+        else if (!strcmp(argv[first], "--expect")) expecting = 1;
+    }
 
-    long files = 0, alarmed = 0, words = 0, words_marked = 0, words_unheard = 0, sounds = 0, sound_errors = 0;
+    long files = 0, alarmed = 0, words = 0, words_marked = 0, words_wrong = 0, words_unheard = 0, sounds = 0, sound_errors = 0;
     long cases[3] = {0}, pointed[3] = {0}, caught[3] = {0};     /* the mistake is the ayah's first word, a middle one, its last */
     static const char *places[] = {"first", "middle", "last"};
     long tp = 0, fp = 0, fn = 0, tn = 0;
@@ -170,18 +201,8 @@ int main(int argc, char **argv) {
         float *pcm = read_wav(argv[i], &n);
         if (!pcm) { fprintf(stderr, "%s: not a 16 kHz mono PCM16 wav\n", argv[i]); continue; }
 
-        tsm_engine *e = tsm_engine_new(m);
         tsm_buf finals[MAX_FINALS] = {{0}};
-        int n_finals = 0;
-        tsm_event ev;
-        for (size_t at = 0, ended = 0; !ended; at += 1600) {
-            if (at < n) tsm_engine_feed(e, pcm + at, n - at < 1600 ? n - at : 1600);
-            else { tsm_engine_end(e); ended = 1; }
-            while (tsm_engine_poll(e, &ev))
-                if (ev.kind == TSM_EVENT_FINAL && n_finals < MAX_FINALS) tsm_buf_append(&finals[n_finals++], ev.text, ev.n);
-        }
-        tsm_engine_free(e);
-        free(pcm);
+        const int n_finals = hear(m, pcm, n, expecting ? table : NULL, sura, ayah, finals, MAX_FINALS);
         audio += (double)n / 16000;
         files++;
         tsm_buf joined = {0}, heard = {0};
@@ -201,6 +222,7 @@ int main(int argc, char **argv) {
             if (marked[j]) fp++; else tn++;
         }
         for (const char *p = line; (p = strstr(p, "PENDING")) != NULL; p++) words_unheard++;
+        for (const char *p = line; (p = strstr(p, "WRONG")) != NULL; p++) words_wrong++;
         words += n_words;
         alarmed += any;
         if (any && !quiet) printf("false alarm\t%s\t%d:%d\t%s\n", argv[i], sura, ayah, line);
@@ -208,7 +230,11 @@ int main(int argc, char **argv) {
         /* Read as each twin: exactly the differing word should be marked. */
         const int n_twins = twins(table, sura, ayah, &a, tw, MAX_TWINS);
         for (int k = 0; k < n_twins; k++) {
-            grade(table, finals, n_finals, tw[k].sura, tw[k].ayah, marked, line, sizeof line);
+            /* Told to expect the twin, the engine hears the recitation again. */
+            tsm_buf again[MAX_FINALS] = {{0}};
+            const int n_again = expecting ? hear(m, pcm, n, table, tw[k].sura, tw[k].ayah, again, MAX_FINALS) : 0;
+            grade(table, expecting ? again : finals, expecting ? n_again : n_finals, tw[k].sura, tw[k].ayah, marked, line, sizeof line);
+            for (int q = 0; q < n_again; q++) tsm_buf_free(&again[q]);
             int others = 0;
             for (int j = 0; j < n_words; j++) {
                 if (j == tw[k].word) { if (marked[j]) tp++; else fn++; }
@@ -223,6 +249,7 @@ int main(int argc, char **argv) {
                        tw[k].word + 1, places[place], line);
         }
         for (int k = 0; k < n_finals; k++) tsm_buf_free(&finals[k]);
+        free(pcm);
     }
     const double seconds = (double)(clock() - t0) / CLOCKS_PER_SEC;
     if (!files) { fprintf(stderr, "no recitation was read\n"); return 2; }
@@ -234,6 +261,7 @@ int main(int argc, char **argv) {
     printf("  sound error                        %5.2f%%  (%ld of %ld symbols of the phoneme script)\n", pct(sound_errors, sounds), sound_errors, sounds);
     printf("  with a word marked (false alarm)   %5.1f%%  (%ld)\n", pct(alarmed, files), alarmed);
     printf("  words marked                       %5.1f%%  (%ld of %ld)\n", pct(words_marked, words), words_marked, words);
+    printf("  words marked WRONG                 %5.2f%%  (%ld)\n", pct(words_wrong, words), words_wrong);
     printf("  words not heard                    %5.1f%%  (%ld)\n", pct(words_unheard, words), words_unheard);
     printf("One known mistake (read as a twin ayah): %ld\n", all_cases);
     printf("  pointed to (that word, no other)   %5.1f%%  (%ld)\n", pct(all_pointed, all_cases), all_pointed);

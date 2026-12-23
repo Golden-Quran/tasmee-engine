@@ -3038,12 +3038,12 @@ M	0	15	مُںتَهَااهَاااا	لَحِمُصُزُ
 =	1 1 1 1 2 2 0 0 0 0 1 0 1	صُزُ
 w	0 WRONG 0 15	مُ
 M	1	5,11,20,31,42	يَومَيَكُۥۥنُننَااسُكَلفَرَااشِلمَبثُۥۥۥۥث	يَومَيَكُيَومَيَكُۥۥنُن	وَمَااااءَدرَااكَمَلقَاارِعَه
-=	5 8 11 20 1 0 0 0 0 0 1 1 5	نُن
+=	2 7 7 7 0 5 0 1 1 0 0 1 2	
 w	0 CORRECT 1 5	يَومَ
-w	1 MADD 1 6	يَكُيَو
-w	2 WRONG 0 9	مَيَ
-w	3 WRONG 0 11	كُ
-w	4 WRONG 0 11	ۥۥ
+w	1 CORRECT 1 6	يَكُۥۥ
+w	2 PENDING 0 9	نُن
+w	3 PENDING 0 11	
+w	4 PENDING 0 11	
 M	0	10,23,27,35,44,54,66,70,79,86,91,96,103,112,119,126,136,148	وَقَاالُۥۥلِجُلُۥۥدِهِملِمَشَهِتتُمعَلَينَااقَاالُۥۥۥۥءَںطَقَنَللَااهُللَذِۦۦۦۦءَںطَقَكُللَشَيءِووَهُوَخَلَقَكُمءَووَلَمَررَتِووَءِلَيهِتُرجَعُۥۥۥۥن	وَقَاالُۥۥلِجُلُۥۥدِهِملِمَشَهِتتُمعَلَينَااقَاالُۥۥۥۥءَںطَقَنَللَااهُللَذِۦۦۦۦءَںطَقَكُللَشَيءِووَهُوَخَلَقَكُمءَووَلَمَررَتِووَ	
 =	16 62 62 62 0 0 0 1 1 1 0 1 16	
 w	0 CORRECT 1 10	وَقَاالُۥۥ
@@ -3104,16 +3104,16 @@ w	2 CORRECT 1 8	ذَاالكَ
 w	3 MADD 1 12	لَءَطـايَااتِ
 w	4 PENDING 1 20	للِلمُتَوَسسِمِۦۦۦۦن
 M	1	13,18,24,31,42,45,51,55,69	وَلخَاامِسَتَءَننَغَضَبَللَااهِعَلَيهَااااءِںكَاانَمِنَصصَاادِقِۦۦۦۦن	انَمِنَصصَاادِقِۦۦۦۦنوَلَولَاافَضلُللَااهِعَلَيكُموَرَحمَتُهُۥۥوَءَننَللَااهَ	وَيَدرَءُعَنهَلعَذَاابَءَںتَشهَدَءَربَعَشَهَاادَااتِ۾بِللَااهِءِننَهُۥۥلَمِنَلكَااذِبِۦۦۦۦن
-=	8 12 13 25 12 12 0 0 0 0 0 0 8	وَرَحمَتُهُۥۥوَءَننَللَااهَ
-w	0 WRONG 0 13	ولَاافَ
+=	9 10 10 10 27 0 0 1 0 1 1 0 9	وَلَولَاافَضلُللَااهِعَلَيكُموَرَحمَتُهُۥۥوَءَننَللَااهَ
+w	0 SKIPPED 0 13	
 w	1 SKIPPED 0 5	
-w	2 WRONG 0 6	ض
-w	3 HARAKAT 1 7	لُللَااهِ
-w	4 WRONG 0 11	عَلَي
+w	2 SKIPPED 0 6	
+w	3 SKIPPED 0 7	
+w	4 SKIPPED 0 11	
 w	5 SKIPPED 0 3	
-w	6 WRONG 0 6	كُ
-w	7 WRONG 0 4	م
-w	8 PENDING 0 14	وَرَحمَتُهُۥۥوَءَننَللَااهَ
+w	6 WRONG 1 6	انَ
+w	7 CORRECT 1 4	مِنَ
+w	8 CORRECT 1 14	صصَاادِقِۦۦۦۦن
 M	0	13,19,30,34,46	يُسَببِحُۥۥنَللَيلَوَننَهَاارَلَاايَفتُرُۥۥۥۥن	َُِ	
 =	0 0 0 0 0 0 0 0 0 0 0 0 0	
 w	0 PENDING 0 13	
@@ -3530,13 +3530,13 @@ M	0	13	ءَررَحمَاااان	َُِ
 =	0 0 0 0 0 0 0 0 0 0 0 0 0	
 w	0 PENDING 0 13	
 M	1	5,9,17,29,35,42,56	ءِننَفِۦۦذَاالِكَلَءَاايَااتِووَءِںكُننَاالَمُبتَلِۦۦۦۦن	ءِںكُننَاالَمُبتَلِۦۦۦۦنثُممَءَںشَءنَاامِ۾بَعدِهِمقَرنَنءَااخَرِۦۦۦۦ	
-=	7 12 12 26 21 0 0 0 0 0 1 1 7	ثُممَءَںشَءنَاامِ۾بَعدِهِمقَرنَنءَااخَرِۦۦۦۦ
-w	0 CORRECT 1 5	ءِں
+=	7 12 12 12 21 0 0 1 0 1 1 0 7	ثُممَءَںشَءنَاامِ۾بَعدِهِمقَرنَنءَااخَرِۦۦۦۦ
+w	0 SKIPPED 0 5	
 w	1 SKIPPED 0 4	
-w	2 WRONG 1 8	كُ
+w	2 SKIPPED 0 8	
 w	3 SKIPPED 0 12	
-w	4 WRONG 1 6	ننَ
-w	5 WRONG 1 7	اا
+w	4 WRONG 1 6	ءِں
+w	5 CORRECT 1 7	كُننَاا
 w	6 CORRECT 1 14	لَمُبتَلِۦۦۦۦن
 M	0	10,22	فَءَصبَحَتكَصصَرِۦۦۦۦم	َُِ	فَطَاافَعَلَيهَااطَااااءِفُممِررَببِكَوَهُمنَااااءِمُۥۥۥۥن
 =	0 0 0 0 0 0 0 0 0 0 0 0 0	
@@ -3871,19 +3871,19 @@ w	25 PENDING 0 7
 w	26 PENDING 0 8	
 w	27 PENDING 0 15	
 M	1	6,14,23,33,40,43,54,62,69,80,84,97,100,108,120	وَمَااهَااذِهِلحَيَااتُددُنيَااااءِللَاالَهوُووَلَعِبُووَءِننَددَاارَلءَااخِرَتَلَهِيَلحَيَوَاانُلَوكَاانُۥۥيَعلَمُۥۥۥۥن	ُملَاايَعقِلُۥۥۥۥنوَمَااهَااذِهِلحَيَ	وَلَءِںسَءَلتَهُممَننَززَلَمِنَسسَمَااااءِمَااااءَںفَءَحيَاابِهِلءَرضَمِ۾بَعدِمَوتِهَاالَيَقُۥۥلُننَللَااهُقُلِلحَمدُلِللَااهِبَلءَكثَرُهُملَاايَعقِلُۥۥۥۥن
-=	11 13 19 40 0 0 0 0 0 0 0 0 11	
-w	0 WRONG 0 6	م
-w	1 SKIPPED 0 8	
-w	2 WRONG 0 9	لَاا
-w	3 WRONG 0 10	يَع
-w	4 WRONG 0 7	قِ
-w	5 WRONG 0 3	لُ
-w	6 WRONG 0 11	ۥۥۥۥن
-w	7 WRONG 0 8	وَمَ
-w	8 WRONG 0 7	ااهَ
-w	9 WRONG 0 11	ااذِ
-w	10 WRONG 1 4	هِ
-w	11 PENDING 0 13	لحَيَ
+=	2 10 10 10 0 9 0 1 1 1 0 1 2	
+w	0 CORRECT 1 6	وَمَاا
+w	1 CORRECT 1 8	هَااذِهِ
+w	2 PENDING 0 9	لحَيَ
+w	3 PENDING 0 10	
+w	4 PENDING 0 7	
+w	5 PENDING 0 3	
+w	6 PENDING 0 11	
+w	7 PENDING 0 8	
+w	8 PENDING 0 7	
+w	9 PENDING 0 11	
+w	10 PENDING 0 4	
+w	11 PENDING 0 13	
 w	12 PENDING 0 3	
 w	13 PENDING 0 8	
 w	14 PENDING 0 12	
@@ -5220,14 +5220,14 @@ w	23 CORRECT 1 17	وَلِلكَاافِرِۦۦنَ
 w	24 CORRECT 1 8	عَذَاابُ
 w	25 PENDING 1 10	نءَلِۦۦۦۦم
 M	1	3,12,16,23,29,35,46,54,64	قَدعَلِمنَاامَااتَںقُصُلءَرضُمِنهُموَعِںدَنَااكِتَاابُنحَفِۦۦۦۦظ	دَنَااكِتَاابُنحَفِۦۦۦۦظبَلكَذذَبُۥۥبِلحَققِلَممَااجَااااءَهُمفَهُمفِۦۦۦۦءَمرِمم	ءَءِذَاامِتنَااوَكُننَااتُرَاابَںذَاالِكَرَجعُ۾بَعِۦۦۦۦد
-=	9 12 12 35 26 0 0 0 0 0 1 0 9	بَلكَذذَبُۥۥبِلحَققِلَممَااجَااااءَهُمفَهُمفِۦۦۦۦءَمرِمم
-w	0 WRONG 1 3	دَ
-w	1 WRONG 1 9	نَاا
+=	9 12 12 12 26 0 0 1 0 1 1 0 9	بَلكَذذَبُۥۥبِلحَققِلَممَااجَااااءَهُمفَهُمفِۦۦۦۦءَمرِمم
+w	0 SKIPPED 0 3	
+w	1 SKIPPED 0 9	
 w	2 SKIPPED 0 4	
 w	3 SKIPPED 0 7	
 w	4 SKIPPED 0 6	
 w	5 SKIPPED 0 6	
-w	6 SKIPPED 0 11	
+w	6 WRONG 1 11	دَنَاا
 w	7 CORRECT 1 8	كِتَاابُ
 w	8 CORRECT 1 10	نحَفِۦۦۦۦظ
 M	0	7,14,24,27,36,40,46,57	وَلَقَدخَلَقنَلءِںسَاانَمِںصَلصَاالِممِنحَمَءِممَسنُۥۥۥۥن	وَلَقَدخَلَقنَخَلَقنَلءِںسَاانَمِںصَلصَاالِممِنحَمَءِممَسنُۥۥۥۥن	وَءِننَرَببَكَهُوَيَحشُرُهُمءِننَهُۥۥحَكِۦۦمُنعَلِۦۦۦۦم
@@ -5626,7 +5626,7 @@ w	0 CORRECT 1 11	رَببِكُمَاا
 w	1 PENDING 0 14	تُكَذذِبَااا
 M	1	9	صِلِييَاا	صِلِييَغـا	ثُممَلَنَںزِعَننَمِںكُللِشِۦۦعَتِنءَييُهُمءَشَددُعَلَررَحمَاانِعِتِييَااثُممَلَنَحنُءَعلَمُبِللَذِۦۦنَهُمءَولَاابِهَاا
 =	1 3 3 3 2 0 0 1 1 0 1 1 1	غـا
-w	0 HARAKAT 0 9	صِلِييَ
+w	0 CORRECT 0 9	صِلِييَ
 M	1	5,9,16,22,30,35,42,45,57	يَومَلَاايُغنِۦۦعَنهُمكَيدُهُمشَيءَووَلَااهُميُںصَرُۥۥۥۥن	يَومَلَاااااايُغنِۦۦعَنهُمكَيدُهُمشَيءَووَلِااهُميُںَرُۥۥۥۥن	
 =	9 31 31 32 0 0 0 1 1 1 1 1 9	
 w	0 CORRECT 1 5	يَومَ
@@ -6503,29 +6503,29 @@ w	4 PENDING 0 9	بُ
 w	5 PENDING 0 7	بُ
 w	6 PENDING 0 15	بُ
 M	1	12,15,25,36,38,44,50,56,60,64,70,77,80,93,103,109,118,122,130,145,151,157,165,177	ءُلَااااءِكَلَميَكُۥۥنُۥۥمُعجِزِۦۦنَفِلءَرضِوَمَااكَاانَلَهُممِںدُۥۥنِللَااهِمِنءَولِيَااااءَيُضَااعَفُلَهُمُلعَذَاابُمَااكَاانُۥۥيَستَطِۦۦعُۥۥنَسسَمعَوَمَااكَاانُۥۥيُبصِرُۥۥۥۥن	ءُلَااااءِكَلَميَكُۥءُلَااااءِكَلَميَكُۥۥنُۥۥ	ءَللَذِۦۦنَيَصُددُۥۥنَعَںسَبِۦۦلِللَااهِوَيَبغُۥۥنَهَااعِوَجَووَهُ۾بِلءَااخِرَتِهُمكَاافِرُۥۥۥۥن
-=	21 19 20 76 0 0 0 0 0 0 0 1 21	
+=	3 11 11 11 0 9 0 1 1 1 0 1 3	
 w	0 CORRECT 1 12	ءُلَااااءِكَ
 w	1 CORRECT 1 3	لَم
-w	2 WRONG 0 10	يَكُۥءُ
-w	3 SKIPPED 0 11	
-w	4 SKIPPED 0 2	
-w	5 WRONG 0 6	لَااااءِ
-w	6 SKIPPED 0 6	
-w	7 WRONG 0 6	كَ
-w	8 WRONG 0 4	لَ
-w	9 WRONG 0 4	م
-w	10 SKIPPED 0 6	
-w	11 SKIPPED 0 7	
-w	12 SKIPPED 0 3	
-w	13 WRONG 0 13	يَ
-w	14 SKIPPED 0 10	
-w	15 SKIPPED 0 6	
-w	16 SKIPPED 0 9	
-w	17 SKIPPED 0 4	
-w	18 WRONG 1 8	كُۥۥ
-w	19 WRONG 1 15	نُ
-w	20 SKIPPED 0 6	
-w	21 PENDING 0 6	ۥۥ
+w	2 CORRECT 1 10	يَكُۥۥنُۥۥ
+w	3 PENDING 0 11	
+w	4 PENDING 0 2	
+w	5 PENDING 0 6	
+w	6 PENDING 0 6	
+w	7 PENDING 0 6	
+w	8 PENDING 0 4	
+w	9 PENDING 0 4	
+w	10 PENDING 0 6	
+w	11 PENDING 0 7	
+w	12 PENDING 0 3	
+w	13 PENDING 0 13	
+w	14 PENDING 0 10	
+w	15 PENDING 0 6	
+w	16 PENDING 0 9	
+w	17 PENDING 0 4	
+w	18 PENDING 0 8	
+w	19 PENDING 0 15	
+w	20 PENDING 0 6	
+w	21 PENDING 0 6	
 w	22 PENDING 0 8	
 w	23 PENDING 0 12	
 M	0	8,18	كَاانَتِلقَااضِيَه	ككَاااااانَتِلقَااضِيَه	
@@ -7041,12 +7041,12 @@ w	8 CORRECT 1 8	فَءِذَاا
 w	9 CORRECT 1 4	هِيَ
 w	10 PENDING 1 9	تَمُۥۥۥۥر
 M	1	8,16,23,35,42,52	فَرَااغَءِلَااااءَهلِهِۦۦفَجَااااءَبِعِجلِںسَمِۦۦۦۦن	فَرَااغَءِلَامَاااءَهل	
-=	5 9 11 18 0 0 0 0 0 0 0 1 5	
+=	2 9 11 9 0 0 0 1 1 0 0 1 2	
 w	0 CORRECT 1 8	فَرَااغَ
-w	1 MADD 1 8	ءِلَا
-w	2 WRONG 1 7	مَاااءَه
-w	3 SKIPPED 0 12	
-w	4 WRONG 1 7	ل
+w	1 MADD 1 8	ءِلَامَاااءَ
+w	2 PENDING 0 7	هل
+w	3 PENDING 0 12	
+w	4 PENDING 0 7	
 w	5 PENDING 0 10	
 M	1	10	لوَقُۥۥۥۥد	لوَقُۥۥۥۥدءِذهُم	
 =	1 5 5 5 4 0 0 1 1 0 1 1 1	ءِذهُم
@@ -7458,7 +7458,7 @@ w	0 MADD 0 10	وَلَيَا
 w	1 PENDING 0 5	و
 M	1	10	ۥۥدِۦۦنِۦۦ	ۥۥۥۥدِۦۦنِ	قُلءِننِۦۦۦۦءَخَاافُءِنعَصَيتُرَببِۦۦعَذَاابَيَومِنعَظِۦۦۦۦمقُلِللَااهَءَعبُدُمُخلِصَللَهُ
 =	1 4 4 4 0 0 0 1 1 0 1 1 1	
-w	0 HARAKAT 0 10	ۥۥۥۥدِۦۦنِ
+w	0 MADD 0 10	ۥۥۥۥدِۦۦنِ
 M	1	11,26,35,46,54,61,68,74,84,86,94,101,106,117,124,127,134,141,149,156,160,171,176,187,196	وَللَذِۦۦنَءَااتَينَااهُمُلكِتَاابَيَفرَحُۥۥنَبِمَااااءُںزِلَءِلَيكَوَمِنَلءَحزَاابِمَييُںكِرُبَعضَهُۥۥقُلءِننَمَااااءُمِرتُءَنءَعبُدَللَااهَوَلَااااءُشرِكَبِهِۦۦۦۦءِلَيهِءَدعُۥۥوَءِلَيهِمَءَااااب	وَللَذِۦۦنَءَااتَينَااهُمُهَلكِتَاابَيَفرَحُۥۥنَيَفرَحُۥۥنَءُںزِلَءِلَيكَوَمِنَلءَحزَاابِييُںكِرُبَعضَهُءِننَمَااااءُمِرتُءَنءَعبُدَللَااهَوَلَااااءُشرِكَبِهبِهِۦۦۦۦءِلَيهِبِهِۦۦۦۦءِلَيهِءَدعُۥۥوَءِلَيهِمَءَااااب	
 =	25 88 89 94 0 0 15 1 1 1 1 1 25	
 w	0 CORRECT 1 11	وَللَذِۦۦنَ
@@ -7684,7 +7684,7 @@ w	8 CORRECT 1 4	لفَض
 w	9 CORRECT 1 12	لِلعَظِۦۦۦۦم
 M	0	10	وَلعُززَاا	وَلعُززَوَممَ	لَقَدرَءَاامِنءَاايَااتِرَببِهِلكُبرَااااءَفَرَءَيتُمُللَااتَ
 =	1 4 4 4 2 0 0 1 1 0 1 1 1	وَممَ
-w	0 HARAKAT 0 10	وَلعُززَ
+w	0 CORRECT 0 10	وَلعُززَ
 M	1	14	لوَااعِظِۦۦۦۦن	َُِ	ءِننِۦۦۦۦءَخَاافُعَلَيكُمعَذَاابَيَومِنعَظِۦۦۦۦمقَاالُۥۥسَوَااااءُنعَلَينَااااءَوَعَظتَءَملَمتَكُممِنَ
 =	0 0 0 0 0 0 0 0 0 0 0 0 0	
 w	0 PENDING 0 14	
@@ -8146,7 +8146,7 @@ w	6 PENDING 1 10	عَلِۦۦۦۦم
 M	1	15,23	وَيَتَجَننَبُهَلءَشقَاا	وَيَتَجَننَبُهَلءَشقَوَيَتَجَ	سَيَذذَككَرُمَييَخشَاا
 =	2 11 11 11 4 0 0 1 1 1 1 1 2	وَيَتَجَ
 w	0 CORRECT 1 15	وَيَتَجَننَبُهَ
-w	1 HARAKAT 0 8	لءَشقَ
+w	1 CORRECT 0 8	لءَشقَ
 M	1	10,15,18,27,37	فَسَلَاامُللَكَمِنءَصحَاابِليَمِۦۦۦۦن	اابِليَمِۦۦۦۦنفَ	وَءَممَااااءِںكَاانَمِنءَصحَاابِليَمِۦۦۦۦن
 =	5 7 7 16 1 0 0 0 0 0 1 0 5	فَ
 w	0 WRONG 0 10	اا
@@ -8220,12 +8220,12 @@ w	0 CORRECT 1 3	مَں
 w	1 CORRECT 1 9	تَوَللَاا
 w	2 CORRECT 1 7	وَكَفَر
 M	1	4,9,23,28,36,44,52,67	لَهُممَاايَشَااااءُۥۥنَعِںدَرَببِهِمذَاالِكَجَزَااااءُلمُحسِنِۦۦۦۦن	هِمذَاالِكَجَزَااااءُلمُحسِنِۦۦۦۦنلِيُكَف	وَللَذِۦۦجَااااءَبِصصِدقِوَصَددَقَبِهِۦۦۦۦءُلَااااءِكَهُمُلمُتتَقُۥۥۥۥن
-=	8 16 16 29 4 0 0 0 0 0 1 0 8	لِيُكَف
-w	0 WRONG 1 4	هِ
-w	1 HARAKAT 0 5	م
+=	8 16 16 16 4 0 0 1 1 1 1 0 8	لِيُكَف
+w	0 SKIPPED 0 4	
+w	1 SKIPPED 0 5	
 w	2 SKIPPED 0 14	
 w	3 SKIPPED 0 5	
-w	4 SKIPPED 0 8	
+w	4 WRONG 1 8	هِم
 w	5 CORRECT 1 8	ذَاالِكَ
 w	6 CORRECT 1 8	جَزَااااءُ
 w	7 CORRECT 1 15	لمُحسِنِۦۦۦۦن
@@ -9038,41 +9038,41 @@ w	1 CORRECT 1 8	ۦۦوَهُوَ
 w	2 PENDING 0 9	ل
 w	3 PENDING 0 10	
 M	1	9,12,23,26,35,43,51,56,67,72,80,90,97,100,108,120,129,133,141,154,165,175,180,187,193,196,201,205,218,230,241,244,252,265,273,282,293	يَسءَلُكَءَهلُلكِتَاابِءَںتُنَززِلَعَلَيهِمكِتَاابَممِنَسسَمَااااءِفَقَدسَءَلُۥۥمُۥۥسَااااءَكبَرَمِںذَاالِكَفَقَاالُۥۥۥۥءَرِنَللَااهَجَهرَتَںفَءَخَذَتهُمُصصَااعِقَتُبِظُلمِهِمثُممَتتَخَذُلعِجلَمِ۾بَعدِمَااجَااااءَتهُمُلبَييِنَااتُفَعَفَونَااعَںذَاالِكَوَءَااتَينَاامُۥۥسَااسُلطَاانَممُبِۦۦنَاا	اانَللَااهُغَفُۥۥرَررَحِۦۦمَاايَسءَلُكَءَهلُلكِتَاابِءَںتُن	
-=	33 20 27 126 0 2 0 0 0 0 0 0 33	
-w	0 WRONG 0 9	للَ
-w	1 HARAKAT 1 3	ااهُ
-w	2 WRONG 0 11	غَفُۥۥرَررَحِ
-w	3 SKIPPED 0 3	
-w	4 SKIPPED 0 9	
-w	5 WRONG 1 8	ۦۦمَ
-w	6 WRONG 0 8	اايَ
-w	7 SKIPPED 0 5	
-w	8 WRONG 1 11	سءَ
-w	9 SKIPPED 0 5	
-w	10 WRONG 0 8	لُ
-w	11 SKIPPED 0 10	
-w	12 WRONG 0 7	كَ
-w	13 SKIPPED 0 3	
-w	14 WRONG 0 8	ءَ
-w	15 SKIPPED 0 12	
-w	16 SKIPPED 0 9	
-w	17 HARAKAT 1 4	ه
-w	18 SKIPPED 0 8	
-w	19 SKIPPED 0 13	
-w	20 SKIPPED 0 11	
-w	21 WRONG 0 10	لُلكِ
-w	22 SKIPPED 0 5	
-w	23 WRONG 0 7	تَ
-w	24 SKIPPED 0 6	
-w	25 SKIPPED 0 3	
-w	26 SKIPPED 0 5	
-w	27 WRONG 1 4	اا
-w	28 SKIPPED 0 13	
-w	29 WRONG 0 12	بِءَ
-w	30 WRONG 0 11	ں
-w	31 SKIPPED 0 3	
-w	32 SKIPPED 0 8	
-w	33 PENDING 0 13	تُن
+=	4 16 16 16 0 13 0 1 1 1 0 1 4	
+w	0 CORRECT 1 9	يَسءَلُكَ
+w	1 CORRECT 1 3	ءَه
+w	2 CORRECT 1 11	لُلكِتَاابِ
+w	3 CORRECT 1 3	ءَں
+w	4 PENDING 0 9	تُن
+w	5 PENDING 0 8	
+w	6 PENDING 0 8	
+w	7 PENDING 0 5	
+w	8 PENDING 0 11	
+w	9 PENDING 0 5	
+w	10 PENDING 0 8	
+w	11 PENDING 0 10	
+w	12 PENDING 0 7	
+w	13 PENDING 0 3	
+w	14 PENDING 0 8	
+w	15 PENDING 0 12	
+w	16 PENDING 0 9	
+w	17 PENDING 0 4	
+w	18 PENDING 0 8	
+w	19 PENDING 0 13	
+w	20 PENDING 0 11	
+w	21 PENDING 0 10	
+w	22 PENDING 0 5	
+w	23 PENDING 0 7	
+w	24 PENDING 0 6	
+w	25 PENDING 0 3	
+w	26 PENDING 0 5	
+w	27 PENDING 0 4	
+w	28 PENDING 0 13	
+w	29 PENDING 0 12	
+w	30 PENDING 0 11	
+w	31 PENDING 0 3	
+w	32 PENDING 0 8	
+w	33 PENDING 0 13	
 w	34 PENDING 0 8	
 w	35 PENDING 0 9	
 w	36 PENDING 0 11	
@@ -10402,12 +10402,12 @@ w	3 CORRECT 1 11	ممِممِثلِهِ
 w	4 CORRECT 1 6	ۦۦمَاا
 w	5 PENDING 1 12	يَركَبُۥۥۥۥن
 M	1	5,11,19,28,37,43,52	وَءِںتَجهَربِلقَولِفَءِننَهُۥۥيَعلَمُسسِررَوَءَخفَاا	ءِننَهُۥۥيَعلَمُسسِررَوَءَخفَااءَللَااهُلَااا	لَهُۥۥمَاافِسسَمَااوَااتِوَمَاافِلءَرضِوَمَاابَينَهُمَااوَمَااتَحتَثثَرَاا
-=	7 15 15 27 5 0 0 0 0 0 1 0 7	للَااهُلَااا
-w	0 WRONG 1 5	ءِننَ
-w	1 WRONG 0 6	هُ
-w	2 WRONG 0 8	ۥۥ
-w	3 SKIPPED 0 9	
-w	4 HARAKAT 1 9	يَعلَمُ
+=	7 15 15 15 5 0 0 1 1 1 1 0 7	للَااهُلَااا
+w	0 SKIPPED 0 5	
+w	1 SKIPPED 0 6	
+w	2 SKIPPED 0 8	
+w	3 CORRECT 1 9	ءِننَهُ
+w	4 CORRECT 1 9	ۥۥيَعلَمُ
 w	5 CORRECT 1 6	سسِررَ
 w	6 CORRECT 1 9	وَءَخفَااءَ
 M	0	9,21,31,40,51,63	ءِننَااااءَںزَلنَااهُقُرءَاانَنعَرَبِييَللَعَللَكُمتَعقِلُۥۥۥۥن	لكَءَاايَااتُلكِتَاابِلمُبِۦۦۦۦنءِننَااااءَںزَلنَااهُقُرءَاانَنعَرَبِييَللَعَللَكُمت	ءَلِفلَاااااامرَااتِلكَءَاايَااتُلكِتَاابِلمُبِۦۦۦۦن
@@ -10660,7 +10660,7 @@ w	4 PENDING 0 9	ااوَلَ
 M	1	4,13	لَكَفَءَولَاا	اثُممَءَولَاالَكَفَءَولَ	ثُممَذَهَبَءِلَااااءَهلِهِۦۦيَتَمَططَااااءَولَاا
 =	2 6 6 6 0 7 0 0 0 0 1 1 2	
 w	0 CORRECT 1 4	لَكَ
-w	1 HARAKAT 0 9	فَءَولَ
+w	1 CORRECT 0 9	فَءَولَ
 M	1	2,8,15,26,30,43	قُررَببِءِممَااتُرِيَننِۦۦمَاايُۥۥعَدُۥۥۥۥن	سِنِدِثُبُطِغَ	عَاالِمِلغَيبِوَششَهَاادَتِفَتَعَاالَااعَممَاايُشرِكُۥۥۥۥن
 =	6 2 2 8 4 1 0 0 0 0 1 0 6	ثُبُطِغَ
 w	0 SKIPPED 0 2	
@@ -11317,7 +11317,7 @@ M	0	10	فَءَااوَاا	فَءُااوَوا	وَلَسَوفَيُعطِۦ�
 w	0 PENDING 1 10	فَءُااوَوا
 M	1	12	يَاامُۥۥسَاا	يَاامُۥۥسَ	
 =	1 5 5 5 0 0 0 1 1 0 1 1 1	
-w	0 HARAKAT 0 12	يَاامُۥۥسَ
+w	0 CORRECT 0 12	يَاامُۥۥسَ
 M	0	10,14,29	فَتتَقُللَااهَوَءَطِۦۦعُۥۥۥۥن	فَتتَقُللَ	
 =	0 4 4 4 0 0 0 1 1 0 0 0 0	
 w	0 PENDING 1 10	فَتتَقُللَ
@@ -13175,8 +13175,8 @@ a	66 0	K:	K:	K:	K:	C:ء	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	0 1	َنِقتُلُۥۥۥۥءَںفُسَكُمءَںفُسَكُمءَوِءَوِخرُجُۥۥمِںدِيَاارِكُ
-=	UNCHANGED 0 0 0.4
-a	66 0	K:	K:	K:	K:	C:ء	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.11
+a	66 0	K:	K:	K:	K:	W:ذََنِ	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	1 1	َنِقتُلُۥۥۥۥءَںفُسَكُمءَںفُسَكُمءَوِءَوِخرُجُۥۥمِںدِيَاارِكُممَاافَعَلُۥۥه
@@ -13215,83 +13215,83 @@ a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	C:و	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	1 1	َلَووَلَوممِنهُموَلَوءَ
-=	UNCHANGED 0 0 0.16
-a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	C:و	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.19
+a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	C:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	0 1	نن
-=	UNCHANGED 0 0 0.16
-a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	C:و	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.19
+a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	C:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	0 0	ننَ
-=	UNCHANGED 0 0 0.16
-a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	C:و	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.19
+a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	C:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	0 1	ننَه
-=	UNCHANGED 0 0 0.16
-a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	C:و	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.19
+a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	C:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	1 1	ننَهُمفَعَلُۥۥمَا
-=	GRADED 0 0 0.20
-a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.19
+a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	C:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	1 1	ايُۥۥعَظُۥۥنَيُۥۥعَظُۥۥ
-=	UNCHANGED 0 0 0.20
-a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.19
+a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	C:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ	P:أَ
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	0 0	نَمَاايُۥۥعَظ
-=	UNCHANGED 0 0 0.20
-a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.20
+a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	K:	C:يُوعَظ	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	0 0	نَمَاايُۥۥ عَظُۥۥنَبِهِۦۦلَ كَا انَۦۦلَكَ　اانَخَير َل لَهُمو 
 =	GRADED 0 0 0.25
-a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	C:و	P:
+a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	K:	K:	K:	K:	K:	K:	C:و	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	0 1	نَمَاايُۥۥعَظُۥۥنَبِهِۦۦلَكَاانَۦۦلَكَاانَخَيرَللَهُموَءَشَددَتَثبِۦتَثب
 =	GRADED 0 0 0.26
-a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:
+a	66 0	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	K:	K:	K:	K:	K:	K:	K:	C:
 a	67 0	P:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	1 1	نَمَاايُۥۥعَظُۥۥنَبِهِۦۦلَكَاانَۦۦلَكَاانَخَيرَللَهُموَءَشَددَتَثبِۦتَثب
 =	GRADED 1 0 1.0
-a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:تَثبِيتَ
+a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	K:	K:	K:	K:	K:	K:	K:	K:
 a	67 0	C:	P:	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	0 1	ِۦۦتَااوَءِذَلنـَءَااتَينَ
-=	UNCHANGED 1 0 1.0
-a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:تَثبِيتَ
-a	67 0	C:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.1
+a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	K:	K:	K:	K:	K:	K:	K:	K:
+a	67 0	K:	C:تَينَ	P:	P:	P:	P:
 a	68 0	P:	P:	P:
 J	0 0	ِۦۦتَ　ااوَءِذ　َلنـَءَاا تَينَ ااهُممِو
 =	GRADED 1 0 1.3
-a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:تَثبِيتَ
+a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	K:	K:	K:	K:	K:	K:	K:	K:
 a	67 0	K:	K:	K:	C:و	P:و	P:و
 a	68 0	P:	P:	P:
 J	0 1	ِۦۦتَااوَءِذَلنـَءَااتَينَااهُممِوَلَصـَدَينَا
 =	GRADED 1 0 1.5
-a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:تَثبِيتَ
+a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	K:	K:	K:	K:	K:	K:	K:	K:
 a	67 0	K:	K:	K:	W:وَلَصَدَي	W:نَ	C:
 a	68 0	P:	P:	P:
 J	1 1	ِۦۦتَااوَءِذَلنـَءَااتَينَااهُممِوَلَصـَدَينَا
 =	GRADED 2 0 2.0
-a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:تَثبِيتَ
+a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	K:	K:	K:	K:	K:	K:	K:	K:
 a	67 1	K:	K:	K:	W:وَلَصَدَي	W:نَ	W:ا
 a	68 0	C:	P:	P:
 J	0 0	اهُم
 =	GRADED 2 0 2.0
-a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:تَثبِيتَ
+a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	K:	K:	K:	K:	K:	K:	K:	K:
 a	67 1	K:	K:	K:	W:وَلَصَدَي	W:نَ	W:ا
 a	68 0	C:اهُم	P:	P:
 J	1 0	اهُم
 =	GRADED 2 0 2.0
-a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:تَثبِيتَ
+a	66 1	K:	K:	K:	K:	W:نِ	K:	K:	K:	K:	K:	K:	K:	K:	W:ا	K:	K:	K:	W:مِّنهُم	W:وَلَو	K:	K:	K:	K:	K:	K:	K:	K:
 a	67 1	K:	K:	K:	W:وَلَصَدَي	W:نَ	W:ا
 a	68 0	C:اهُم	P:	P:
 S	77	24:3:1	
@@ -13998,25 +13998,25 @@ J	1 1	ِۦۦۦۦنءِلَاافِرعَفُرعَونَوَمَلَءِۦۦه
 a	45 1	K:	K:	K:	K:	K:	K:	W:و	K:
 a	46 0	K:	H:فُرعَونَ	K:	C:	P:	P:	P:
 J	1 1	ِفَستَكبَرُۦۦفَستَكبَر
-=	UNCHANGED 1 0 1.3
+=	GRADED 1 0 1.4
 a	45 1	K:	K:	K:	K:	K:	K:	W:و	K:
-a	46 0	K:	H:فُرعَونَ	K:	C:	P:	P:	P:
+a	46 0	K:	H:فُرعَونَ	K:	K:	C:	P:	P:
 J	0 0	ُۥۥوَكَاانُ
 =	GRADED 1 0 1.4
 a	45 1	K:	K:	K:	K:	K:	K:	W:و	K:
-a	46 0	K:	H:فُرعَونَ	K:	W:	C:ووَكَانُ	P:	P:
+a	46 0	K:	H:فُرعَونَ	K:	K:	C:ووَكَانُ	P:	P:
 J	1 1	ُۥۥوَكَاانُۥۥۥۥوَكَاانُۥۥق
-=	UNCHANGED 1 0 1.3
+=	GRADED 1 0 1.5
 a	45 1	K:	K:	K:	K:	K:	K:	W:و	K:
-a	46 0	K:	H:فُرعَونَ	K:	C:	P:	P:	P:
+a	46 0	K:	H:فُرعَونَ	K:	K:	K:	C:ق	P:
 J	0 0	َومَ
 =	GRADED 1 0 1.5
 a	45 1	K:	K:	K:	K:	K:	K:	W:و	K:
-a	46 0	K:	H:فُرعَونَ	K:	W:كَانُ	K:	C:قَومَ	P:
+a	46 0	K:	H:فُرعَونَ	K:	K:	K:	C:قَومَ	P:
 J	1 1	َومَنعَاالِۦۦۦۦن
 =	GRADED 1 1 -
 a	45 1	K:	K:	K:	K:	K:	K:	W:و	K:
-a	46 1	K:	H:فُرعَونَ	K:	W:كَانُ	K:	K:	K:
+a	46 1	K:	H:فُرعَونَ	K:	K:	K:	K:	K:
 S	78	34:2:0	
 a	34 0	C:	P:
 J	0 0	ظُتُع
@@ -14329,150 +14329,150 @@ a	1 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
 a	2 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	بِللَااهِمِنَششَيطَاانِررَجِۦۦۦۦمبَرَااااءَتُقَنَطُللَاللَااهِوَرَسُۥۥ
-=	UNCHANGED 0 0 0.0
-a	1 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.3
+a	1 0	K:	W:قَنَ	K:	C:وَرَسُو	P:	P:	P:	P:	P:
 a	2 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	لِهِۦ
-=	UNCHANGED 0 0 0.0
-a	1 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.5
+a	1 0	K:	W:قَنَ	K:	K:	K:	C:	P:	P:	P:
 a	2 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	لِهِۦۦۦۦءِلَلل
-=	UNCHANGED 0 0 0.0
-a	1 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.5
+a	1 0	K:	W:قَنَ	K:	K:	K:	C:إِلَلّ	P:	P:	P:
 a	2 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	لِهِۦۦۦۦءِلَللَذِۦۦنَ
-=	UNCHANGED 0 0 0.0
-a	1 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.6
+a	1 0	K:	W:قَنَ	K:	K:	K:	K:	C:	P:	P:
 a	2 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	ءِلَ
-=	UNCHANGED 0 0 0.0
-a	1 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.6
+a	1 0	K:	W:قَنَ	K:	K:	K:	K:	C:	P:	P:
 a	2 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ءِلَللَذِۦۦنَعَااهَتتُممِنَلمُشرِكِۦۦۦۦنفَسِ
 =	GRADED 1 0 1.0
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	ءِلَللَذِۦۦنَعَااهَتتُممِنَلمُشرِكِۦۦۦۦنفَسِۦۦحُۥۥفِءَربَعَتَ
 =	GRADED 1 0 1.3
-a	1 1	W:	W:	H:لِهِ	W:يءِلَلَّذِ	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 0	K:	K:	W:أَر	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 0	ءِلَللَذِۦۦنَعَااهَتتُممِنَلمُشرِكِۦۦۦۦنفَسِۦۦحُۥۥفِءَربَعَتَءَشهُرِووَعلَمُۥۥۥۥءَشهُرِووَعلَمُۥۥۥۥءَننَكُمغَشرُ
 =	GRADED 1 0 1.7
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 0	K:	K:	W:أَر	W:أَ	K:	K:	K:	C:غَشرُ	P:	P:	P:	P:	P:	P:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	مُعجِزللَااهِوَءَنن
 =	GRADED 1 0 1.10
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 0	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	C:وَءَنّ	P:	P:	P:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	مُعجِزللَااهِوَءَننَللَااهَمُخز
 =	GRADED 1 0 1.13
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 0	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	C:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	مُعجِزللَااهِوَءَننَللَااهَمُخزِلكَاافِرِۦۦۦۦن
 =	GRADED 2 0 2.0
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
 a	3 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	وَءَذَاانُممِنَللَااه
 =	GRADED 2 0 2.2
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
 a	3 0	K:	K:	C:لَّاه	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	وَءَذَاانُممِنَللَااهِوَرَسُۥۥل
 =	GRADED 2 0 2.3
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
 a	3 0	K:	K:	K:	C:وَرَسُول	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	وَءَذَاانُممِنَللَااهِوَرَسُۥۥل
 =	GRADED 2 0 2.4
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
 a	3 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	وِطَحَهِثُضُ
 =	UNCHANGED 2 0 2.4
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
 a	3 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ِهِۦۦۦۦيَومَلحَججِلءَكبَرِءَننَللَااهَبَرِۦۦۦۦءُممِنَلمُشرِكِۦۦنَوَرَسُۥۥل
 =	GRADED 2 0 2.15
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
 a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	ُه
 =	UNCHANGED 2 0 2.15
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
 a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ُهُۥۥفَ
 =	UNCHANGED 2 0 2.15
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
 a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ءِںتُبببتُمفَهُوَخَيرُللَكُموَءِ
 =	GRADED 2 0 2.20
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
 a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:وَءِ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ںتَوَللَيتُمفَع
 =	GRADED 2 0 2.22
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
 a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:فَع	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ںتَوَللَيتُمفَعلَمُۥۥۥۥفَعلَمُۥۥ
 =	GRADED 2 0 2.22
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
 a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:فَعلَمُو	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ںتَوَللَيتُمفَعلَمُۥۥۥۥفَعلَمُۥۥ
-=	UNCHANGED 2 0 2.20
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+=	GRADED 2 0 2.24
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
-a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:وَءِ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:فَعلَمُ	C:و	P:و	P:و	P:و	P:و	P:و	P:و	P:و
 J	0 0	ۥۥءَننَكُم
-=	UNCHANGED 2 0 2.20
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+=	UNCHANGED 2 0 2.24
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
-a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:وَءِ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:فَعلَمُ	C:و	P:و	P:و	P:و	P:و	P:و	P:و	P:و
 J	0 0	ۥۥءَننَكُمغَير
-=	UNCHANGED 2 0 2.20
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+=	UNCHANGED 2 0 2.24
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
-a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:وَءِ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:فَعلَمُ	C:و	P:و	P:و	P:و	P:و	P:و	P:و	P:و
 J	0 1	ۥۥ ءَننَك ُمغ　َيرُمُعجِ　زِللَااهِااهِوَ
-=	UNCHANGED 2 0 2.20
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+=	GRADED 2 0 2.27
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
-a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:وَءِ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:فَعلَمُ	K:	K:	K:	C:وَ	P:	P:	P:	P:
 J	1 0	ۥۥءَننَكُمغَيرُمُعجِزِللَااهِااهِوَبَششِ
-=	UNCHANGED 2 0 2.20
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+=	UNCHANGED 2 0 2.24
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
-a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:وَءِ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:فَعلَمُ	C:و	P:و	P:و	P:و	P:و	P:و	P:و	P:و
 J	1 1	رِللَذِۦۦنَكَفَر
-=	UNCHANGED 2 0 2.20
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+=	UNCHANGED 2 0 2.24
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
-a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:وَءِ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:فَعلَمُ	C:و	P:و	P:و	P:و	P:و	P:و	P:و	P:و
 J	0 0	ُۥۥبِعَظَاابِنءَل
 =	GRADED 2 0 2.31
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
-a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:رِ	W:لَّ	W:	W:	K:	K:	K:	C:نءَل
+a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:فَعلَمُ	W:رِ	W:لَّ	W:	W:	K:	K:	K:	C:نءَل
 J	1 0	ُۥۥبِعَظَاابِنءَلِۦۦۦۦم
 =	GRADED 2 0 2.31
-a	1 1	W:	W:	H:لِهِ	W:	K:	K:	K:	K:	K:
+a	1 1	K:	W:قَنَ	K:	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	W:أَر	W:أَ	K:	K:	K:	W:غَشرُ	K:	K:	K:	K:	K:	K:
-a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:رِ	W:لَّ	W:	W:	K:	K:	K:	C:نءَلِيم
+a	3 0	K:	K:	K:	K:	K:	W:	W:ومَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:فَعلَمُ	W:رِ	W:لَّ	W:	W:	K:	K:	K:	C:نءَلِيم
 S	2	1:1:0 2:7:0 3:9:0 4:12:0	
 a	1 0	C:
 a	2 0	P:	P:	P:	P:	P:	P:	P:
@@ -15039,225 +15039,225 @@ a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	خَلَقخَلَقَكُممِںتُرَاابِںثُممَمِننُطفَتِںثُممَءِلَيهِءَز
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.9
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	C:أَز	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	K:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	وَ
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.9
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	C:أَزوَ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	وَااجَووَمَااتَحمِلُمِنء
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.13
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	C:ء	P:	P:	P:	P:	P:	P:	K:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	ُ
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.13
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	C:ء	P:	P:	P:	P:	P:	P:	K:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	ُںثَااو
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.14
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	C:و	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 0	ُںثَااو
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.14
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	C:و	P:	P:	P:	P:	P:	K:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	َلَااتَضَعُءِللَااتَضَعُءِللَاابِعِلمِه
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.18
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	W:إِلَّا	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	َلَااتَضَعُءِللَااتَضَعُءِللَاابِعِلمِهِۦۦوَمَ
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.14
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	C:و	P:	P:	P:	P:	P:	K:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	َلَااتَضَعُءِللَااتَضَعُءِللَاابِعِلمِهِۦۦوَمَاايُعَممَ
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.21
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	رُۦۦو َمَاايُعَم
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.21
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	رُۦۦوَمَاايُعَممَرُمِممُعَممَرِمِمم
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.21
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	رُۦۦوَمَاا يُعَممَرُمِممُعَممَرِمِممُعَممَرِو وَ
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.21
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	لَا
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.21
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	لَااي
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.23
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	C:ي	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	لَاايُ
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.23
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	C:يُ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	لَاايُںقَصُمِ
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.24
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	C:مِ	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	نعُمُرِهِۦۦۦۦءِللَااعُمُرِهِۦۦۦۦءِللَاافِۦۦكِتَاابِنءِننَ
-=	UNCHANGED 0 0 0.0
-a	11 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.30
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ذَاالِ
 =	GRADED 0 0 0.31
-a	11 0	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	C:	P:	P:
+a	11 0	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:
 a	12 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 0	كَعَلَللَااهِيَسِۦۦۦۦروَمَاامُرثِلَتُنهَااذَااںفُرَا
 =	GRADED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
 a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	اتُںسَااااءِغُںشَرَاابُهُمِلحُنءُجَ
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.8
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 0	W:	W:	W:	W:	W:	W:اتُ	K:	K:	C:مِلحُنءُ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ	P:جَ
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	اتُںسَااااءِغُںشَرَاابُهُمِلحُنءُجَجُووَمِںكُللِو
 =	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
 a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	اتُںسَااااءِغُںشَرَاابُهُمِلحُنءُجَجُووَمِںكُللِووَمِںكُللِںتَ
 =	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
 a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	اتُںسَااااءِغُںشَرَاابُهُمِلحُنءُجَجُووَمِںكُللِووَمِںكُللِںتَءكُلُۥۥنَلَحم
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.15
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 0	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	َںووَتَس
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 1 0 1.15
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 0	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 0	َںووَتَستَخرِجُۥۥنَحِليَتَںتَلبَسُۥۥنَهَااوَتَرَلفُللفُلكَفِۦۦهِم
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.26
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 0	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	C:م	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	َوَا
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 1 0 1.26
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 0	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	C:م	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	َوَااخِرَ
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 1 0 1.26
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 0	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	C:م	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	لِت
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 1 0 1.26
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 0	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	C:م	P:
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	لِتَبتَغُۥۥضںفَضلِهِفَضلِهِۦۦوَلَعَللَكُمتَشكُر
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.27
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 0	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	C:تَشكُر
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ُ
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.27
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 0	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	C:تَشكُرُ
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ُۥۥۥ
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.27
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 0	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	C:تَشكُرُو
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ُۥۥۥۥ
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.27
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 0	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	C:تَشكُرُو
 a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ُۥۥۥۥن
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.0
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	وِ
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 2 0 2.0
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	يُۥۥلِجُللَيلَخـِننَهَاارِوَيُضِۥۥلِجُ
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.5
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 0	K:	K:	W:خِ	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	فَلَاافِننَهَاارَفِللَيلِوَسَخخَرَششَمسَوَلقَمَرَكُللُييَجرِۦۦييَج
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.13
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 0	K:	K:	W:خِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:ج	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	رِۦۦلِءَجَل
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.13
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 0	K:	K:	W:خِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:لِءَجَل	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	رِۦۦلِءَجَلِممُسَممَںذَاالِكُمُذَا
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 2 0 2.13
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 0	K:	K:	W:خِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:ج	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 0	رِۦۦلِءَجَلِممُسَممَںذَاالِكُمُذَاالِكُمُللَااهُرَب
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 2 0 2.13
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 0	K:	K:	W:خِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:ج	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	بُكُملَهُلمُلكُوَللَذِۦۦنَوَيلُمِںدُۥۥنِهِۦۦمَااي
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.25
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 0	K:	K:	W:خِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	K:	K:	K:	K:	W:وَيلُ	K:	K:	K:	C:ي	P:	P:
 J	1 1	بُكُملَهُلمُلكُوَللَذِۦۦنَوَيلُمِںدُۥۥنِهِۦۦمَاايَملِك
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.25
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 0	K:	K:	W:خِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	K:	K:	K:	K:	W:وَيلُ	K:	K:	K:	C:يَملِك	P:	P:
 J	0 0	ُۥ
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.25
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 0	K:	K:	W:خِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	K:	K:	K:	K:	W:وَيلُ	K:	K:	K:	C:يَملِكُو	P:	P:
 J	0 0	ُۥۥنَمِ
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.26
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 0	K:	K:	W:خِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	K:	K:	K:	K:	W:وَيلُ	K:	K:	K:	K:	C:مِ	P:
 J	1 1	ُۥۥنَمِںقُنِقُحَظِ
-=	UNCHANGED 1 0 1.0
-a	11 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:
-a	12 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	13 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 1 -
+a	11 1	K:	K:	K:	K:	K:	K:	K:	K:	W:إِلَيهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:لَا	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	12 1	W:	W:	W:	W:	W:	W:اتُ	K:	K:	W:هُ	K:	W:نءُجَجُوَّمِنكُلِّ	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:فُ	W:	W:لكَ	W:	W:فِيهِ	K:	K:
+a	13 1	K:	K:	W:خِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	K:	K:	K:	K:	W:وَيلُ	K:	K:	K:	K:	K:	W:قُ
 S	86	9:3:0 10:6:0	
 a	9 0	C:	P:	P:
 a	10 0	P:	P:	P:	P:	P:	P:
@@ -16500,8 +16500,8 @@ a	65 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 1	ملِللَااهِظظَلَمُۥۥۥۥءَںفُس
-=	UNCHANGED 0 0 0.10
-a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.12
+a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:أَنفُس	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	65 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
@@ -16512,214 +16512,214 @@ a	65 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	1 1	َستَغفَرَلَهُمُبِظَلل
-=	UNCHANGED 0 0 0.16
-a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	C:و	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.18
+a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	C:بِظَلّ	P:بِظَلّ	P:بِظَلّ	P:بِظَلّ	P:بِظَلّ
 a	65 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 0	َاامِلُلَوَج
 =	GRADED 0 0 0.19
-a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:	W:مِ	W:	C:لُلَوَج	P:	P:	P:
+a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	C:لُلَوَج	P:	P:	P:
 a	65 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 0	َاامِلُلَوَجل
 =	GRADED 0 0 0.19
-a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:	W:مِ	W:	C:لُلَوَجل	P:	P:	P:
+a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	C:لُلَوَجل	P:	P:	P:
 a	65 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	1 1	َاامِلُلَوَجلُلَوَجَدُللَااهَتَووَاابَررَحِۦ
 =	GRADED 0 0 0.22
-a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	C:رَّحِي
+a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	C:رَّحِي
 a	65 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 0	ۦ
 =	GRADED 0 0 0.22
-a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	C:رَّحِي
+a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	C:رَّحِي
 a	65 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 0	ۦم
 =	GRADED 0 0 0.22
-a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	C:رَّحِيم
+a	64 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	C:رَّحِيم
 a	65 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	1 1	ۦمَاا
 =	GRADED 1 0 1.0
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
 a	65 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 0	فَلَااوَر
 =	GRADED 1 0 1.1
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
 a	65 0	K:	C:وَر	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 1	فَلَااوَرَببِكَلَاايُءمِنُ
 =	GRADED 1 0 1.3
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
 a	65 0	K:	K:	K:	C:يُءمِنُ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 0	فَلَااوَرَببِكَلَاايُءمِنُۥۥنَحَتتَاايُحَككِ
 =	GRADED 1 0 1.5
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
 a	65 0	K:	K:	K:	K:	K:	C:يُحَكِّ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	1 1	فَلَااوَرَببِكَلَاايُءمِنُۥۥنَحَتتَاايُحَككِمُۥۥ
 =	GRADED 1 0 1.6
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
 a	65 0	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 1	كَفِۦۦمَاافِ
 =	UNCHANGED 1 0 1.6
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
 a	65 0	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 0	كَفِۦۦمَاافِۦۦمَااشَجَ
 =	UNCHANGED 1 0 1.6
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
 a	65 0	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 1	كَفِۦۦمَاافِۦۦمَااشَجَرَبَينَهُمثُم
 =	GRADED 1 0 1.10
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
 a	65 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	1 1	كَفِۦۦمَاافِۦۦمَااشَجَرَبَينَهُمثُممَثُممَلَاا
-=	UNCHANGED 1 0 1.6
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 0	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.11
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 0	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 1	يَ جِدُۥۥفِۦۦۦۦءَجرَمم
-=	UNCHANGED 1 0 1.6
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 0	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.15
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 0	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:أَج	W:رَ	C:	P:	P:	P:
 a	66 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	1 1	يَجِدُۥۥفِۦۦۦۦءَجرَممِممَااقَضَيتَوَيُسَللِمُۥۥوَلَوءَننَااكَتَبنَااعَلَيهِمءَنِقتُلُۥۥۥۥءَںفُسَكُمءَوِخرُجُۥۥمِںدِيَ
 =	GRADED 2 0 2.10
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
 a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:دِيَ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 0	اارِكُ
 =	GRADED 2 0 2.10
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
 a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:دِيَارِكُ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	1 1	اارِكُممَا 
 =	GRADED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
 a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 0	افَعَلُۥۥ
 =	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
 a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 1	افَعَلُۥۥهُمِںكُ
 =	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
 a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 1	افَعَلُۥۥ هُمِ ںكُننَممِنهُ مو َلَو ءَن نَهُ مءَن
-=	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.18
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	C:أَن	P:أَن	P:أَن	P:أَن	P:أَن	P:أَن	P:أَن	P:أَن	P:أَن
 a	67 0	P:	P:	P:	P:	P:	P:
 J	1 1	افَعَلُۥۥهُمِںكُننَممِنهُموَلَوءَننَهُمءَنن
-=	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.18
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	C:أَنّ	P:أَنّ	P:أَنّ	P:أَنّ	P:أَنّ	P:أَنّ	P:أَنّ	P:أَنّ	P:أَنّ
 a	67 0	P:	P:	P:	P:	P:	P:
 J	0 0	َهُممَاايُۥۥعَظُۥۥ
-=	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.20
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	C:يُوعَظُو	P:	P:	P:	P:	P:	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	1 1	َهُممَاايُۥۥعَظُۥۥنَبِهِۦۦلَكَۦۦلَكَاا
-=	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 2 0 2.25
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	K:	K:	W:يلَكَ	W:ي	W:لَكَ	C:ا	P:
 a	67 0	P:	P:	P:	P:	P:	P:
 J	1 1	نَخ َيرَللَهُمو َءَشَددَ تَثبِۦۦ
-=	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	67 0	P:	P:	P:	P:	P:	P:
+=	GRADED 3 0 3.0
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	K:	K:	W:يلَكَ	W:ي	W:لَكَ	K:	K:
+a	67 0	C:	P:	P:	P:	P:	P:
 J	0 0	ه
-=	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	67 0	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 3 0 3.0
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	K:	K:	W:يلَكَ	W:ي	W:لَكَ	K:	K:
+a	67 0	C:	P:	P:	P:	P:	P:
 J	1 1	ه
-=	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	67 0	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 3 0 3.0
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	K:	K:	W:يلَكَ	W:ي	W:لَكَ	K:	K:
+a	67 0	C:	P:	P:	P:	P:	P:
 J	0 0	وَ
-=	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	67 0	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 3 0 3.0
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	K:	K:	W:يلَكَ	W:ي	W:لَكَ	K:	K:
+a	67 0	C:	P:	P:	P:	P:	P:
 J	0 1	وَءِذَللَء
-=	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	67 0	P:	P:	P:	P:	P:	P:
+=	GRADED 3 0 3.1
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	K:	K:	W:يلَكَ	W:ي	W:لَكَ	K:	K:
+a	67 0	K:	C:	P:	P:	P:	P:
 J	0 1	وَءِذَللَءَاا
-=	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	67 0	P:	P:	P:	P:	P:	P:
+=	GRADED 3 0 3.1
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	K:	K:	W:يلَكَ	W:ي	W:لَكَ	K:	K:
+a	67 0	K:	C:	P:	P:	P:	P:
 J	1 1	وَءِذَللَءَااتَينَاا
-=	UNCHANGED 2 0 2.12
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	67 0	P:	P:	P:	P:	P:	P:
+=	GRADED 3 0 3.2
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	K:	K:	W:يلَكَ	W:ي	W:لَكَ	K:	K:
+a	67 0	K:	K:	C:	P:	P:	P:
 J	0 0	هُللَد
-=	GRADED 3 0 3.3
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	67 0	K:	K:	W:	C:لَّد	P:	P:
+=	UNCHANGED 3 0 3.2
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	K:	K:	W:يلَكَ	W:ي	W:لَكَ	K:	K:
+a	67 0	K:	K:	C:	P:	P:	P:
 J	0 1	هُللَدُننَااااءَجرَنعَظِۦۦمَا
 =	GRADED 3 1 -
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	K:	K:	W:يلَكَ	W:ي	W:لَكَ	K:	K:
 a	67 1	K:	K:	W:	K:	K:	K:
 J	1 1	هُللَدُننَااااءَجرَنعَظِۦۦمَاا
 =	GRADED 3 1 -
-a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	W:وَج	W:لُلَ	W:وَ	W:جَدُلَّ	K:	K:	K:
-a	65 1	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
-a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	64 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
+a	65 1	K:	K:	K:	K:	K:	K:	K:	K:	H:بَينَهُمثُمَّ	K:	K:	K:	K:	W:	W:	W:	W:	W:	W:
+a	66 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:مِنكُ	W:نَّ	K:	K:	K:	W:	K:	K:	K:	W:يلَكَ	W:ي	W:لَكَ	K:	K:
 a	67 1	K:	K:	W:	K:	K:	K:
 S	79	38:3:0	
 a	38 0	C:	P:	P:
@@ -16905,78 +16905,78 @@ a	77 0	C:	P:	P:	P:
 a	78 0	P:	P:	P:	P:
 a	79 0	P:	P:	P:	P:	P:
 J	0 1	ذُررِييَتَهُۥۥهُرُۥۥهُمُلبَااقِۦۦۦۦنكَتَرَكنَااع
-=	GRADED 1 0 1.0
+=	GRADED 2 0 2.1
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:	P:	P:
-a	78 0	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 0	K:	C:ع	P:	P:
 a	79 0	P:	P:	P:	P:	P:
 J	1 1	ذُررِييَتَهُۥۥهُرُۥۥهُمُلبَااقِۦۦۦۦنكَتَرَكنَااع
-=	GRADED 1 0 1.0
+=	GRADED 2 0 2.1
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:	P:	P:
-a	78 0	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 0	K:	C:ع	P:	P:
 a	79 0	P:	P:	P:	P:	P:
 J	0 0	َ
-=	UNCHANGED 1 0 1.0
+=	UNCHANGED 2 0 2.1
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:	P:	P:
-a	78 0	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 0	K:	C:ع	P:	P:
 a	79 0	P:	P:	P:	P:	P:
 J	0 0	َل
-=	UNCHANGED 1 0 1.0
+=	UNCHANGED 2 0 2.1
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:	P:	P:
-a	78 0	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 0	K:	C:ع	P:	P:
 a	79 0	P:	P:	P:	P:	P:
 J	1 1	َلَيهِفِ
-=	UNCHANGED 1 0 1.0
+=	GRADED 2 0 2.2
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:	P:	P:
-a	78 0	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 0	K:	K:	C:فِ	P:
 a	79 0	P:	P:	P:	P:	P:
 J	0 1	لءَااخِرِۦۦۦۦۦ
-=	GRADED 1 0 1.0
+=	GRADED 2 0 2.3
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:خِرِي	P:	P:
-a	78 0	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 0	K:	K:	K:	C:
 a	79 0	P:	P:	P:	P:	P:
 J	1 1	لءَااخِرِۦۦۦۦۦۦن
-=	UNCHANGED 1 0 1.0
+=	GRADED 3 0 3.0
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:	P:	P:
-a	78 0	P:	P:	P:	P:
-a	79 0	P:	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 1	K:	K:	K:	K:
+a	79 0	C:	P:	P:	P:	P:
 R
 J	1 1	كَاانُۥۥۥۥنعَلَاانُۥۥحِںف
-=	UNCHANGED 1 0 1.0
+=	GRADED 3 0 3.4
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:	P:	P:
-a	78 0	P:	P:	P:	P:
-a	79 0	P:	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 1	K:	K:	K:	K:
+a	79 0	W:	K:	K:	K:	C:
 J	0 1	ِلعَاا
-=	UNCHANGED 1 0 1.0
+=	GRADED 3 0 3.4
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:	P:	P:
-a	78 0	P:	P:	P:	P:
-a	79 0	P:	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 1	K:	K:	K:	K:
+a	79 0	W:	K:	K:	K:	C:لعَا
 J	0 1	ِلعَاالَم
-=	UNCHANGED 1 0 1.0
+=	GRADED 3 0 3.4
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:	P:	P:
-a	78 0	P:	P:	P:	P:
-a	79 0	P:	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 1	K:	K:	K:	K:
+a	79 0	W:	K:	K:	K:	C:لعَالَم
 J	0 1	ِلعَاالَمِۦۦ
-=	UNCHANGED 1 0 1.0
+=	GRADED 3 0 3.4
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:	P:	P:
-a	78 0	P:	P:	P:	P:
-a	79 0	P:	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 1	K:	K:	K:	K:
+a	79 0	W:	K:	K:	K:	C:
 J	1 1	ِلعَاالَمِۦۦۦۦن
-=	UNCHANGED 1 0 1.0
+=	GRADED 3 1 -
 a	76 1	K:	K:	K:	K:	H:لعُظِيم
-a	77 0	C:	P:	P:	P:
-a	78 0	P:	P:	P:	P:
-a	79 0	P:	P:	P:	P:	P:
+a	77 1	W:	K:	K:	K:
+a	78 1	K:	K:	K:	K:
+a	79 1	W:	K:	K:	K:	K:
 S	44	9:5:0	
 a	9 0	C:	P:	P:	P:	P:
 J	1 1	ءَعُۥۥذُبِللَااهِمِنَشش
@@ -18939,35 +18939,35 @@ a	9 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
 a	10 0	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	C:	P:	P:	P:	P:	P:	P:
 a	11 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ءَكُممِنَصصَاالِحِۦۦۦۦنوَلَييُ
-=	UNCHANGED 1 0 1.14
+=	GRADED 2 0 2.1
 a	9 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	10 0	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	C:	P:	P:	P:	P:	P:	P:
-a	11 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	10 1	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	W:	W:	W:	W:	W:أَكُ	K:	K:
+a	11 0	K:	C:يُّ	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ءَخخِرَييُءَخخِرَللَااهُنَفثَنءِذَااجَااااوَل
-=	UNCHANGED 1 0 1.14
+=	GRADED 2 0 2.7
 a	9 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	10 0	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	C:	P:	P:	P:	P:	P:	P:
-a	11 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	10 1	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	W:	W:	W:	W:	W:أَكُ	K:	K:
+a	11 0	K:	K:	K:	K:	K:	K:	W:	C:وَل	P:	P:	P:
 J	1 1	لَااهُ
-=	UNCHANGED 1 0 1.14
+=	GRADED 2 0 2.8
 a	9 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	10 0	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	C:	P:	P:	P:	P:	P:	P:
-a	11 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	10 1	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	W:	W:	W:	W:	W:أَكُ	K:	K:
+a	11 0	K:	K:	K:	K:	K:	K:	W:	K:	C:	P:	P:
 J	0 0	خَبِۦۦرُ۾ب
-=	UNCHANGED 1 0 1.14
+=	GRADED 2 0 2.9
 a	9 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	10 0	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	C:	P:	P:	P:	P:	P:	P:
-a	11 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	10 1	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	W:	W:	W:	W:	W:أَكُ	K:	K:
+a	11 0	K:	K:	K:	K:	K:	K:	W:	K:	K:	C:نب	P:
 J	0 1	خَبِۦۦرُ۾بِمَ
-=	UNCHANGED 1 0 1.14
+=	GRADED 2 0 2.9
 a	9 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	10 0	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	C:	P:	P:	P:	P:	P:	P:
-a	11 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	10 1	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	W:	W:	W:	W:	W:أَكُ	K:	K:
+a	11 0	K:	K:	K:	K:	K:	K:	W:	K:	K:	C:	P:
 J	1 1	خَبِۦۦرُ۾بِمَااتَعمَلُۥۥۥۥن
-=	UNCHANGED 1 0 1.14
+=	GRADED 2 1 -
 a	9 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	10 0	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	C:	P:	P:	P:	P:	P:	P:
-a	11 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	10 1	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:بِّ	H:لَولَءَ	H:خَّرتَنِ	W:	W:	W:	W:	W:أَكُ	K:	K:
+a	11 1	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:
 S	1	2:4:0 3:2:0	
 a	2 0	C:	P:	P:	P:
 a	3 0	P:	P:
@@ -19198,11 +19198,11 @@ a	68 1	K:	K:	K:
 a	69 0	H:مِا	K:	W:يَ	K:	K:	C:بِل	P:	P:	P:
 a	70 0	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ءَںتمعَنهُثِمُعرِضُۥۥۥۥنمِااكَاانَِيَمِنعِلمِ۾بِلمَلَءِلءَعلَااااءِمـيَختَصِمُۥۥۥۥنِييُۥۥحَااااءِلَييَءِللَااااءَننَمَااااءَنَنَذِعُۦۦرُمنَمُبِن
-=	GRADED 2 0 2.0
+=	GRADED 3 1 -
 a	67 1	K:	K:	K:	K:
 a	68 1	K:	K:	K:
-a	69 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
-a	70 0	P:	P:	P:	P:	P:	P:	P:	P:
+a	69 1	H:مِا	K:	W:	W:	W:	W:	W:	W:	W:
+a	70 1	W:	K:	K:	K:	K:	K:	K:	W:منَ
 S	92	2:3:0 3:4:0	
 a	2 0	C:	P:	P:
 a	3 0	P:	P:	P:	P:
@@ -19221,27 +19221,27 @@ a	2 0	Kx:	Kx:	C:
 a	3 0	P:	P:	P:	P:
 J	1 1	تَجَللَ
 =	GRADED 1 0 1.0
-a	2 1	Kx:	Kx:	H:تَجَلَّ
+a	2 1	Kx:	Kx:	K:
 a	3 0	C:	P:	P:	P:
 J	0 0	ااوَمَااخَلَقَذذَفـَرَووََلءُ
 =	GRADED 1 0 1.3
-a	2 1	Kx:	Kx:	H:تَجَلَّ
+a	2 1	Kx:	Kx:	K:
 a	3 0	K:	K:	W:ذَّفَرَ	C:وََّلءُ
 J	1 1	ااوَمَااخَلَقَذذَفـَرَووََلءُں
 =	GRADED 1 0 1.3
-a	2 1	Kx:	Kx:	H:تَجَلَّ
+a	2 1	Kx:	Kx:	K:
 a	3 0	K:	K:	W:ذَّفَرَ	C:وََّلءُن
 J	0 0	ثَ
 =	GRADED 1 0 1.3
-a	2 1	Kx:	Kx:	H:تَجَلَّ
+a	2 1	Kx:	Kx:	K:
 a	3 0	K:	K:	W:ذَّفَرَ	C:وََّلءُنثَ
 J	0 1	ثَااا
 =	GRADED 1 1 -
-a	2 1	Kx:	Kx:	H:تَجَلَّ
+a	2 1	Kx:	Kx:	K:
 a	3 1	K:	K:	W:ذَّفَرَ	K:
 J	1 1	ثَاااا
 =	GRADED 1 1 -
-a	2 1	Kx:	Kx:	H:تَجَلَّ
+a	2 1	Kx:	Kx:	K:
 a	3 1	K:	K:	W:ذَّفَرَ	K:
 S	26	20:6:0 21:11:0 22:8:0 23:5:0	
 a	20 0	C:	P:	P:	P:	P:	P:
@@ -20137,10 +20137,10 @@ a	1 1	K:
 a	2 0	K:	C:رُّو
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ءَرضِوَهُممِ۾بَعدِغَلَبِهِمسَيَغلِبُۥۥۥۥن
-=	UNCHANGED 1 0 1.1
+=	GRADED 2 1 -
 a	1 1	K:
-a	2 0	K:	C:رُّو
-a	3 0	P:	P:	P:	P:	P:	P:	P:	P:
+a	2 1	K:	W:
+a	3 1	W:	K:	K:	K:	K:	K:	K:	K:
 S	6	159:19:0 160:16:0 161:16:0	
 a	159 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	160 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
@@ -21127,42 +21127,42 @@ a	11 0	P:	P:	P:
 J	1 1	يَومُوَتَسِۦۦرُلجِبَاالُلجِبَاالُسسَيرَ
 =	GRADED 2 0 2.0
 a	9 1	H:يَومُ	W:	W:	W:
-a	10 1	K:	K:	H:سَّيرَ
+a	10 1	K:	K:	K:
 a	11 0	C:	P:	P:
 J	0 0	فَ
 =	UNCHANGED 2 0 2.0
 a	9 1	H:يَومُ	W:	W:	W:
-a	10 1	K:	K:	H:سَّيرَ
+a	10 1	K:	K:	K:
 a	11 0	C:	P:	P:
 J	1 1	فَوَيلُييَومَ
 =	GRADED 2 0 2.1
 a	9 1	H:يَومُ	W:	W:	W:
-a	10 1	K:	K:	H:سَّيرَ
+a	10 1	K:	K:	K:
 a	11 0	K:	C:يَّومَ	P:
 J	1 1	ءِذِللِلمُ
 =	GRADED 2 0 2.2
 a	9 1	H:يَومُ	W:	W:	W:
-a	10 1	K:	K:	H:سَّيرَ
+a	10 1	K:	K:	K:
 a	11 0	K:	K:	C:لِّلمُ
 J	0 1	كَذ
 =	GRADED 2 0 2.2
 a	9 1	H:يَومُ	W:	W:	W:
-a	10 1	K:	K:	H:سَّيرَ
+a	10 1	K:	K:	K:
 a	11 0	K:	K:	C:لِّلمُكَذ
 J	0 1	كَذذِ
 =	GRADED 2 0 2.2
 a	9 1	H:يَومُ	W:	W:	W:
-a	10 1	K:	K:	H:سَّيرَ
+a	10 1	K:	K:	K:
 a	11 0	K:	K:	C:لِّلمُكَذِّ
 J	0 0	كَذذِبِ
 =	GRADED 2 0 2.2
 a	9 1	H:يَومُ	W:	W:	W:
-a	10 1	K:	K:	H:سَّيرَ
+a	10 1	K:	K:	K:
 a	11 0	K:	K:	C:لِّلمُكَذِّبِ
 J	1 1	كَذذِبِ
 =	GRADED 2 0 2.2
 a	9 1	H:يَومُ	W:	W:	W:
-a	10 1	K:	K:	H:سَّيرَ
+a	10 1	K:	K:	K:
 a	11 0	K:	K:	C:لِّلمُكَذِّبِ
 S	39	62:9:0 63:11:1 64:7:0 65:14:0	
 a	62 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
@@ -21503,69 +21503,69 @@ J	0 0	كَمِںكِتَاابِكِتَاابِرَببِكَلَاامُبَم
 a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	كَمِںكِتَاابِكِتَاابِرَببِكَلَاامُبَمُبَددِوَششَهَاادَتِۦۦوَل
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.11
+a	27 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	C:	P:	P:	P:
 a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	َںتَجِدَمِںتَجِدَمِںدُۥۥنِ
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.13
+a	27 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	C:	P:
 a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	َںت َجِدَمِںتَجِدَمِںدُۥۥنِهِۦۦمُلتَ　حَدَاا
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.0
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	وَصبِرنَفسَكَمَعَيَدعُۥۥنَللَذِۦۦنَيَدعُۥۥنَرَب
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.5
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 0	K:	K:	H:مَعَيَدعُ	K:	K:	C:رَب	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ب
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 1 0 1.5
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 0	K:	K:	H:مَعَيَدعُ	K:	K:	C:رَب	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	بَهُ۾بِ
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.6
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 0	K:	K:	H:مَعَيَدعُ	K:	K:	K:	C:بِ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 0	بَهُ۾بِلغَدَااتِوَلع
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.7
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 0	K:	K:	H:مَعَيَدعُ	K:	K:	K:	K:	C:وَلع	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	َشِييِيُرِۦۦدُۥۥنَوَجهَهُۥۥوَلَااتَعدُعَينَااكَع
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.13
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 0	K:	K:	H:مَعَيَدعُ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:ع	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	َنهُمي
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.14
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 0	K:	K:	H:مَعَيَدعُ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:ي	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	َنهُميَو
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.14
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 0	K:	K:	H:مَعَيَدعُ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:يَو	P:يَو	P:يَو	P:يَو	P:يَو	P:يَو	P:يَو	P:يَو	P:يَو	P:يَو	P:يَو	P:يَو	P:يَو	P:يَو	P:يَو	P:يَو
 J	1 1	مَءِذِزِۦۦنَتَلحَيَااتِددُنيَااوَلَااتُطِعمَ
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.20
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 0	K:	K:	H:مَعَيَدعُ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	C:مَ	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	نءَغفَلنَااقَلبَهُۥۥعَںذِكرِنَااوَتتَبَعَهَوَ
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.26
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 0	K:	K:	H:مَعَيَدعُ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:هَوَ	P:	P:	P:
 J	0 0	ااهُوَكَا انَءَمرُهُۥۥفُرُۥۥ
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 1 -
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 1	K:	K:	H:مَعَيَدعُ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وفُرُ
 J	0 1	ااهُوَكَاانَءَمرُهُۥۥفُرُۥۥفُرُطَااص
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 1 -
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 1	K:	K:	H:مَعَيَدعُ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
 J	0 0	ااهُوَكَاانَءَمرُهُۥۥفُرُۥۥفُرُطَااصُخَكِحِلِ
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 1 -
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 1	K:	K:	H:مَعَيَدعُ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
 J	1 0	ااهُوَكَاانَءَمرُهُۥۥفُرُۥۥفُرُطَااصُخَكِحِلِ
-=	UNCHANGED 0 0 0.4
-a	27 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	28 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 1 -
+a	27 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:وَشَّهَادَتِ	K:	K:	K:	K:	K:
+a	28 1	K:	K:	H:مَعَيَدعُ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
 S	38	19:5:0 20:6:0 21:7:0	
 a	19 0	C:	P:	P:	P:	P:
 a	20 0	P:	P:	P:	P:	P:	P:
@@ -21591,49 +21591,49 @@ a	19 1	K:	K:	K:	K:	H:أَوَّاب
 a	20 0	C:	P:	P:	P:	P:	P:
 a	21 0	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ُللُللَهُءَووَاااابوَشَدَدنَااوَشَدَدنَاامُل
-=	GRADED 1 0 1.0
+=	GRADED 1 0 1.1
 a	19 1	K:	K:	K:	K:	H:أَوَّاب
-a	20 0	C:	P:	P:	P:	P:	P:
+a	20 0	K:	C:مُل	P:	P:	P:	P:
 a	21 0	P:	P:	P:	P:	P:	P:	P:
 J	0 1	كَهُۥۥوَءَااتَينَاا
 =	GRADED 1 0 1.2
 a	19 1	K:	K:	K:	K:	H:أَوَّاب
-a	20 0	W:	W:كَهُ	C:	P:	P:	P:
+a	20 0	K:	K:	C:	P:	P:	P:
 a	21 0	P:	P:	P:	P:	P:	P:	P:
 J	0 1	كَهُۥۥوَءَااتَينَااهُلحِكمَتَوَفَ
 =	GRADED 1 0 1.4
 a	19 1	K:	K:	K:	K:	H:أَوَّاب
-a	20 0	W:	W:كَهُ	K:	K:	C:وَفَ	P:
+a	20 0	K:	K:	K:	K:	C:وَفَ	P:
 a	21 0	P:	P:	P:	P:	P:	P:	P:
 J	1 1	كَهُۥۥوَءَااتَينَااهُلحِكمَتَوَفَ
 =	GRADED 1 0 1.4
 a	19 1	K:	K:	K:	K:	H:أَوَّاب
-a	20 0	W:	W:كَهُ	K:	K:	C:وَفَ	P:
+a	20 0	K:	K:	K:	K:	C:وَفَ	P:
 a	21 0	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ص
 =	GRADED 1 0 1.4
 a	19 1	K:	K:	K:	K:	H:أَوَّاب
-a	20 0	W:	W:كَهُ	K:	K:	C:وَفَص	P:
+a	20 0	K:	K:	K:	K:	C:وَفَص	P:
 a	21 0	P:	P:	P:	P:	P:	P:	P:
 J	0 1	صلَلخِطَااا
 =	GRADED 1 0 1.5
 a	19 1	K:	K:	K:	K:	H:أَوَّاب
-a	20 0	W:	W:كَهُ	K:	K:	K:	C:
+a	20 0	K:	K:	K:	K:	K:	C:
 a	21 0	P:	P:	P:	P:	P:	P:	P:
 J	0 0	صلَلخِطَاااابوَهَلء
 =	GRADED 2 0 2.1
 a	19 1	K:	K:	K:	K:	H:أَوَّاب
-a	20 1	W:	W:كَهُ	K:	K:	K:	K:
+a	20 1	K:	K:	K:	K:	K:	K:
 a	21 0	K:	C:ء	P:	P:	P:	P:	P:
 J	1 0	صلَلخِطَاااابوَهَلءَتَااك
 =	GRADED 2 0 2.1
 a	19 1	K:	K:	K:	K:	H:أَوَّاب
-a	20 1	W:	W:كَهُ	K:	K:	K:	K:
+a	20 1	K:	K:	K:	K:	K:	K:
 a	21 0	K:	C:أَتَاك	P:	P:	P:	P:	P:
 J	1 0	َنَبَءُلخَص مِءِذتَسَ ووَرُلمَحرَااساب
 =	GRADED 2 1 -
 a	19 1	K:	K:	K:	K:	H:أَوَّاب
-a	20 1	W:	W:كَهُ	K:	K:	K:	K:
+a	20 1	K:	K:	K:	K:	K:	K:
 a	21 1	K:	K:	K:	K:	K:	K:	H:لمَحرَا
 S	15	96:8:0 97:7:0 98:6:0 99:5:0	
 a	96 0	C:	P:	P:	P:	P:	P:	P:	P:
@@ -22018,93 +22018,93 @@ a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	29 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	وَيَومَنَخُرُهُمجَمِۦۦعَںثُممَنَقُۥۥلُلِللَذِۦۦنَءِلَاامَكَاانَكُمءَ
-=	UNCHANGED 0 0 0.0
-a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.8
+a	28 0	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	C:أَ	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	29 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	ںتُموَشُرَك
-=	UNCHANGED 0 0 0.0
-a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.9
+a	28 0	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	C:وَشُرَك	P:	P:	P:	P:	P:	P:	P:	P:
 a	29 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	ںتُموَشُرَكَااااءُكُمفَزَييَلن
-=	UNCHANGED 0 0 0.0
-a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.10
+a	28 0	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:
 a	29 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ںتُموَشُرَكَااااء ُكُمفَزَييَلنَاابَ
-=	UNCHANGED 0 0 0.0
-a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.11
+a	28 0	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	C:بَ	P:	P:	P:	P:	P:	P:
 a	29 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ينَهُمفَزَييَلنَاا
-=	UNCHANGED 0 0 0.0
-a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.11
+a	28 0	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	C:بَ	P:	P:	P:	P:	P:	P:
 a	29 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ينَهُمفَزَييَلنَاابَينَهُموَقَاالَبَينَهُموَقَاالَشُرَكَااااءُهُممَااممَ
-=	UNCHANGED 0 0 0.0
-a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.16
+a	28 0	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	C:	P:
 a	29 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ااكُںتُمكُںتُمءِييَاانَااتَعبُدُۥۥۥۥن
-=	UNCHANGED 0 0 0.0
-a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	29 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.0
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
+a	29 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	فَكَفَا
-=	UNCHANGED 0 0 0.0
-a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	29 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.0
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
+a	29 0	C:فَكَفَا	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	فَكَفَاابِ
-=	UNCHANGED 0 0 0.0
-a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	29 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.1
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
+a	29 0	K:	C:بِ	P:	P:	P:	P:	P:	P:	P:	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	للَااهِبَينَنَااوَبَينوَبَينَك
-=	UNCHANGED 0 0 0.0
-a	28 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	29 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 1 0 1.4
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
+a	29 0	K:	K:	W:بَينَنَاوَ	H:بَين	C:	P:	P:	P:	P:	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	للَااهِبَينَنَااوَبَينوَبَينَكُمءِءِںعَنكُننَااعَنعِبَااد
 =	GRADED 1 0 1.8
-a	28 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
 a	29 0	K:	K:	W:	K:	K:	K:	K:	K:	C:عِبَاد	P:
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	للَااهِبَينَنَااوَبَينوَبَينَكُمءِءِںعَنكُننَااعَنعِبَاادَتِكُملَغ
 =	GRADED 1 0 1.9
-a	28 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
 a	29 0	K:	K:	W:	K:	K:	K:	K:	K:	K:	C:لَغ
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 0	للَااهِبَينَنَااوَبَينوَبَينَكُمءِءِںعَنكُننَااعَنعِبَاادَتِكُملَغَاافِل
 =	GRADED 1 0 1.9
-a	28 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
 a	29 0	K:	K:	W:	K:	K:	K:	K:	K:	K:	C:لَغَافِل
 a	30 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ِۦۦۦۦنهُنَاالِكَتَبلُۥۥكُللُنَفسِممَاااابِهِوَرُددُۥۥۥۥءِلَ
 =	GRADED 2 0 2.8
-a	28 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
 a	29 1	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:
 a	30 0	K:	K:	K:	K:	K:	W:بِهِ	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	للَااهِمَولَااهُ
 =	UNCHANGED 2 0 2.8
-a	28 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
 a	29 1	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:
 a	30 0	K:	K:	K:	K:	K:	W:بِهِ	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	للَااهِمَولَااهُمُلحَق
 =	GRADED 2 0 2.11
-a	28 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
 a	29 1	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:
 a	30 0	K:	K:	K:	K:	K:	W:بِهِ	K:	K:	K:	K:	K:	C:	P:	P:	P:	P:
 J	0 1	للَااهِمَولَااهُمُلحَققِوَضَللَوَضَللَعَنهُممَااكَاانُۥۥيَفت
 =	GRADED 2 0 2.15
-a	28 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
 a	29 1	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:
 a	30 0	K:	K:	K:	K:	K:	W:بِهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:يَفت
 J	1 1	للَااهِمَولَااهُمُلحَققِوَضَللَوَضَللَعَنهُممَااكَاانُۥۥيَفتَرُۥۥۥۥن
 =	GRADED 2 1 -
-a	28 1	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:	W:
+a	28 1	K:	W:نَخُرُهُم	K:	K:	K:	K:	W:إِلَا	K:	K:	K:	K:	K:	K:	K:	K:	W:مَّ	K:	K:
 a	29 1	K:	K:	W:	K:	K:	K:	K:	K:	K:	K:
 a	30 1	K:	K:	K:	K:	K:	W:بِهِ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
 S	10	98:21:0 99:15:0 100:14:0 101:14:0	
@@ -22499,35 +22499,35 @@ J	0 0	َءُللَذِۦۦنَكَفَرُ
 =	GRADED 0 0 0.3
 a	66 0	K:	K:	K:	C:كَفَرُ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	َءُللَذِۦۦنَكَفَرُۥۥت
-=	UNCHANGED 0 0 0.2
-a	66 0	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.4
+a	66 0	K:	K:	K:	K:	C:ت	P:ت	P:ت	P:ت	P:ت	P:ت	P:ت	P:ت	P:ت	P:ت
 J	0 0	ُكَذذِبَ
-=	UNCHANGED 0 0 0.2
-a	66 0	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.4
+a	66 0	K:	K:	K:	K:	C:ت	P:ت	P:ت	P:ت	P:ت	P:ت	P:ت	P:ت	P:ت	P:ت
 J	1 1	ُكَذذِبَاااانقَو مِهِۦۦۦۦءِننَا
-=	UNCHANGED 0 0 0.2
-a	66 0	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.7
+a	66 0	K:	K:	K:	K:	W:ن	K:	K:	C:	P:	P:	P:	P:	P:	P:
 J	0 0	الَنَرَااكَفِۦۦسَفَااهَ
-=	UNCHANGED 0 0 0.2
-a	66 0	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.9
+a	66 0	K:	K:	K:	K:	W:ن	K:	K:	K:	K:	C:سَفَاهَ	P:	P:	P:	P:
 J	0 0	الَنَرَااكَفِۦۦسَفَااهَتِووَءِننَاالَنَظُننُكَمِنَل
 =	GRADED 0 0 0.13
-a	66 0	K:	K:	W:الَنَ	W:رَ	W:	W:	W:ا	W:كَ	K:	K:	K:	K:	K:	C:ل
+a	66 0	K:	K:	K:	K:	W:ن	K:	K:	K:	K:	K:	K:	K:	K:	C:ل
 J	1 0	الَنَرَااكَفِۦۦسَفَااهَتِووَءِننَاالَنَظُننُكَمِنَلك
 =	GRADED 0 0 0.13
-a	66 0	K:	K:	W:الَنَ	W:رَ	W:	W:	W:ا	W:كَ	K:	K:	K:	K:	K:	C:لك
+a	66 0	K:	K:	K:	K:	W:ن	K:	K:	K:	K:	K:	K:	K:	K:	C:لك
 J	0 0	َذ
 =	GRADED 0 0 0.13
-a	66 0	K:	K:	W:الَنَ	W:رَ	W:	W:	W:ا	W:كَ	K:	K:	K:	K:	K:	C:لكَذ
+a	66 0	K:	K:	K:	K:	W:ن	K:	K:	K:	K:	K:	K:	K:	K:	C:لكَذ
 J	0 0	َذِبِ
 =	GRADED 0 0 0.13
-a	66 0	K:	K:	W:الَنَ	W:رَ	W:	W:	W:ا	W:كَ	K:	K:	K:	K:	K:	C:لكَذِبِ
+a	66 0	K:	K:	K:	K:	W:ن	K:	K:	K:	K:	K:	K:	K:	K:	C:لكَذِبِ
 J	0 0	َذِبِۦۦۦ
 =	GRADED 0 0 0.13
-a	66 0	K:	K:	W:الَنَ	W:رَ	W:	W:	W:ا	W:كَ	K:	K:	K:	K:	K:	C:لكَذِبِي
+a	66 0	K:	K:	K:	K:	W:ن	K:	K:	K:	K:	K:	K:	K:	K:	C:لكَذِبِي
 J	1 0	َ ذِبِۦۦۦۦن
 =	GRADED 0 0 0.13
-a	66 0	K:	K:	W:الَنَ	W:رَ	W:	W:	W:ا	W:كَ	K:	K:	K:	K:	K:	C:لكَذِبِين
+a	66 0	K:	K:	K:	K:	W:ن	K:	K:	K:	K:	K:	K:	K:	K:	C:لكَذِبِين
 S	1	1:4:0	
 a	1 0	C:	P:	P:	P:
 J	0 0	بِسمِل
@@ -22658,25 +22658,25 @@ a	7 0	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ِۦۦۦۦءَخرَجَلمَرعَاافَجَعَلَهُغُثَااااءَنءَحوَسَنُقرِءُك
 =	GRADED 2 0 2.1
 a	4 1	H:وَلَّذ	K:	K:
-a	5 1	K:	H:غُثَاءَ	H:نءَحوَ
+a	5 1	K:	H:غُثَاءَ	K:
 a	6 0	K:	C:	P:
 a	7 0	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	مَ
 =	UNCHANGED 2 0 2.1
 a	4 1	H:وَلَّذ	K:	K:
-a	5 1	K:	H:غُثَاءَ	H:نءَحوَ
+a	5 1	K:	H:غُثَاءَ	K:
 a	6 0	K:	C:	P:
 a	7 0	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	َفَلَااتَںسَااااالـ ِللَاامَ ااشَ　ااااء َللَااهُءِ
 =	GRADED 3 0 3.4
 a	4 1	H:وَلَّذ	K:	K:
-a	5 1	K:	H:غُثَاءَ	H:نءَحوَ
+a	5 1	K:	H:غُثَاءَ	K:
 a	6 1	K:	K:	K:
 a	7 0	H:ءلِلَّا	K:	K:	K:	C:إِ	P:	P:	P:	P:
 J	1 1	فـنَهُۥۥيَعلَمُلجَهرَوَمَاايَخفَاا
 =	GRADED 3 1 -
 a	4 1	H:وَلَّذ	K:	K:
-a	5 1	K:	H:غُثَاءَ	H:نءَحوَ
+a	5 1	K:	H:غُثَاءَ	K:
 a	6 1	K:	K:	K:
 a	7 1	H:ءلِلَّا	K:	K:	K:	W:نَهُ	K:	K:	K:	K:
 S	7	1:1:0	
@@ -22879,46 +22879,46 @@ a	26 1	K:	K:
 a	27 0	K:	C:فِ	P:	P:	P:	P:	P:
 a	28 0	P:	P:	P:
 J	1 1	وَجَعَلنَاافِۦۦهَاارَوَااسِيَف
-=	UNCHANGED 2 0 2.0
+=	GRADED 2 0 2.3
 a	25 1	K:	K:	K:	W:لِلءَ
 a	26 1	K:	K:
-a	27 0	C:	P:	P:	P:	P:	P:	P:
+a	27 0	K:	K:	K:	C:ف	P:ف	P:ف	P:ف
 a	28 0	P:	P:	P:
 J	0 0	ِۦۦهَا
-=	GRADED 2 0 2.1
+=	UNCHANGED 2 0 2.3
 a	25 1	K:	K:	K:	W:لِلءَ
 a	26 1	K:	K:
-a	27 0	W:	C:يهَا	P:	P:	P:	P:	P:
+a	27 0	K:	K:	K:	C:ف	P:ف	P:ف	P:ف
 a	28 0	P:	P:	P:
 J	1 1	ِۦۦهَاارَوَااسِيَشَاامِخَتِووَ
-=	GRADED 2 0 2.4
+=	UNCHANGED 2 0 2.3
 a	25 1	K:	K:	K:	W:لِلءَ
 a	26 1	K:	K:
-a	27 0	W:	K:	K:	H:شَامِخَتِ	C:وَّ	P:	P:
+a	27 0	K:	K:	K:	C:ف	P:ف	P:ف	P:ف
 a	28 0	P:	P:	P:
 J	0 1	ءَسقَينَااكُم
 =	GRADED 2 0 2.5
 a	25 1	K:	K:	K:	W:لِلءَ
 a	26 1	K:	K:
-a	27 0	W:	K:	K:	H:شَامِخَتِ	K:	C:	P:
+a	27 0	K:	K:	K:	W:أَ	K:	C:	P:
 a	28 0	P:	P:	P:
 J	0 0	ءَسقَينَااكُممَ
 =	GRADED 2 0 2.4
 a	25 1	K:	K:	K:	W:لِلءَ
 a	26 1	K:	K:
-a	27 0	W:	K:	K:	H:شَامِخَتِ	C:وَّءَسقَينَاكُمَّ	P:	P:
+a	27 0	K:	K:	K:	W:أَ	C:سقَينَاكُمَّ	P:	P:
 a	28 0	P:	P:	P:
 J	1 1	ءَسقَينَااكُممَووَءَسقَينَااكُممَااااءَںفُرَااه
 =	GRADED 3 0 3.0
 a	25 1	K:	K:	K:	W:لِلءَ
 a	26 1	K:	K:
-a	27 1	W:	K:	K:	H:شَامِخَتِ	K:	K:	K:
+a	27 1	K:	K:	K:	W:مَّ	K:	K:	K:
 a	28 0	C:	P:	P:
 J	1 1	وَيلُييَومَءِذذِ
 =	GRADED 3 0 3.2
 a	25 1	K:	K:	K:	W:لِلءَ
 a	26 1	K:	K:
-a	27 1	W:	K:	K:	H:شَامِخَتِ	K:	K:	K:
+a	27 1	K:	K:	K:	W:مَّ	K:	K:	K:
 a	28 0	K:	K:	C:
 S	80	12:3:0 13:3:0 14:2:0	
 a	12 0	C:	P:	P:
@@ -23661,35 +23661,35 @@ a	121 1	Kx:	K:	W:	K:	K:	K:	K:	K:	K:
 a	122 0	K:	K:	C:مُنتَظِرُو
 a	123 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 0	اعَاامِلُۥۥۥۥنوَںتَظِرُۥۥۥۥءِننَاامُںتَظِرُۥۥۥۥنوَلِللَااهِغَيبُغَيبُسسَمَااوَااتِوَلءَرضِوَءِلَيهِيُرجَعُلءَمر
-=	GRADED 2 0 2.0
+=	GRADED 2 0 2.4
 a	121 1	Kx:	K:	W:	K:	K:	K:	K:	K:	K:
 a	122 1	K:	K:	K:
-a	123 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	123 0	K:	K:	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	ُكُللُهُۥۥفَعبُدهُو
 =	GRADED 2 0 2.9
 a	121 1	Kx:	K:	W:	K:	K:	K:	K:	K:	K:
 a	122 1	K:	K:	K:
-a	123 0	W:	W:	W:	W:	W:	W:	W:	K:	K:	C:و	P:	P:	P:	P:	P:	P:
+a	123 0	K:	K:	K:	K:	W:	W:	W:	K:	K:	C:و	P:	P:	P:	P:	P:	P:
 J	0 0	ُكُللُهُۥۥفَعبُدهُوَتَوَككَلعَلَي
 =	GRADED 2 0 2.10
 a	121 1	Kx:	K:	W:	K:	K:	K:	K:	K:	K:
 a	122 1	K:	K:	K:
-a	123 0	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	C:عَلَي	P:	P:	P:	P:	P:
+a	123 0	K:	K:	K:	K:	W:	W:	W:	K:	K:	K:	C:عَلَي	P:	P:	P:	P:	P:
 J	1 1	ُكُللُهُۥۥفَعبُدهُوَتَوَككَلعَلَيهِوَمَاارَببُكَبِغَاافِلِنعَممَاابِ
 =	GRADED 2 0 2.15
 a	121 1	Kx:	K:	W:	K:	K:	K:	K:	K:	K:
 a	122 1	K:	K:	K:
-a	123 0	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:	K:	K:	K:	K:	C:بِ
+a	123 0	K:	K:	K:	K:	W:	W:	W:	K:	K:	K:	K:	K:	K:	K:	K:	C:بِ
 J	0 0	غَاافِلِنعَممَااتَعم
 =	GRADED 2 0 2.15
 a	121 1	Kx:	K:	W:	K:	K:	K:	K:	K:	K:
 a	122 1	K:	K:	K:
-a	123 0	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:	K:	K:	K:	K:	C:تَعم
+a	123 0	K:	K:	K:	K:	W:	W:	W:	K:	K:	K:	K:	K:	K:	K:	K:	C:تَعم
 J	1 1	غَاافِلِنعَممَااتَعمَلُۥۥۥۥن
 =	GRADED 2 1 -
 a	121 1	Kx:	K:	W:	K:	K:	K:	K:	K:	K:
 a	122 1	K:	K:	K:
-a	123 1	W:	W:	W:	W:	W:	W:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	123 1	K:	K:	K:	K:	W:	W:	W:	K:	K:	K:	K:	K:	K:	K:	K:	K:
 S	73	8:6:0	
 a	8 0	C:	P:	P:	P:	P:	P:
 J	1 1	ءَعُۥۥذُبِللَااهِمِنَششَيطَاانِررَجِۦۦۦۦمبِسمِللَااهِر
@@ -23806,65 +23806,65 @@ a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
 a	22 0	K:	K:	K:	C:لءَرضَ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	بلِكُملَعَللَكُمتَتتَقُۥۥۥۥنءَللَذِۦۦجَعَلَلَكُمُلءَرضَفِرَفُاشَووَسسَ
-=	GRADED 1 0 1.0
+=	GRADED 1 0 1.5
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 0	K:	K:	K:	K:	K:	C:وَّسَّ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	مَااااء
-=	UNCHANGED 1 0 1.0
+=	GRADED 1 0 1.5
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 0	K:	K:	K:	K:	K:	C:وَّسَّمَاء	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	مَااااءَبِنَااا
-=	UNCHANGED 1 0 1.0
+=	GRADED 1 0 1.7
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 0	K:	K:	K:	K:	K:	K:	H:بِنَا	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 0	مَااااءَبِنَااااءَ
-=	UNCHANGED 1 0 1.0
+=	GRADED 1 0 1.6
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 0	K:	K:	K:	K:	K:	K:	C:بِنَاءَ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	ووَءَںزَلَمِ
-=	UNCHANGED 1 0 1.0
+=	GRADED 1 0 1.8
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 0	K:	K:	K:	K:	K:	K:	K:	K:	C:مِ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ووَءَںزَلَمِنَسسَمَااااءِمَااااءَںفَءَ
 =	GRADED 1 0 1.11
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	W:	W:	W:مَ	W:اءَ	W:	W:	K:	K:	K:	K:	K:	C:نفَءَ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:نفَءَ	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ووَءَںزَلَمِنَسسَمَااااءِمَااااءَںفَءَخرَجَںفَءَخرَجَبِهِۦۦم
-=	UNCHANGED 1 0 1.0
+=	GRADED 1 0 1.13
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:مَاءَنفَءَ	K:	K:	C:يم	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ِنَثثَمَرَااتِرِزقَللَكُمفَلَااتَجعَلُۥۥلِللَااهِءَںدَ
-=	UNCHANGED 1 0 1.0
+=	GRADED 1 0 1.20
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:مَاءَنفَءَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:أَندَ	P:	P:
 a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ا
-=	UNCHANGED 1 0 1.0
+=	GRADED 1 0 1.20
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:مَاءَنفَءَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:أَندَا	P:	P:
 a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 0	اادَووَءَںتُمتَعلَمُۥۥۥۥن
-=	UNCHANGED 1 0 1.0
+=	GRADED 1 0 1.22
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 0	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:مَاءَنفَءَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	C:تَعلَمُون
 a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	و
-=	UNCHANGED 1 0 1.0
+=	GRADED 2 0 2.0
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:مَاءَنفَءَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	23 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	وَءِں
-=	GRADED 1 0 1.6
+=	GRADED 2 0 2.1
 a	21 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
-a	22 0	W:	W:	W:	W:	W:	W:وَءِ	C:ن	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
-a	23 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	22 1	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	H:مَاءَنفَءَ	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:	K:
+a	23 0	K:	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 S	23	95:7:0 96:9:0 97:7:0	
 a	95 0	C:	P:	P:	P:	P:	P:	P:
 a	96 0	P:	P:	P:	P:	P:	P:	P:	P:	P:
@@ -24062,74 +24062,74 @@ a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	فلَنَءتِيَننَكَقَاالَ
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	GRADED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	فَتَوَللَاافِرعَونُفَجَمَعَك
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	فَتَوَللَاافِرعَونُفَجَمَعَكَيدَهُۥۥثُممَءَتَاا
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	قَاالَلَهُممُۥۥسَااوَ
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ي
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	يلَ
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	يلَكُم
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	يلَكُملَاا
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 1	تَفتِرُۥۥع
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	تَفتِرُۥۥعَلَللَااهِكَذِبَںفَيُسحِتَكُ۾بِعَذَ
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	اابِووَقَدخَاابَمَنِ
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	اابِووَقَدخَاابَمَنِفتَرَاا
-=	UNCHANGED 0 0 0.0
-a	58 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+=	UNCHANGED 0 0 0.1
+a	58 0	K:	C:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ	P:قَالَ
 a	59 0	P:	P:	P:	P:	P:	P:	P:	P:
 a	60 0	P:	P:	P:	P:	P:	P:
 a	61 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
@@ -25089,82 +25089,82 @@ a	2 0	C:	P:	P:
 a	3 0	P:	P:	P:	P:	P:	P:	P:	P:	P:
 a	4 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	هُدهُدَووَبُشرَاالِلمُءمِنِۦۦۦۦنءَللَذِۦۦنَيُقِۦۦمُۥۥنَصصَلَصصَلَااتَوَيُءتُۥۥنَززَ
-=	GRADED 2 0 2.0
+=	GRADED 2 0 2.4
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 0	K:	K:	K:	K:	C:زَّ	P:	P:	P:	P:
 a	4 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	كَااتَبِلءكَِااخِرَذُتِهُميُۥۥقِنُۥۥ
-=	UNCHANGED 2 0 2.0
+=	GRADED 2 0 2.8
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 0	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	C:يُوقِنُو
 a	4 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	كَااتَبِلءكَِااخِرَذُتِهُميُۥۥقِنُۥۥۥۥن
-=	UNCHANGED 2 0 2.0
+=	GRADED 3 0 3.0
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
-a	4 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 1	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	K:
+a	4 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	نَننَاارِل
-=	UNCHANGED 2 0 2.0
+=	UNCHANGED 3 0 3.0
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
-a	4 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 1	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	K:
+a	4 0	C:	P:	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	نَننَاارِللَذِۦۦنَ
-=	UNCHANGED 2 0 2.0
+=	GRADED 3 0 3.2
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
-a	4 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 1	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	K:
+a	4 0	W:ارِ	K:	C:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ءِ
-=	UNCHANGED 2 0 2.0
+=	UNCHANGED 3 0 3.2
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
-a	4 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 1	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	K:
+a	4 0	W:ارِ	K:	C:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ءِننَللَذِۦ
-=	UNCHANGED 2 0 2.0
+=	GRADED 3 0 3.2
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
-a	4 0	P:	P:	P:	P:	P:	P:	P:	P:	P:	P:
+a	3 1	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	K:
+a	4 0	K:	K:	C:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	ۦنَلَاايُءمِنُۥۥنَب
 =	GRADED 3 0 3.4
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 1	K:	W:	W:	W:	W:	W:	W:	W:	W:
+a	3 1	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	K:
 a	4 0	K:	K:	K:	K:	C:ب	P:	P:	P:	P:	P:
 J	1 1	ِلءَااخِرَتِزَييَننَااءَعمَاا
 =	GRADED 3 0 3.7
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 1	K:	W:	W:	W:	W:	W:	W:	W:	W:
+a	3 1	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	K:
 a	4 0	K:	K:	K:	K:	K:	K:	W:	C:عمَا	P:	P:
 J	0 0	لَهُم
 =	GRADED 3 0 3.7
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 1	K:	W:	W:	W:	W:	W:	W:	W:	W:
+a	3 1	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	K:
 a	4 0	K:	K:	K:	K:	K:	K:	W:	C:عمَالَهُم	P:	P:
 J	0 0	لَهُمءَ
 =	GRADED 3 0 3.8
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 1	K:	W:	W:	W:	W:	W:	W:	W:	W:
+a	3 1	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	K:
 a	4 0	K:	K:	K:	K:	K:	K:	W:	K:	C:أَ	P:أَ
 J	0 1	لَهُمءَعمَاالَهُمفَهفَهُميَعمَهُۥۥۥۥن
 =	GRADED 3 1 -
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 1	K:	W:	W:	W:	W:	W:	W:	W:	W:
+a	3 1	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	K:
 a	4 1	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:
 J	1 1	لَهُمءَعمَاالَهُمفَهفَهُميَعمَهُۥۥۥۥن
 =	GRADED 3 1 -
 a	1 1	K:	K:	K:	K:	K:	K:
 a	2 1	K:	K:	K:
-a	3 1	K:	W:	W:	W:	W:	W:	W:	W:	W:
+a	3 1	K:	K:	K:	K:	K:	W:بِلء	W:كَِاخِرَذُتِ	K:	K:
 a	4 1	K:	K:	K:	K:	K:	K:	W:	K:	K:	K:
 S	1	3:2:0 4:3:0 5:4:0	
 a	3 0	C:	P:
@@ -25759,25 +25759,25 @@ a	17 1	K:	K:	K:	K:	K:
 a	18 0	C:	P:	P:	P:	P:	P:
 a	19 0	P:	P:	P:	P:
 J	1 1	ءِننَءِننَيَومَلفَسلِكَاانَمِۦۦقَااهييَومَيُۥۥسُفَسسَمَااااءُفَكَاانَتء
-=	GRADED 1 0 1.0
+=	GRADED 2 0 2.3
 a	17 1	K:	K:	K:	K:	K:
-a	18 0	C:	P:	P:	P:	P:	P:
-a	19 0	P:	P:	P:	P:
+a	18 1	K:	W:	W:	W:	W:	W:
+a	19 0	W:فَ	K:	K:	C:ء
 J	0 0	َ
-=	UNCHANGED 1 0 1.0
+=	UNCHANGED 2 0 2.3
 a	17 1	K:	K:	K:	K:	K:
-a	18 0	C:	P:	P:	P:	P:	P:
-a	19 0	P:	P:	P:	P:
+a	18 1	K:	W:	W:	W:	W:	W:
+a	19 0	W:فَ	K:	K:	C:ء
 J	0 1	َبوَاا
-=	UNCHANGED 1 0 1.0
+=	GRADED 2 0 2.3
 a	17 1	K:	K:	K:	K:	K:
-a	18 0	C:	P:	P:	P:	P:	P:
-a	19 0	P:	P:	P:	P:
+a	18 1	K:	W:	W:	W:	W:	W:
+a	19 0	W:فَ	K:	K:	C:أَبوَا
 J	1 1	َبوَاابَااا
-=	UNCHANGED 1 0 1.0
+=	GRADED 2 1 -
 a	17 1	K:	K:	K:	K:	K:
-a	18 0	C:	P:	P:	P:	P:	P:
-a	19 0	P:	P:	P:	P:
+a	18 1	K:	W:	W:	W:	W:	W:
+a	19 1	W:فَ	K:	K:	K:
 S	26	191:5:0	
 a	191 0	C:	P:	P:	P:	P:
 J	1 1	وَءِننَرَببَكَ
@@ -26934,9 +26934,9 @@ a	52 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
 a	53 0	P:	P:	P:	P:	P:	P:	P:
 a	54 0	P:	P:	P:	P:	P:	P:	P:	P:
 J	1 1	رَااهِۦۦۦۦمءِذدَخَلدَخَلُۥ
-=	GRADED 1 0 1.0
+=	GRADED 1 0 1.2
 a	51 1	K:	K:	W:	K:
-a	52 0	C:	P:	P:	P:	P:	P:	P:	P:	P:
+a	52 0	K:	K:	C:	P:	P:	P:	P:	P:	P:
 a	53 0	P:	P:	P:	P:	P:	P:	P:
 a	54 0	P:	P:	P:	P:	P:	P:	P:	P:
 J	0 0	ۥءِذدَخَلُۥۥعَلَيهِ

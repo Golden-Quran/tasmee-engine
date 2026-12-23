@@ -1,7 +1,7 @@
 /*
  * The tajweed score: when an ordinary reader breaks a rule of tajweed, does the engine hear it?
  *
- *     tsm_tajweed model.tsm word_spans.json tools/data/tajweed [--bench] [--clips]
+ *     tsm_tajweed model.tsm word_spans.json tools/data/tajweed [--bench] [--clips] [--expect]
  *
  * The folder holds what tools/fetch_tajweed.sh fetched: 1,505 people, children among them,
  * reading the end of 5:109 (قالوا لا علم لنا إنك أنت علام الغيوب), and labels.tsv with what a
@@ -10,7 +10,8 @@
  * every mark (obadx/qdat_bench); the others mark ghunnah and ikhfa only. The others are also
  * what the ghunnah and ikhfa weights were fitted on (tools/fit_nasal.py), so for those two rules
  * only --bench is a test. --clips adds a line
- * per clip: its marks, what the model wrote at the nine spots, the grader's verdicts.
+ * per clip: its marks, what the model wrote at the nine spots, the grader's verdicts, and whether the
+ * stop on the ب was heard as said with no qalqalah.
  *
  * Each clip goes through the engine once, with a second of quiet after it as an open mic gives:
  * the clips were cut where the voice ends, often at the ب itself, and the release is judged by
@@ -20,7 +21,7 @@
  *           madd for a long one (it measures how long one was held, tsm_script_hold), a
  *           plain shadda for the ghunnah, a plain noon for the ikhfa (the model's own token, or
  *           what the encoder says of it, tsm_recognizer_nasal), and no release after the
- *           ب of الغيوب (tsm_qalqalah_missing, at the time the model wrote it). Anything else it
+ *           ب of الغيوب (what the encoder says of it, tsm_recognizer_nasal). Anything else it
  *           wrote instead ("other": a lost word, another letter) counts as not heard.
  *   marked  the grader marked the word WRONG or HARAKAT, graded as 5:109 from its eighth
  *           word, as the app would. A word is also marked for a wrong letter, which nobody
@@ -108,9 +109,9 @@ static double pct(long a, long b) { return b ? 100.0 * (double)a / (double)b : 0
 static double f1(long tp, long fp, long fn) { return 2 * tp + fp + fn ? 2.0 * (double)tp / (double)(2 * tp + fp + fn) : 0; }
 
 int main(int argc, char **argv) {
-    if (argc < 4) { fprintf(stderr, "usage: tsm_tajweed model.tsm word_spans.json tools/data/tajweed [--bench] [--clips]\n"); return 2; }
-    int bench = 0, clips = 0;
-    for (int i = 4; i < argc; i++) { bench |= !strcmp(argv[i], "--bench"); clips |= !strcmp(argv[i], "--clips"); }
+    if (argc < 4) { fprintf(stderr, "usage: tsm_tajweed model.tsm word_spans.json tools/data/tajweed [--bench] [--clips] [--expect]\n"); return 2; }
+    int bench = 0, clips = 0, expecting = 0;
+    for (int i = 4; i < argc; i++) { bench |= !strcmp(argv[i], "--bench"); clips |= !strcmp(argv[i], "--clips"); expecting |= !strcmp(argv[i], "--expect"); }
     const char *error = NULL;
     tsm_model *m = tsm_model_load(argv[1], &error);
     if (!m) { fprintf(stderr, "%s: %s\n", argv[1], error); return 2; }
@@ -161,7 +162,9 @@ int main(int argc, char **argv) {
         double qal_at = -1;
         for (int t = 0; t < tokens.n && tokens.n == tsm_recognizer_count(r); t++)
             if (tokens.p[t] == 0x0628) qal_at = tsm_recognizer_times(r)[t];
-        const bool qal_missing = qal_at >= 0 && tsm_qalqalah_missing(pcm, n + 16000, qal_at);
+        bool qal_missing = qal_at >= 0 && tsm_qalqalah_missing(pcm, n + 16000, qal_at);
+        if (tsm_recognizer_judges_stops(r) && tokens.n == tsm_recognizer_count(r))      /* as the engine: the encoder's verdict */
+            for (int t = 0; t < tokens.n; t++) if (tokens.p[t] == 0x0628) qal_missing = tsm_recognizer_nasal(r)[t] < 0;
         if (tokens.n == tsm_recognizer_count(r)) shorten(tokens.p, tsm_recognizer_times(r), tsm_recognizer_nasal(r), tokens.n);
         align(text.p, text.n, tokens.p, tokens.n, got);
 
@@ -171,6 +174,12 @@ int main(int argc, char **argv) {
         for (int j = 0; j < FIRST_WORD; j++) tsm_session_exclude(s, (tsm_word_ref){0, j});
         tsm_session_advance_cursor_after(s, (tsm_word_ref){0, FIRST_WORD - 1});
         tsm_engine *e = tsm_engine_new(m);
+        if (expecting) {            /* as a checker on 5:109 (tsm_engine_expect) */
+            tsm_span rows[4];
+            int k = 0;
+            for (int a = 108; a <= 111; a++) if (tsm_table_get(table, 5, a, &rows[k])) k++;
+            tsm_engine_expect(e, rows, k);
+        }
         tsm_event ev;
         for (size_t at = 0, ended = 0; !ended; at += 1600) {
             if (at < n + 16000) tsm_engine_feed(e, pcm + at, n + 16000 - at < 1600 ? n + 16000 - at : 1600);
@@ -209,7 +218,7 @@ int main(int argc, char **argv) {
             }
             printf("\t");
             for (int j = FIRST_WORD; j < s->ayahs[0].n_words; j++) putchar("..cHW"[w[j].status]);
-            printf("\n");
+            printf("\t%s\n", got[spot[8].at] == 0x0628 && qal_missing ? "no-qalqalah" : "-");
         }
         tsm_engine_free(e);
         tsm_lane_free(lane);

@@ -78,7 +78,7 @@ typedef struct {
     int n;
 } links_t;
 
-typedef enum { ACCEPT_ANCHORED, ACCEPT_ANCHORED_FIRST, ACCEPT_STRONG_FIRST } accept_t;
+typedef enum { ACCEPT_ANCHORED, ACCEPT_ANCHORED_FIRST, ACCEPT_STRONG_FIRST, ACCEPT_STRONG_SECOND } accept_t;
 
 tsm_lane *tsm_lane_new(tsm_spans_fn spans, void *spans_ctx) {
     tsm_lane *lane = tsm_xalloc(sizeof *lane);
@@ -359,7 +359,9 @@ static bool accepts(accept_t accept, const tsm_ayah_result *r) {
     switch (accept) {
     case ACCEPT_ANCHORED: return tsm_result_anchored(r);
     case ACCEPT_ANCHORED_FIRST: return tsm_result_anchored(r) && tsm_result_starts_at_first_word(r);
-    default: return tsm_result_strong_anchor(r) && tsm_result_starts_at_first_word(r);
+    case ACCEPT_STRONG_FIRST: return tsm_result_strong_anchor(r) && tsm_result_starts_at_first_word(r);
+    /* The ayah from its second word, its first one heard as something else. */
+    default: return tsm_result_strong_anchor(r) && r->n_words > 1 && said(r->words[1].grade);
     }
 }
 
@@ -582,6 +584,38 @@ static tsm_outcome apply(tsm_lane *lane, tsm_session *session, int sura, links_t
 
 /* ---- judge -------------------------------------------------------------------------------- */
 
+/*
+ * The next ayah from its head, when the reciter has left this one: the chain from there, and
+ * the words of this ayah that the segment did not say written off. Empty, and nothing
+ * written, when the next ayah does not pass `accept`.
+ */
+static links_t moved_on(tsm_lane *lane, tsm_session *session, int sura, int ayah_idx, int from, const tsm_buf *heard_buf,
+                        bool judge_tail, accept_t accept) {
+    const tsm_buf heard = *heard_buf;
+    links_t links = chain(lane, session, sura, ayah_idx + 1, 0, heard.p, heard.n, judge_tail, accept, false, NULL);
+    if (links.n > 0) {
+        tsm_ayah *current = &session->ayahs[ayah_idx];
+        /* The segment may hold words of this ayah too, said before the reciter moved
+         * on: those are graded as said. Only the words after them were left out. */
+        tsm_ayah_result *own = grade(lane, sura, current, from, heard.p, heard.n, false);
+        if (own && own->matched >= OWN_MIN) {
+            for (int i = 0; i < own->n_words && said(own->words[i].grade); i++)
+                set_graded(&current->words[from + own->words[i].word_index], own, &own->words[i]);
+        }
+        tsm_ayah_result_free(own);
+        for (int w = 0; w < current->n_words; w++) {
+            tsm_word *word = &current->words[w];
+            if (word->status == TSM_WORD_PENDING || word->status == TSM_WORD_CURRENT) {
+                word->status = TSM_WORD_WRONG;
+                word->reason = TSM_REASON_NONE;
+                tsm_word_set_spoken(word, NULL, 0);
+            }
+        }
+        current->complete = true;
+    }
+    return links;
+}
+
 static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, int ayah_idx, const tsm_cp *text, int n,
                               bool is_final, bool judge_tail) {
     int from = tsm_ayah_first_unjudged_index(&session->ayahs[ayah_idx]);
@@ -629,26 +663,8 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
      *    to wait, and with it every ayah after, for as long as the reciter did not pause. */
     int next = ayah_idx + 1;
     if (next < session->n) {
-        links = chain(lane, session, sura, next, 0, heard.p, heard.n, is_final || judge_tail, ACCEPT_STRONG_FIRST, false, NULL);
+        links = moved_on(lane, session, sura, ayah_idx, from, &heard, is_final || judge_tail, ACCEPT_STRONG_FIRST);
         if (links.n > 0) {
-            tsm_ayah *current = &session->ayahs[ayah_idx];
-            /* The segment may hold words of this ayah too, said before the reciter moved
-             * on: those are graded as said. Only the words after them were left out. */
-            tsm_ayah_result *own = grade(lane, sura, current, from, heard.p, heard.n, false);
-            if (own && own->matched >= OWN_MIN) {
-                for (int i = 0; i < own->n_words && said(own->words[i].grade); i++)
-                    set_graded(&current->words[from + own->words[i].word_index], own, &own->words[i]);
-            }
-            tsm_ayah_result_free(own);
-            for (int w = 0; w < current->n_words; w++) {
-                tsm_word *word = &current->words[w];
-                if (word->status == TSM_WORD_PENDING || word->status == TSM_WORD_CURRENT) {
-                    word->status = TSM_WORD_WRONG;
-                    word->reason = TSM_REASON_NONE;
-                    tsm_word_set_spoken(word, NULL, 0);
-                }
-            }
-            current->complete = true;
             out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);
             goto done;
         }
@@ -666,6 +682,19 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
         if (is_final) close_last_word(session, &links);
         out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);
         goto done;
+    }
+
+    /* 4b. Moved on, and the next ayah's first word was not heard as itself: a short take, or
+     *     one that starts on it, is heard worst at its head. Step 3 then refuses the segment,
+     *     and so did every segment after it, each an ayah further from the one the session
+     *     was waiting on: nothing more was placed to the end of the session. On the same
+     *     strong anchor, from the second word, and only on a final: a partial waits. */
+    if (is_final && next < session->n) {
+        links = moved_on(lane, session, sura, ayah_idx, from, &heard, true, ACCEPT_STRONG_SECOND);
+        if (links.n > 0) {
+            out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);
+            goto done;
+        }
     }
 
     /* 5. Noise. The page stays as it is. */

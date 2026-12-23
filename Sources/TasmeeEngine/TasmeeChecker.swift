@@ -39,6 +39,8 @@ public final class TasmeeChecker {
     private let lane: TasmeePhonemeLane
     private var committed: [TrackedAyah]
     private var lastResetAyah = 0
+    /// The ayah number the engine was last told to expect.
+    private var expecting = 0
     private var pendingPartial = ""
     private var done = false
     private var settle: DispatchWorkItem?
@@ -80,6 +82,7 @@ public final class TasmeeChecker {
     public func start() {
         if done { return }
         lane.reset()
+        expect(TrackedSession(committed).currentAyahIndex())
         engine.start()
     }
 
@@ -93,7 +96,16 @@ public final class TasmeeChecker {
     public func feedTestWav(_ url: URL) {
         if done { return }
         lane.reset()
+        expect(TrackedSession(committed).currentAyahIndex())
         engine.feedTestWav(url)
+    }
+
+    private func expect(_ index: Int) {
+        guard committed.indices.contains(index) else { return }
+        let number = committed[index].ayahNumber
+        if number == expecting { return }
+        expecting = number
+        engine.expect(sura: sura, ayah: number)
     }
 
     public func release() {
@@ -152,6 +164,7 @@ public final class TasmeeChecker {
             complete(now)
             return
         }
+        expect(current)
         // A fresh stream per ayah, once: the index only moves forward. For an ayah the reciter
         // is about to begin: one they are already inside (the lane wrote off the ayah before
         // it) has no pause coming, and the cut would fall inside a word.

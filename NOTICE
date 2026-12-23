@@ -31,4 +31,9 @@ Training data of the model:
   https://huggingface.co/datasets/ashraf-ali/quran-data (dataset card: CC0-1.0; loading script:
   CC BY-SA 4.0). The weights are released under CC BY-SA 4.0 to honour the stricter of the two.
 
-Evaluation only (not trained on): obadx/qdat (MIT) and qdat_bench (Apache-2.0).
+Fitted on, for the ghunnah and qalqalah verdicts (c/src/tsm_nasal.h, c/src/tsm_qalqalah.h; the
+model itself was not trained on them):
+
+- obadx/qdat (MIT) and obadx/qdat_bench (Apache-2.0).
+- Maghraby et al., Surah Al-Ikhlas error detection dataset, Mendeley Data 2024, Creative
+  Commons Attribution 4.0.

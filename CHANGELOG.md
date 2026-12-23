@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.6.0
+
+- A take is read against the text the reciter is on (`tsm_engine_expect`, `c/src/tsm_expect.c`).
+  The recognizer writes each frame's likeliest token and the grader took that as what was
+  said. Now each stretch where a take differs from the expected text is scored twice over its
+  own frames, the best CTC path that writes what was heard and the best that writes the
+  expected tokens; when the expected ones cost less than 2 nats more (`TSM_EXPECT_MARGIN`) the
+  partials and finals have them. A difference of tajweed alone (a madd's length, a shadda for
+  a ghunnah, a plain noon for a hidden one) is never rewritten. The checkers of every wrapper
+  do it by themselves (`tsm_checker`; `TasmeeChecker` in Kotlin and Swift). An app that drives
+  `TasmeeEngine` itself calls `expect(sura, ayah)` before it starts and whenever the current
+  ayah changes, and `expect(0, 0)` when it does not know the passage. `tsm_score`,
+  `tsm_session` and `tsm_tajweed` take `--expect`.
+- A madd the model writes twice in a row is one madd. It was read as a madd and a wrong vowel,
+  on correct recitation: a long madd at the end of an ayah, mostly.
+- An ayah's last long vowel heard as its short one, the rest of the word heard whole, is not a
+  mistake: at a stop it is the voice dying away, and read on it is the tanween the madd stands
+  for. A last madd not said at all, or said with another vowel, is marked as before.
+- A stop on ق ط ب ج د is judged by what the encoder held around the letter (`c/src/tsm_qalqalah.h`,
+  fitted by `tools/fit_qalqalah.py`), not by the loudness after it, which marked correct stops
+  as often as wrong ones. Readers left out of the fit: on Al-Ikhlas read by 384 ordinary people
+  2.6% of the stops an expert called right are marked (29.0% before) and 30.2% of those he
+  called wrong (29.3%); of 777 studio stops none (69); on obadx/qdat_bench 19 of the 58 left
+  out and none of the 101 said (21 and 3). It is fewer false marks, not more mistakes caught,
+  and it knows two ayat (5:109, 112): on others a missing qalqalah mostly passes unmarked.
+  `tsm_qalqalah_missing` stays in the library; the engine no longer calls it.
+- A slow or fast reader is followed further. A segment that would not anchor because the rest of
+  a long ayah pulled its last words forward is read once more as one stretch
+  (`tsm_align_stretch`); a final that opens on the next ayah with only its first word misheard
+  moves the session on; and a take is cut where the voice came back after a pause and the model
+  wrote nothing for it. 117 ten-ayah sessions of EveryAyah reciters (`tsm_session --expect`),
+  with the fixes above alone and with these: at 0.6x 302 to 184 words WRONG and 37 to 1 never
+  placed; at 2x 108 to 76 WRONG; as recorded 51 to 50. At 2x a word shown right is taken back in
+  22 places (9); at 0.6x in 23 (94).
+- Together, 0.5.0 before: on 1,497 recitations by ordinary people the engine was not trained on
+  (`tsm_score --expect`, 15,449 words) 657 words are marked (766), 331 of them WRONG (384), and
+  a twin ayah's word is caught as often (103 of 117, 103). Five studio reciters, before the
+  session fixes: 20 words of 4,970 marked (30), twins 1,479 of 1,670 (1,479). Real pairs of
+  near-identical ayat, one read for the other: 72.7% of the cases caught (72.4%). One word of
+  the middle ayah of three changed or left out: 639 of 643 caught (637), and 211 of the 19,872
+  other words marked (252).
+- `tsm_script_tokens`: a span-table row back in the model's tokens.
+- `model.tsm` is the same, and what it decodes: an engine that is not told what to expect and not
+  asked for a new ayah gives the same tokens, times and bits.
+
 ## 0.5.0
 
 - A ghunnah left out is heard, not only timed. The model writes a doubled noon or meem with

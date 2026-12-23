@@ -90,6 +90,76 @@ tsm_alignment tsm_align_to(const tsm_cp *expected, int n, const tsm_cp *heard, i
     return a;
 }
 
+/*
+ * heard read as ONE stretch of expected, for the segment tsm_align_to scatters.
+ *
+ * tsm_align_to charges every expected consonant that was not said the same, wherever it is,
+ * so the ones a take never reached are paid for whatever the alignment does, and a heard
+ * consonant with no place of its own (a short vowel the model wrote long, a letter it heard
+ * as another) lands for nothing on the next such letter of the ayah, however far on, and
+ * takes what follows it along: a take that read thirteen words of a long ayah had its last
+ * word spread over the eleven after it, and a take that began after words left out had its
+ * head spread back over them. Either way the landing is not dense, and the take was dropped.
+ *
+ * Here the stretch may begin anywhere in expected and stop anywhere in it, for nothing, and
+ * only what lies between costs: heard is paid for from its first consonant, and ends where
+ * heard does, or where expected does when heard runs on past it.
+ * Inside, a consonant lands where the letter is the same before anything else is tried, so
+ * the stretch stays whole up to the consonants after it.
+ */
+tsm_alignment tsm_align_stretch(const tsm_cp *expected, int n, const tsm_cp *heard, int m) {
+    const size_t w = (size_t)m + 1;
+    if ((size_t)n + 1 > SIZE_MAX / sizeof(int) / w) abort();        /* as out of memory */
+    int *dp = tsm_xalloc(((size_t)n + 1) * w * sizeof(int));
+    for (int j = 0; j <= m; j++) dp[j] = j;
+    for (int i = 1; i <= n; i++) {
+        int *row = dp + (size_t)i * w;
+        const int *prev = row - w;
+        const tsm_cp e = expected[i - 1];
+        row[0] = 0;
+        for (int j = 1; j <= m; j++) row[j] = min3(prev[j - 1] + (e == heard[j - 1] ? 0 : 1), prev[j] + 1, row[j - 1] + 1);
+    }
+    /* All of heard, stopping somewhere in expected; or expected to its end, and heard up to
+     * there. The best is the one that explains the most of heard, each consonant of it worth
+     * one and each edit costing two: with nothing to pay for what heard has left over, the
+     * cheapest end alone would be the empty stretch. Ties to the earliest end. */
+    int i = 0, j = m, best = m - 2 * dp[m];
+    for (int k = 1; k <= n; k++) {
+        const int score = m - 2 * dp[(size_t)k * w + (size_t)m];
+        if (score > best) best = score, i = k;
+    }
+    for (int k = 0; k < m; k++) {
+        const int score = k - 2 * dp[(size_t)n * w + (size_t)k];
+        if (score > best) best = score, i = n, j = k;
+    }
+
+    tsm_alignment a;
+    a.n = n;
+    a.land = tsm_xalloc((size_t)n * sizeof(int));
+    for (int k = 0; k < n; k++) a.land[k] = -1;
+    a.end = j;
+    while (i > 0 && j > 0) {
+        const int *row = dp + (size_t)i * w;
+        const int *prev = row - w;
+        if (expected[i - 1] == heard[j - 1] && row[j] == prev[j - 1]) {
+            a.land[i - 1] = j - 1;
+            i--;
+            j--;
+        } else if (row[j] == prev[j] + 1) {
+            i--;                                       /* expected, not said */
+        } else if (row[j] == prev[j - 1] + 1) {
+            a.land[i - 1] = j - 1;                     /* another letter in its place */
+            i--;
+            j--;
+        } else {
+            j--;                                       /* said, not expected */
+        }
+    }
+    a.start = j;
+    free(dp);
+    return a;
+}
+
 /* Two rolling rows of the edit-distance matrix; row 0 is zeros (free) or 0..m (anchored). */
 static int rolling_cost(const tsm_cp *pattern, int n, const tsm_cp *text, int m, bool anchored) {
     int *prev = tsm_xalloc(((size_t)m + 1) * 2 * sizeof(int));
@@ -205,6 +275,17 @@ static tsm_cp vowel_after(const tsm_cp *s, int n, int at) {
     return 0;
 }
 
+/* The short vowel the stretch [from, to) of s ends on, or 0 when it ends on a letter. Not vowel_after: the skeleton makes
+ * one place of a letter said twice with a vowel between (عَدَدَا), and vowel_after reads the vowel of the first of the two. */
+static tsm_cp vowel_at_end(const tsm_cp *s, int from, int to) {
+    tsm_cp v = 0;
+    for (int i = from; i < to; i++) {
+        if (is_vowel(s[i])) v = s[i];
+        else if (!is_dropped(s[i])) v = 0;
+    }
+    return v;
+}
+
 /* Length of the madd run starting at `at`: the harakat count the model transcribed. */
 static int madd_run(const tsm_cp *s, int n, int at) {
     if (at < 0 || at >= n) return 0;
@@ -299,6 +380,17 @@ tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp
             no_qalqalah = true;
             continue;
         }
+        /* The ayah's last letter, a long vowel, heard as its short vowel after a word heard whole.
+         * At a stop: nobody stops on a short vowel, so the madd was said and the model wrote the
+         * voice dying away as a short one (قَلِيلَا heard قَلِيلَ, also from studio reciters).
+         * Read on into the next ayah: the table has the stop and the reciter read the tanween it
+         * stands for (ثُبُورَا heard ثُبُورَ وَيَصلَى). Heard with no vowel at all, the stop was
+         * made on the letter before: that stays a madd left out. */
+        if (k == hi && hi > lo && hi == e->n - 1 && (at < 0 || at >= h->n) && is_long(expected[e->idx[k]]) && exact(e, h, land, k - 1) &&
+            vowel_at_end(heard, h->idx[land[k - 1]], land[k - 1] + 1 < h->n ? h->idx[land[k - 1] + 1] : n_heard) == (expected[e->idx[k]] == 0x0627 ? FATHA : expected[e->idx[k]] == 0x06E6 ? KASRA : DAMMA)) {
+            total--;
+            continue;
+        }
         if (at < 0 || at >= h->n) {
             if (is_long(expected[e->idx[k]])) madd_dropped++;
             /* A still noon before a waw, not heard, is not a missing letter: everywhere else
@@ -338,7 +430,7 @@ tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp
         /* So has a hidden noon: the sign after it, the encoder heard a plain noon (tsm_recognizer_nasal). */
         if (expected[el] == 0x06BA && heard[hl] == 0x06BA && hl + 1 < n_heard && heard[hl + 1] == TSM_NO_GHUNNAH) no_ghunnah = true;
         /* The word's last letter, where the reciter stopped: TSM_NO_QALQALAH after it, the
-         * audio showed no release (tsm_qalqalah_missing). */
+         * encoder heard no release (tsm_qalqalah.h). */
         if (k == hi && is_qalqalah(expected[el]) && heard[hl] == expected[el] && hl + 1 < n_heard && heard[hl + 1] == TSM_NO_QALQALAH)
             no_qalqalah = true;
     }

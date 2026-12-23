@@ -47,6 +47,8 @@ must follow the header).
 - `c/src/tsm_nasal.h` (whether a ghunnah was said) is written by `tools/fit_nasal.py --write`
   for one `model.tsm`, whose hash it carries: with any other model the engine judges no
   ghunnah that way, and `test_engine` fails. A new model means fitting again. Do not edit it.
+- `c/src/tsm_qalqalah.h` (whether a stop on ق ط ب ج د had its qalqalah) is written the same way by
+  `tools/fit_qalqalah.py --write`, for the same `model.tsm`. Do not edit it.
 - The data files exist once, under `Sources/TasmeeEngine`, and Android reads them from there.
   Do not copy them. The web build and the Flutter example copy them into directories git
   ignores (`web/dist`, `flutter/tasmee/example/assets/tasmee`); no built `.wasm` is committed.

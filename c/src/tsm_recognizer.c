@@ -2,6 +2,7 @@
 #include "tsm_fbank.h"
 #include "tsm_math.h"
 #include "tsm_nasal.h"
+#include "tsm_qalqalah.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -30,9 +31,15 @@ struct tsm_recognizer {
     float *nasal;               /* per token, with tokens */
     int enc_dim, scored;        /* tokens [0, scored) have had their window */
     bool fitted;                /* tsm_nasal.h was fitted on this model */
+    bool fitted_stop;           /* and tsm_qalqalah.h */
     int32_t noon, meem, hidden; /* token ids; -1 when the model has none */
+    int32_t qalqalah[5];        /* ق ط ب ج د */
     tsm_window_fn window_fn;
     void *window_ctx;
+    /* tsm_recognizer_log_probs: rows [lp_first, lp_first + lp_frames) */
+    float *lp;
+    int lp_first, lp_frames, lp_cap;
+    bool keep;
 };
 
 tsm_recognizer *tsm_recognizer_new(const tsm_model *m) {
@@ -50,13 +57,17 @@ tsm_recognizer *tsm_recognizer_new(const tsm_model *m) {
     }
     r->enc_dim = tsm_model_encoder_dim(m);
     r->noon = r->meem = r->hidden = -1;
+    for (int k = 0; k < 5; k++) r->qalqalah[k] = -1;
+    static const char *const letters[5] = {"\xD9\x82", "\xD8\xB7", "\xD8\xA8", "\xD8\xAC", "\xD8\xAF"};
     for (int v = 0; v < tsm_model_vocab(m); v++) {
         const char *t = tsm_model_token(m, v);
+        for (int k = 0; k < 5; k++) if (!strcmp(t, letters[k])) r->qalqalah[k] = v;
         if (!strcmp(t, "\xD9\x86")) r->noon = v;
         else if (!strcmp(t, "\xD9\x85")) r->meem = v;
         else if (!strcmp(t, "N")) r->hidden = v;
     }
     r->fitted = r->enc_dim == TSM_NASAL_DIM && tsm_model_head_hash(m) == TSM_NASAL_MODEL;
+    r->fitted_stop = r->enc_dim == TSM_NASAL_DIM && tsm_model_head_hash(m) == TSM_QALQALAH_MODEL;
     if (r->enc_dim > 0 && tsm_model_out_frames(m) > WIN) {
         r->enc = (float *)calloc((size_t)2 * (size_t)tsm_model_out_frames(m) * (size_t)r->enc_dim, sizeof(float));
         r->window = (float *)malloc(sizeof(float) * WIN * (size_t)r->enc_dim);
@@ -76,6 +87,7 @@ void tsm_recognizer_free(tsm_recognizer *r) {
     free(r->nasal);
     free(r->enc);
     free(r->window);
+    free(r->lp);
     free(r);
 }
 
@@ -83,6 +95,7 @@ void tsm_recognizer_reset(tsm_recognizer *r) {
     tsm_state_reset(r->model, r->state);
     tsm_fbank_reset(r->fbank);
     r->processed = r->chunks = r->count = r->trailing_blanks = r->frame_offset = r->scored = 0;
+    r->lp_first = r->lp_frames = 0;
 }
 
 void tsm_recognizer_set_simd(tsm_recognizer *r, int level) { tsm_state_set_simd(r->state, level); }
@@ -93,7 +106,19 @@ const float *tsm_recognizer_confidences(const tsm_recognizer *r) { return r->con
 int tsm_recognizer_trailing_blanks(const tsm_recognizer *r) { return r->trailing_blanks; }
 int tsm_recognizer_chunks(const tsm_recognizer *r) { return r->chunks; }
 const float *tsm_recognizer_nasal(const tsm_recognizer *r) { return r->nasal; }
+void tsm_recognizer_keep_log_probs(tsm_recognizer *r) {
+    if (r->keep) return;
+    r->keep = true;
+    r->lp_first = r->frame_offset;      /* the frames before this were not kept */
+    r->lp_frames = 0;
+}
+const float *tsm_recognizer_log_probs(const tsm_recognizer *r, int *first, int *frames) {
+    *first = r->lp_first;
+    *frames = r->lp_frames;
+    return r->keep ? r->lp : NULL;
+}
 bool tsm_recognizer_judges_nasals(const tsm_recognizer *r) { return r->fitted && r->enc; }
+bool tsm_recognizer_judges_stops(const tsm_recognizer *r) { return r->fitted_stop && r->enc; }
 void tsm_recognizer_set_window(tsm_recognizer *r, tsm_window_fn fn, void *ctx) { r->window_fn = fn; r->window_ctx = ctx; }
 
 static int push(tsm_recognizer *r, int token, int frame, float log_prob) {
@@ -122,6 +147,29 @@ static int push(tsm_recognizer *r, int token, int frame, float log_prob) {
     return 1;
 }
 
+/* One chunk's rows after the ones kept; the oldest go once twice TSM_KEPT_FRAMES are held. */
+static int keep_rows(tsm_recognizer *r, const float *log_probs, int frames, int vocab) {
+    if (!r->keep) return 1;
+    if (r->lp_frames + frames > r->lp_cap) {
+        if (r->lp_frames + frames > 2 * TSM_KEPT_FRAMES) {
+            const int drop = r->lp_frames - TSM_KEPT_FRAMES;
+            memmove(r->lp, r->lp + (size_t)drop * (size_t)vocab, sizeof(float) * (size_t)TSM_KEPT_FRAMES * (size_t)vocab);
+            r->lp_frames -= drop;
+            r->lp_first += drop;
+        }
+        if (r->lp_frames + frames > r->lp_cap) {
+            const int cap = r->lp_cap ? r->lp_cap * 2 : 256;
+            float *p = (float *)realloc(r->lp, sizeof(float) * (size_t)cap * (size_t)vocab);
+            if (!p) return 0;
+            r->lp = p;
+            r->lp_cap = cap;
+        }
+    }
+    memcpy(r->lp + (size_t)r->lp_frames * (size_t)vocab, log_probs, sizeof(float) * (size_t)frames * (size_t)vocab);
+    r->lp_frames += frames;
+    return 1;
+}
+
 /* Greedy CTC over one chunk's output, carrying on from the chunk before. */
 static int search(tsm_recognizer *r, const float *log_probs, int frames, int vocab) {
     int prev = -1;
@@ -139,8 +187,8 @@ static int search(tsm_recognizer *r, const float *log_probs, int frames, int voc
 
 /* The windows of the tokens that have theirs whole (at the end of the audio: of all that are
  * left, the last row standing in for the rows that never came), and what tsm_nasal.h makes of a
- * noon's, a meem's or a hidden noon's. A sum in the order written, so the same bits wherever
- * the encoder's are the same. */
+ * noon's, a meem's or a hidden noon's, and what tsm_qalqalah.h makes of a qalqalah letter's. A sum
+ * in the order written, so the same bits wherever the encoder's are the same. */
 static void score(tsm_recognizer *r, bool end) {
     if (!r->enc) { r->scored = r->count; return; }
     const int dim = r->enc_dim, kept = 2 * tsm_model_out_frames(r->model), decoded = r->frame_offset;
@@ -149,6 +197,7 @@ static void score(tsm_recognizer *r, bool end) {
         const int frame = (int)(r->times[r->scored] * 25.0f + 0.5f);
         if (!end && frame + WIN_AFTER >= decoded) break;
         const float *w = !r->fitted ? NULL : token == r->hidden ? tsm_nasal_ikhfa : token == r->noon || token == r->meem ? tsm_nasal_ghunnah : NULL;
+        for (int k = 0; k < 5 && r->fitted_stop; k++) if (token == r->qalqalah[k]) w = tsm_qalqalah_stop;
         if (!w && !r->window_fn) continue;
         for (int k = 0; k < WIN; k++) {
             int row = frame - WIN_BEFORE + k;
@@ -180,6 +229,7 @@ static int decode(tsm_recognizer *r) {
             memmove(r->enc, (char *)r->enc + rows, rows);
             memcpy((char *)r->enc + rows, tsm_model_encoder(m, r->state), rows);
         }
+        if (!keep_rows(r, log_probs, tsm_model_out_frames(m), tsm_model_vocab(m))) return 0;
         if (!search(r, log_probs, tsm_model_out_frames(m), tsm_model_vocab(m))) return 0;
         score(r, false);
     }

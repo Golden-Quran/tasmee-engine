@@ -53,6 +53,21 @@ Written with 0.2.0 (2026-12-13). The public description is in the README and in
   `dllimport` on Windows and default visibility elsewhere (the shared library is built with
   `-fvisibility=hidden`).
 
+- **A take read against the expected text** (`tsm_expect.*`, `tsm_engine_expect`). Greedy CTC
+  keeps one token a frame and throws the rest of the row away; where the take differs from
+  the text the reciter is on, the row often had the expected letter nearly as high. The
+  engine, told the text, scores each differing stretch both ways over the stretch's own
+  frames (between the tokens on either side that both agree on) and writes the expected tokens
+  when they are within `TSM_EXPECT_MARGIN` (2 nats, best path; at 4 it cleared more of the
+  false marks but also 5 of 15 real words spliced one letter off, at 2 none). It is done in the engine, on
+  the tokens, so the grader and the wrappers still see text only; partials too, all but the
+  take's last stretch, whose right-hand side is still to come. Best path, not the forward sum:
+  the two gave the same marks (users, margin 3: 314 and 312 words WRONG) and the best path is
+  sums and comparisons only, so it has the recognizer's bits on every machine. The ratio a
+  token was tried and thrown out: it forgives a word left out. What it cannot fix: a letter
+  the model wrote with nothing else in the row (most of what is left), and a word the model
+  wrote nothing for at the start of a take. A rewritten noon or meem counts as said with its
+  ghunnah (nasal 0).
 - **Ghunnah from the encoder** (`tsm_nasal.h`, `tsm_recognizer_nasal`, 0.5.0). The model
   writes `ن~` and the hidden noon `N` wherever the mushaf has them, said or not, so its tokens
   cannot show a ghunnah left out; the 256 values a frame that its output layer reads still can.
@@ -67,7 +82,22 @@ Written with 0.2.0 (2026-12-13). The public description is in the README and in
   the encoder's are the same. A token three frames from the end of the decoded audio waits
   for the next chunk; `tsm_recognizer_finish` judges what is left.
   Not done: the hidden meem (ikhfa shafawi, iqlab) and idgham with ghunnah, which have no
-  marked readers; the qalqalah the same way (0.96 AUC on 159 clips, too few to fit and test).
+  marked readers.
+- **Qalqalah at a stop from the encoder** (`tsm_qalqalah.h`, `tools/fit_qalqalah.py`). The same
+  five rows and the same sum, for ق ط ب ج د; `mark_stop` reads it for the letter a final ends
+  on, in place of the loudness rule (`tsm_qalqalah_missing`, no longer called; with a model
+  the weights were not fitted on no stop is judged). Why: through the engine, the loudness rule marked 69 of 777 correct studio
+  stops (4 of 111 as recorded, 22 of 111 at 2x; one ق in five) and, on Al-Ikhlas read by 384
+  ordinary people with an expert's mark on each last د, the same share of the stops said right
+  as of those marked wrong (29.0% and 29.3%). With the encoder's verdict, readers and
+  reciters scored by a build whose weights never saw them (five folds, the cut taken from the
+  other four): 2.6% and 30.2% on Al-Ikhlas, 0 of 777 studio stops, and on the 159 of
+  obadx/qdat_bench 19 of 58 heard with 0 of 101 (21 and 3 before). So the gain is in false
+  marks; the catch is where it was, and moves with the split (five seeds: 19 to 23 of 52).
+  What it is not: a fit on one of the two marked sets catches nothing on the other (0 of 609,
+  0 of 52), and each mark can be half read from an unrelated letter of the same clip (AUC 0.70
+  to 0.78), so the weights know two ayat and their readers, not the release. On a third ayah
+  expect silence, not a verdict. Not done: the qalqalah inside a word (one marked word, يلد).
 
 ## Arithmetic (read before touching a kernel)
 

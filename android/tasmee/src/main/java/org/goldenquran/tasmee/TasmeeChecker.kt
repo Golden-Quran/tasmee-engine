@@ -48,6 +48,8 @@ class TasmeeChecker(
     private val main = Handler(Looper.getMainLooper())
     private var committed: List<TrackedAyah> = ayahs
     private var lastResetAyah = 0
+    /** The ayah number the engine was last told to expect. */
+    private var expecting = 0
     private var pendingPartial = ""
     private var done = false
 
@@ -75,6 +77,7 @@ class TasmeeChecker(
     fun start() {
         if (done) return
         lane.reset()
+        expect(TrackedSession(committed).currentAyahIndex())
         engine.start()
     }
 
@@ -90,7 +93,15 @@ class TasmeeChecker(
     fun feedTestWav(path: String) {
         if (done) return
         lane.reset()
+        expect(TrackedSession(committed).currentAyahIndex())
         engine.feedTestWav(path)
+    }
+
+    private fun expect(index: Int) {
+        val number = committed.getOrNull(index)?.ayahNumber ?: return
+        if (number == expecting) return
+        expecting = number
+        engine.expect(sura, number)
     }
 
     fun release() {
@@ -136,6 +147,7 @@ class TasmeeChecker(
             return
         }
         if (session.allComplete) return complete(now)
+        expect(current)
         // A fresh stream per ayah, once: the index only moves forward. For an ayah the reciter
         // is about to begin: one they are already inside (the lane wrote off the ayah before
         // it) has no pause coming, and the cut would fall inside a word.

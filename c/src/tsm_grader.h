@@ -16,6 +16,7 @@ typedef struct {
 } tsm_alignment;
 
 tsm_alignment tsm_align_to(const tsm_cp *expected, int n, const tsm_cp *heard, int m);
+tsm_alignment tsm_align_stretch(const tsm_cp *expected, int n, const tsm_cp *heard, int m);
 int tsm_substring_cost(const tsm_cp *pattern, int n, const tsm_cp *text, int m);
 int tsm_prefix_cost(const tsm_cp *pattern, int n, const tsm_cp *text, int m);
 void tsm_prefix_costs_from(const tsm_cp *pattern, int n, const tsm_cp *text, int m, int *out);

@@ -30,6 +30,7 @@ struct tsm_checker {
     bool done, ending, changed;
     bool ended;                 /* tsm_checker_end closed the audio: more of it is a new source */
     int last_reset, settle;
+    int expecting;              /* the ayah the engine was last told to expect; 0: none yet */
     tsm_buf pending;            /* the open take's text */
     const char *error;
     float level;
@@ -147,6 +148,18 @@ static bool judge(tsm_checker *c, const tsm_cp *text, int n, bool final, bool ta
     return false;
 }
 
+/* Tells the engine what the reciter is on: the ayah before it, the ayah, the two after. */
+static void expect(tsm_checker *c) {
+    const int number = c->shown->ayahs[tsm_checker_current_ayah(c)].number;
+    if (number == c->expecting) return;
+    c->expecting = number;
+    tsm_span rows[4];
+    int n = 0;
+    for (int a = number - 1; a <= number + 2; a++)
+        if (a >= 1 && tsm_table_get(c->table, c->sura, a, &rows[n])) n++;
+    tsm_engine_expect(c->engine, rows, n);
+}
+
 static bool blank(const tsm_cp *text, int n) {
     for (int i = 0; i < n; i++) if (!tsm_is_whitespace(text[i])) return false;
     return true;
@@ -237,6 +250,8 @@ bool tsm_checker_feed(tsm_checker *c, const float *samples, size_t n) {
             return false;
         }
         tsm_lane_reset(c->lane);
+        c->expecting = 0;
+        expect(c);
     }
     if (c->ended && n > 0) {
         /* The microphone was closed and is open again: the apps' stop() and start(). What was
@@ -255,6 +270,7 @@ bool tsm_checker_feed(tsm_checker *c, const float *samples, size_t n) {
         tsm_engine_feed(c->engine, c->left, CHUNK);
         c->n_left = 0;
         settle(c, drain(c));
+        expect(c);
     }
     return c->changed;
 }

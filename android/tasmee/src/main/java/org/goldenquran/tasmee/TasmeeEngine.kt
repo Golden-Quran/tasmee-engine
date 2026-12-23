@@ -250,6 +250,28 @@ class TasmeeEngine(
         scope.launch(decoder) { if (engine != 0L) TasmeeNative.engineResetAyah(engine) }
     }
 
+    /**
+     * The ayah the reciter is on, or is about to start: takes are then read against its text and
+     * its neighbours' (tsm_engine_expect in c/include/tasmee.h). Where the model's own scores
+     * make the expected letters nearly as likely as the ones it wrote, the expected ones are
+     * reported; a letter truly said for another still is. Call it before [start] and each time
+     * the current ayah changes. [sura] 0 expects nothing, which is what a recognizer that does
+     * not know the passage yet needs (auto-detection). Holds until it is called again.
+     */
+    fun expect(sura: Int, ayah: Int) {
+        scope.launch(decoder) {
+            val native = load()
+            if (native == 0L) return@launch
+            val rows = if (sura <= 0) emptyList() else (ayah - 1..ayah + 2).mapNotNull { TasmeePhonemeSpans.get(context, sura, it) }
+            TasmeeNative.engineExpect(
+                native,
+                Array(rows.size) { rows[it].phonemes },
+                IntArray(rows.size) { rows[it].cuts.size },
+                rows.flatMap { it.cuts.asList() }.toIntArray(),
+            )
+        }
+    }
+
     fun release() {
         released = true
         stop()

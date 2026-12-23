@@ -410,6 +410,7 @@ int main(void) {
     {   /* The model in the repository is the one tsm_nasal.h was fitted on (tools/fit_nasal.py). */
         tsm_recognizer *r = tsm_recognizer_new(m);
         CHECK(r && tsm_recognizer_judges_nasals(r));
+        CHECK(r && tsm_recognizer_judges_stops(r));        /* and tsm_qalqalah.h (tools/fit_qalqalah.py) */
         tsm_recognizer_free(r);
     }
     test_policy();

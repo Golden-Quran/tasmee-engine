@@ -272,6 +272,31 @@ public final class TasmeeEngine {
         }
     }
 
+    /// The ayah the reciter is on, or is about to start: takes are then read against its text and
+    /// its neighbours' (tsm_engine_expect in c/include/tasmee.h). Where the model's own scores
+    /// make the expected letters nearly as likely as the ones it wrote, the expected ones are
+    /// reported; a letter truly said for another still is. Call it before [start] and each time
+    /// the current ayah changes. [sura] 0 expects nothing, which is what a recognizer that does
+    /// not know the passage yet needs (auto-detection). Holds until it is called again.
+    public func expect(sura: Int, ayah: Int) {
+        decoder.async {
+            guard let rec = self.load() else { return }
+            let rows = sura <= 0 ? [] : (ayah - 1...ayah + 2).compactMap { TasmeePhonemeSpans.get(sura: sura, ayah: $0) }
+            let text = rows.flatMap(\.codePoints), cuts = rows.flatMap { $0.cuts.map { Int32(clamping: $0) } }
+            text.withUnsafeBufferPointer { p in
+                cuts.withUnsafeBufferPointer { c in
+                    var textAt = 0, cutsAt = 0
+                    let spans = rows.map { row -> tsm_span in
+                        defer { textAt += row.codePoints.count; cutsAt += row.cuts.count }
+                        return tsm_span(phonemes: p.baseAddress.map { $0 + textAt }, n: Int32(row.codePoints.count),
+                                        cuts: c.baseAddress.map { $0 + cutsAt }, n_cuts: Int32(row.cuts.count))
+                    }
+                    tsm_engine_expect(rec, spans, Int32(spans.count))
+                }
+            }
+        }
+    }
+
     /// Free the native model. The engine is unusable afterwards.
     public func release() {
         lock.withLock { _closed = true }

@@ -40,13 +40,30 @@ const float *tsm_recognizer_confidences(const tsm_recognizer *r);
  * Below 0: said with no ghunnah. Above: with one, or a plain noon or meem. 0: not judged: no
  * noon, meem or hidden noon, a token whose rows have not all come yet (the three frames after
  * its own; tsm_recognizer_finish judges what is left), or a model the weights were not fitted on.
+ *
+ * The same array holds what the rows say of a qalqalah letter (ق ط ب ج د; tsm_qalqalah.h, fitted by
+ * tools/fit_qalqalah.py): below 0, a stop on it was said with no qalqalah. Only a letter the reciter
+ * stopped on means anything there: the weights were fitted at stops alone.
  */
 const float *tsm_recognizer_nasal(const tsm_recognizer *r);
 /* Whether it judges any: false with a model tsm_nasal.h was not fitted on. */
 bool tsm_recognizer_judges_nasals(const tsm_recognizer *r);
+/* Whether it judges a stop on a qalqalah letter: false with a model tsm_qalqalah.h was not fitted on. */
+bool tsm_recognizer_judges_stops(const tsm_recognizer *r);
 /* Every token's window as it becomes whole (n floats, valid during the call): for fit_nasal. */
 typedef void (*tsm_window_fn)(void *ctx, int index, const float *window, int n);
 void tsm_recognizer_set_window(tsm_recognizer *r, tsm_window_fn fn, void *ctx);
+
+/*
+ * The model's log-probabilities of the frames decoded since tsm_recognizer_keep_log_probs was
+ * called, a row of tsm_model_vocab floats a frame, for the newest TSM_KEPT_FRAMES of them at
+ * least: *first is the frame the rows start at (a token's time * 25) and *frames how many
+ * there are. What tsm_expect.c reads a take against the expected text with. Nothing is kept,
+ * and NULL returned, until it is asked for. Valid until the next accept, finish or reset.
+ */
+#define TSM_KEPT_FRAMES 2048        /* 82 s; up to twice that is held, 820 KB with 50 tokens */
+void tsm_recognizer_keep_log_probs(tsm_recognizer *r);
+const float *tsm_recognizer_log_probs(const tsm_recognizer *r, int *first, int *frames);
 
 /* Consecutive blank CTC frames at the end of the decoded audio (40 ms each). */
 int tsm_recognizer_trailing_blanks(const tsm_recognizer *r);

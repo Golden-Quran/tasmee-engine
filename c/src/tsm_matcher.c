@@ -37,6 +37,12 @@
 #define REPEAT_MAX 24
 /* Edits allowed, per consonant, between a stretch and its repeat. */
 #define TANDEM_SLACK 0.25
+/* A segment read as one stretch of the ayah (tsm_align_stretch): the fewest consonants it may
+ * hold, the share of them that must land on their own letter, and how far into the ayah it
+ * may begin without being a strong anchor. */
+#define STRETCH_MIN 6
+#define STRETCH_RATIO 0.75
+#define STRETCH_HEAD 2
 
 static int imin(int a, int b) { return a < b ? a : b; }
 static int imax(int a, int b) { return a > b ? a : b; }
@@ -336,6 +342,31 @@ static tsm_cp *reduce_repeats(const tsm_skel *e, const tsm_cp *heard, int n_hear
     return cur;
 }
 
+/* How far the reciter got, as a SKELETON position: a word's span ends after its final
+ * short vowel, which is not in the skeleton. Only exact landings count for anchoring,
+ * and the span runs between exact ones. */
+typedef struct {
+    int first_landed, last_matched, matched, span;
+} landing_t;
+
+static landing_t landing(const tsm_skel *e, const tsm_skel *h, const int *land) {
+    landing_t l = {-1, -1, 0, 0};
+    int first_matched = -1, last_exact = -1;
+    for (int k = 0; k < e->n; k++) {
+        int at = land[k];
+        if (at < 0) continue;
+        if (l.first_landed < 0) l.first_landed = k;
+        l.last_matched = k;
+        if (at < h->n && e->s[k] == h->s[at]) {
+            l.matched++;
+            last_exact = k;
+            if (first_matched < 0) first_matched = k;
+        }
+    }
+    l.span = first_matched < 0 ? 0 : last_exact - first_matched + 1;
+    return l;
+}
+
 /* ---- grade -------------------------------------------------------------------------------- */
 
 /*
@@ -374,6 +405,25 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
     tsm_skel h = tsm_skeleton(heard, n_heard);
 
     tsm_alignment al = tsm_align_to(e.s, e.n, h.s, h.n);
+    landing_t at = landing(&e, &h, al.land);
+    /* Landed, but spread too thin over the ayah to anchor: read again as one stretch of it
+     * (tsm_align_stretch), and taken that way when nearly all of it then lands in one place.
+     * A stretch that begins past the first words must be a strong one, as any reading that
+     * writes words off has to be. Only what the reciter has finished saying: a partial that
+     * does not anchor yet waits, as it did. */
+    if (complete && at.matched >= MIN_ANCHOR && at.matched < (int)(at.span * ANCHOR_RATIO)) {
+        tsm_alignment st = tsm_align_stretch(e.s, e.n, h.s, h.n);
+        const landing_t sl = landing(&e, &h, st.land);
+        const int took = st.end - st.start;
+        if (took >= STRETCH_MIN && sl.matched >= (int)(took * STRETCH_RATIO) && sl.matched >= (int)(sl.span * ANCHOR_RATIO) &&
+            (sl.first_landed <= STRETCH_HEAD || sl.matched >= STRONG_MIN_ANCHOR)) {
+            free(al.land);
+            al = st;
+            at = sl;
+        } else {
+            free(st.land);
+        }
+    }
     const int *land = al.land;
     const int end = al.end;
     r->remainder_start = end < h.n ? h.idx[end] : n_heard;
@@ -383,21 +433,7 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
      * word they were in, partial or not: there is nothing left to wait for on it. */
     const bool spoken = complete || r->remainder_length > 0;
 
-    /* How far the reciter got, as a SKELETON position: a word's span ends after its final
-     * short vowel, which is not in the skeleton. Only exact landings count for anchoring,
-     * and the span runs between exact ones. */
-    int last_matched = -1, first_matched = -1, matched = 0, last_exact = -1;
-    for (int k = 0; k < e.n; k++) {
-        int at = land[k];
-        if (at < 0) continue;
-        last_matched = k;
-        if (at < h.n && e.s[k] == h.s[at]) {
-            matched++;
-            last_exact = k;
-            if (first_matched < 0) first_matched = k;
-        }
-    }
-    const int span_length = first_matched < 0 ? 0 : last_exact - first_matched + 1;
+    const int last_matched = at.last_matched, matched = at.matched, span_length = at.span;
 
     /* Skeleton range each word covers, and the heard positions its consonants landed on. */
     if (n_cuts < 0) n_cuts = 0;

@@ -51,7 +51,7 @@
 extern "C" {
 #endif
 
-#define TSM_VERSION "0.5.0"
+#define TSM_VERSION "0.6.0"
 
 /*
  * Linkage. Nothing to define when the sources are compiled into the program or linked as a
@@ -155,8 +155,10 @@ typedef struct {
     const char *reason;        /* ERROR; a static string */
 } tsm_event;
 
-/* Whether the reciter stopped on a qalqalah letter with no qalqalah: the voice fades and no
- * release follows the closure. pcm is 16 kHz audio and at the letter's token time in seconds
+/* Whether the reciter stopped on a qalqalah letter with no qalqalah, by the loudness alone: the
+ * voice fades and no release follows the closure. The engine asks the encoder instead
+ * (tsm_qalqalah.h) and no longer calls this: it marked 29% of the correct stops of 384 ordinary
+ * readers of Al-Ikhlas and one studio ق in five. pcm is 16 kHz audio and at the letter's token time in seconds
  * from pcm[0], as tsm_recognizer_times gives it. False where it cannot be told. */
 TSM_API bool tsm_qalqalah_missing(const float *pcm, size_t n, double at);
 
@@ -221,7 +223,8 @@ TSM_API void tsm_script_hold(const tsm_cp *tokens, const float *times, int n, fl
  * engine's finals are. */
 TSM_API void tsm_script_convert_heard(const tsm_cp *tokens, const float *times, const float *nasal, int n, tsm_buf *out);
 /* And a final that ends where the reciter stopped, on ق ط ب ج or د, is followed by
- * TSM_NO_QALQALAH when the audio shows no release after the letter (tsm_qalqalah_missing).
+ * TSM_NO_QALQALAH when the encoder's rows around the letter say it was not released
+ * (tsm_qalqalah.h; never with a model those weights do not belong to).
  * No letter and no vowel to the grader either. */
 #define TSM_NO_QALQALAH 0x06E0
 TSM_API void tsm_script_convert_held(const tsm_cp *tokens, const float *times, int n, tsm_buf *out);
@@ -253,6 +256,23 @@ typedef struct {
 typedef bool (*tsm_spans_fn)(void *ctx, int sura, int ayah, tsm_span *out);
 
 typedef struct tsm_table tsm_table;
+
+/* The model's tokens for a row, one code point each, appended to out: tsm_script_convert the
+ * other way. The script does not keep whether a doubled waw or ya has a ghunnah; this takes
+ * one that begins a word as having it, which is right for 97 in 100. */
+TSM_API void tsm_script_tokens(const tsm_span *row, tsm_buf *out);
+
+/*
+ * What the reciter is expected to say from here: the rows of the ayah they are on and its
+ * neighbours, in order (the ayah before, the ayah, the two after it are enough; call it again
+ * when they move on to another ayah). The engine then reads each take against it: where the
+ * model's own scores make the expected letters nearly as likely as the ones it wrote, the
+ * partials and finals have the expected ones, and where they do not, what it wrote stands. A
+ * letter truly said for another, a word said for another or left out, and every difference of
+ * tajweed alone are written as heard. Nothing is expected until this is called; n = 0 turns
+ * it off again. On the thread that feeds the engine. The rows are copied.
+ */
+TSM_API void tsm_engine_expect(tsm_engine *engine, const tsm_span *rows, int n);
 
 /* Parses word_spans.json ({"1:2": {"p": "...", "cuts": [8,17,22,36]}, ...}); NULL if malformed. */
 TSM_API tsm_table *tsm_table_parse(const char *json, size_t bytes);

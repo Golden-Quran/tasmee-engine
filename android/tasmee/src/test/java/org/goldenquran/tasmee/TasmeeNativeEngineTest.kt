@@ -63,9 +63,18 @@ class TasmeeNativeEngineTest {
     }
 
     @Test
-    fun `the shipped model hears the same through JNI as in C`() {
+    fun `the shipped model hears the same through JNI as in C`() = hearsAsInC {}
+
+    @Test
+    fun `an expected text that is taken back changes nothing`() = hearsAsInC { engine ->
+        TasmeeNative.engineExpect(engine, arrayOf("قُلهُوَ", "ءَحَد"), intArrayOf(2, 1), intArrayOf(3, 7, 5))
+        TasmeeNative.engineExpect(engine, emptyArray(), IntArray(0), IntArray(0))
+    }
+
+    private fun hearsAsInC(prepare: (engine: Long) -> Unit) {
         val model = TasmeeNative.modelLoadPath(System.getProperty("tasmee.model")!!)
         val engine = TasmeeNative.engineNew(model)
+        prepare(engine)
         val trace = Trace()
         val pcm = voice(9 * 16000)
         var at = 0

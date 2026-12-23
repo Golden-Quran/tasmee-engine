@@ -5,6 +5,7 @@
  * thread; what it would have posted to the main thread waits in a queue instead.
  */
 #include "tsm_grader.h"
+#include "tsm_expect.h"
 #include "tsm_recognizer.h"
 
 #include <math.h>
@@ -18,6 +19,9 @@
 #define IDLE_CHUNKS 30              /* quiet chunks with no text after which an empty take is dropped */
 #define CUT_GAP_SEC 0.2f            /* gap between two consonants that may be a pause between words */
 #define RESTART_STEPS 5             /* twentieths of a second of quiet before a pause is a breath, not a letter */
+#define DEAF_TOKENS 5               /* tokens' worth of voice after a pause with none given for it: the model did not hear it */
+#define PACE_TOKENS 8               /* tokens a take must hold before its pace is its own */
+#define PACE_SEC 0.1f               /* seconds a token otherwise */
 #define HEARD_KEEP (RATE * 10)      /* audio of the open take kept for the restart at an ayah reset */
 #define BLOCK (RATE / 10)
 
@@ -159,6 +163,8 @@ struct tsm_engine {
     /* The last HEARD_KEEP samples the open take was fed, and where in its stream they start. */
     float *heard;
     size_t heard_n, heard_cap, heard_at;
+
+    tsm_expect *expect;         /* the text the reciter is expected to say; NULL until tsm_engine_expect */
 };
 
 static void push(tsm_engine *e, tsm_event_kind kind, const tsm_cp *text, int n, float level, bool speech, const char *reason) {
@@ -215,6 +221,7 @@ tsm_engine *tsm_engine_new(const tsm_model *model) {
 void tsm_engine_free(tsm_engine *e) {
     if (!e) return;
     tsm_recognizer_free(e->rec);
+    tsm_expect_free(e->expect);
     for (int i = 0; i < e->n_events; i++) free(e->events[i].text);
     free(e->events);
     tsm_buf_free(&e->posted);
@@ -295,14 +302,33 @@ static bool track(tsm_engine *e, const float *samples, size_t n) {
  * it is measured against is the take's so far, and a mark made on four syllables was gone by
  * the final for one in six of a set of ordinary readers' marks. */
 static void text_of(tsm_engine *e, int from, int to, bool final) {
-    const int32_t *tokens = tsm_recognizer_tokens(e->rec);
+    const int32_t *tokens = tsm_recognizer_tokens(e->rec) + from;
+    const float *times = tsm_recognizer_times(e->rec) + from, *nasal = tsm_recognizer_nasal(e->rec) + from;
+    int n = to - from;
+    /* With an expected text, the take as read against it (tsm_expect.h), partials too: a word
+     * marked on a partial is shown at once. */
+    if (e->expect && tsm_expect_count(e->expect) > 0 && n > 0) {
+        int first = 0, frames = 0;
+        const float *lp = tsm_recognizer_log_probs(e->rec, &first, &frames);
+        n = tsm_expect_read(e->expect, lp, first, frames, tokens - from, times - from, nasal - from, from, to, tsm_recognizer_count(e->rec), final);
+        tokens = tsm_expect_tokens(e->expect);
+        times = tsm_expect_times(e->expect);
+        nasal = tsm_expect_nasal(e->expect);
+    }
     e->scratch.n = e->text.n = 0;
-    for (int i = from; i < to; i++)
+    for (int i = 0; i < n; i++)
         tsm_buf_append(&e->scratch, e->token_cp.p + e->token_at[tokens[i]], e->token_at[tokens[i] + 1] - e->token_at[tokens[i]]);
     /* Every token is one code point, so the times line up. */
-    if (final && e->scratch.n == to - from)
-        tsm_script_convert_heard(e->scratch.p, tsm_recognizer_times(e->rec) + from, tsm_recognizer_nasal(e->rec) + from, e->scratch.n, &e->text);
+    if (final && e->scratch.n == n) tsm_script_convert_heard(e->scratch.p, times, nasal, e->scratch.n, &e->text);
     else tsm_script_convert(e->scratch.p, e->scratch.n, &e->text);
+}
+
+void tsm_engine_expect(tsm_engine *e, const tsm_span *rows, int n) {
+    if (!e->expect) e->expect = tsm_expect_new(e->model);
+    tsm_recognizer_keep_log_probs(e->rec);
+    e->scratch.n = 0;
+    for (int i = 0; i < n; i++) tsm_script_tokens(&rows[i], &e->scratch);
+    tsm_expect_set(e->expect, e->scratch.p, e->scratch.n);
 }
 
 /* e->text is a final that ends where the reciter stopped, after token last: the sign of no
@@ -311,8 +337,10 @@ static void mark_stop(tsm_engine *e, int last) {
     const int32_t token = tsm_recognizer_tokens(e->rec)[last];
     if (e->token_at[token + 1] - e->token_at[token] != 1 || !is_qalqalah(e->token_cp.p[e->token_at[token]])) return;
     if (!e->text.n || e->text.p[e->text.n - 1] != e->token_cp.p[e->token_at[token]]) return;
-    const double at = (double)tsm_recognizer_times(e->rec)[last] - (double)e->heard_at / RATE;
-    if (tsm_qalqalah_missing(e->heard, e->heard_n, at)) tsm_buf_push(&e->text, TSM_NO_QALQALAH);
+    /* What the encoder held around the letter (tsm_recognizer_nasal, tsm_qalqalah.h). The loudness
+     * alone (tsm_qalqalah_missing) marked 29% of the correct stops of Al-Ikhlas and one studio ق in
+     * five; with a model the weights were not fitted on nothing is marked. */
+    if (tsm_recognizer_judges_stops(e->rec) && tsm_recognizer_nasal(e->rec)[last] < 0) tsm_buf_push(&e->text, TSM_NO_QALQALAH);
 }
 
 static bool consonant(const tsm_engine *e, int token) {
@@ -348,10 +376,11 @@ static float block_rms(const tsm_engine *e, size_t b) {
 /*
  * Whether the reciter stopped between from_sec and to_sec of the take: a tenth of a second
  * there far under the loudest the take has kept. *at is where the quietest one starts, *steps
- * how many such tenths follow one another, a twentieth of a second apart. A madd held between
- * two letters has no such place; nor has a stretch the take no longer holds.
+ * how many such tenths follow one another, a twentieth of a second apart, *until where the
+ * quiet that holds *at gives way to the voice again (to_sec when it does not). A madd held
+ * between two letters has no such place; nor has a stretch the take no longer holds.
  */
-static bool paused(const tsm_engine *e, float from_sec, float to_sec, size_t *at, int *steps) {
+static bool paused(const tsm_engine *e, float from_sec, float to_sec, size_t *at, int *steps, size_t *until) {
     size_t from = (size_t)(from_sec * RATE), to = (size_t)(to_sec * RATE);
     const size_t end = e->heard_at + e->heard_n;
     if (from < e->heard_at) from = e->heard_at;
@@ -372,6 +401,9 @@ static bool paused(const tsm_engine *e, float from_sec, float to_sec, size_t *at
         run = block_rms(e, b) < loudest * FADE_RATIO ? run + 1 : 0;
         if (run > *steps) *steps = run;
     }
+    *until = *at;
+    while (*until + BLOCK <= to && block_rms(e, *until) < loudest * FADE_RATIO) *until += BLOCK / 2;
+    if (*until + BLOCK > to) *until = to;
     return true;
 }
 
@@ -415,11 +447,11 @@ static void cut(tsm_engine *e) {
     const int count = tsm_recognizer_count(e->rec);
     const int lowest = e->cut_at + 1 > e->reset_floor ? e->cut_at + 1 : e->reset_floor;
     int at = 0;                         /* lowest is 1 or more */
-    size_t pause = 0;
+    size_t pause = 0, voice = 0;
     int steps = 0;
     bool stopped = false;
     for (int i = lowest; i < count && !stopped; i++) {
-        if (times[i] - times[i - 1] >= CUT_GAP_SEC && paused(e, times[i - 1], times[i], &pause, &steps)) {
+        if (times[i] - times[i - 1] >= CUT_GAP_SEC && paused(e, times[i - 1], times[i], &pause, &steps, &voice)) {
             at = i;
             stopped = true;
         }
@@ -431,7 +463,16 @@ static void cut(tsm_engine *e) {
     if (stopped) mark_stop(e, at - 1);
     e->reset_pending = false;
     if (e->text.n) push(e, TSM_EVENT_FINAL, e->text.p, e->text.n, 0, false, NULL);
-    if (stopped && steps >= RESTART_STEPS) restart(e, pause);
+    /* Or where the voice came back after the pause and the model gave nothing for it: that
+     * is the stream that runs on (see restart), at a pause shorter than a breath. A reciter
+     * at twice the pace leaves no longer one, and the head of such an ayah went unheard, four
+     * words of it. Measured in tokens at the pace of the take that ends here: the first one
+     * of an ayah that is heard comes within four of the voice at any pace, and one that is
+     * not within seven or more. */
+    const int said = at - 1 - e->cut_at;
+    const float pace = said >= PACE_TOKENS ? (times[at - 1] - times[e->cut_at]) / (float)said : PACE_SEC;
+    const bool deaf = stopped && times[at] - (float)voice / RATE >= DEAF_TOKENS * pace;
+    if (stopped && (steps >= RESTART_STEPS || deaf)) restart(e, pause);
     else e->cut_at = at;
 }
 

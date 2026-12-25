@@ -532,6 +532,7 @@ void tsm_k_dql(const float *x, size_t n, uint8_t *q, float *scale_out, int32_t *
     float zf = 0.0f - lo / scale;
     zf = zf < 0.0f ? 0.0f : zf;
     zf = zf > 255.0f ? 255.0f : zf;
+    zf = zf == zf ? zf : 0.0f;              /* an infinity among the values: no number to convert */
     const int32_t zero = (int32_t)nearbyintf(zf);
     /* q = clamp(round_half_even(x / scale) + zero, 0, 255). Clamping before rounding is the
      * same thing (the bounds are whole numbers) and keeps the value small enough for the

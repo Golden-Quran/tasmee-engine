@@ -225,6 +225,45 @@ static void test_lane_last_word(const tsm_table *table) {
     tsm_buf_free(&heard);
 }
 
+/* The status of word `w` of ayah `expected` after a final of ayah `said` (less `short_by` code points), the session's only ayah. */
+static tsm_word_status final_status(const tsm_table *table, int es, int ea, int ss, int sa, int short_by, int w, bool *complete) {
+    tsm_span said;
+    CHECK(tsm_table_get(table, ss, sa, &said) && said.n > short_by);
+    tsm_lane *lane = tsm_lane_new(tsm_table_spans, (void *)table);
+    tsm_session *s = tsm_session_of(tsm_table_spans, (void *)table, es, ea, ea);
+    tsm_lane_judge(lane, s, es, said.phonemes, said.n - short_by, true, true);
+    CHECK(s->n == 1 && w < s->ayahs[0].n_words);
+    const tsm_word_status status = s->ayahs[0].words[w].status;
+    if (complete) *complete = s->ayahs[0].complete;
+    tsm_session_free(s);
+    tsm_lane_free(lane);
+    return status;
+}
+
+/*
+ * A wrong last word that shares its first letters with the right one, at the end of the
+ * session. The matcher leaves a word open when the final ends inside it (a breath), and it
+ * stayed open for good: تَجَلَّىٰ (92:2) for جَلَّىٰهَا (91:3), ٱلۡمَسَاقُ (75:30) for ٱلۡمُسۡتَقَرُّ (75:12).
+ * And in an ayah of three words the take was dropped whole: ٱلۡمُسَبِّحُونَ (37:166) for
+ * ٱلصَّآفُّونَ (37:165), nothing marked, the two words read right neither.
+ */
+static void test_lane_last_word_replaced(const tsm_table *table) {
+    bool complete = false;
+    CHECK(final_status(table, 91, 3, 92, 2, 0, 2, &complete) == TSM_WORD_WRONG && complete);
+    CHECK(final_status(table, 91, 3, 92, 2, 0, 0, NULL) == TSM_WORD_CORRECT && final_status(table, 91, 3, 92, 2, 0, 1, NULL) == TSM_WORD_CORRECT);
+    CHECK(final_status(table, 75, 12, 75, 30, 0, 3, &complete) == TSM_WORD_WRONG && complete);
+    CHECK(final_status(table, 37, 165, 37, 166, 0, 2, &complete) == TSM_WORD_WRONG && complete);
+    CHECK(final_status(table, 37, 165, 37, 166, 0, 0, NULL) == TSM_WORD_CORRECT && final_status(table, 37, 165, 37, 166, 0, 1, NULL) == TSM_WORD_CORRECT);
+    /* The word's own beginning and nothing else is a breath inside it, or an ending the model
+     * did not write (تَنَاصَر of تَنَاصَرُونَ, 37:25): it stays open. */
+    CHECK(final_status(table, 37, 25, 37, 25, 5, 3, &complete) != TSM_WORD_WRONG && !complete);
+    CHECK(final_status(table, 37, 25, 37, 25, 5, 2, NULL) == TSM_WORD_CORRECT);
+    /* Read as written, nothing is marked. */
+    static const int own[][3] = {{91, 3, 3}, {92, 2, 3}, {75, 12, 4}, {75, 30, 4}, {37, 165, 3}, {37, 166, 3}};
+    for (size_t i = 0; i < sizeof own / sizeof own[0]; i++)
+        for (int w = 0; w < own[i][2]; w++) CHECK(final_status(table, own[i][0], own[i][1], own[i][0], own[i][1], 0, w, NULL) == TSM_WORD_CORRECT);
+}
+
 /* The grade of word `w` when ayah `said` is read where `expected` is. */
 static tsm_grade grade_read_as(const tsm_table *table, int es, int ea, int ss, int sa, int w) {
     tsm_span expected, said;
@@ -355,11 +394,66 @@ static void test_lane_partial_keeps(const tsm_table *table) {
  * A و or ف added, left out or swapped at the head of a word: the slip between ayat that
  * differ in nothing else. Each pair below is two such ayat, one read where the other is.
  */
+/* grade_read_as for a final the engine says began in quiet (TSM_HEAD_HEARD). */
+static tsm_grade grade_heard_as(const tsm_table *table, int es, int ea, int ss, int sa, int w) {
+    tsm_span expected, said;
+    CHECK(tsm_table_get(table, es, ea, &expected) && tsm_table_get(table, ss, sa, &said));
+    tsm_buf heard = {0};
+    tsm_buf_push(&heard, TSM_HEAD_HEARD);
+    tsm_buf_append(&heard, said.phonemes, said.n);
+    tsm_ayah_result *r = tsm_matcher_grade(expected.phonemes, expected.n, expected.cuts, expected.n_cuts, heard.p, heard.n, true, NULL, 0);
+    tsm_grade g = r->words[w].grade;
+    tsm_ayah_result_free(r);
+    tsm_buf_free(&heard);
+    return g;
+}
+
+/*
+ * A syllable the ayah does not have: inside a word, or after one as an ending it has not.
+ * The share test counts the letters a word has, and passed every one of these.
+ */
+static void test_added(const tsm_table *table) {
+    /* عَلَيۡهِمَا (37:119) for عَلَيۡهِ (37:78): the word it was added to, and not the one after. */
+    CHECK(grade_read_as(table, 37, 78, 37, 119, 1) == TSM_GRADE_WRONG);
+    CHECK(grade_read_as(table, 37, 78, 37, 119, 2) == TSM_GRADE_CORRECT);
+    /* وَأَبۡصِرۡهُمۡ (37:175) for وَأَبۡصِرۡ (37:179). */
+    CHECK(grade_read_as(table, 37, 179, 37, 175, 0) == TSM_GRADE_WRONG);
+    /* صَلَوَٰتِهِمۡ (23:9) for صَلَاتِهِمۡ (70:34), مَاذَا (37:85) for مَا (26:70). */
+    CHECK(grade_read_as(table, 70, 34, 23, 9, 3) == TSM_GRADE_WRONG);
+    CHECK(grade_read_as(table, 26, 70, 37, 85, 4) == TSM_GRADE_WRONG);
+    /* The head of a word said twice is the reciter starting it again, not an ending. */
+    tsm_span span;
+    CHECK(tsm_table_get(table, 37, 179, &span) && span.n_cuts == 3);
+    tsm_buf heard = {0};
+    tsm_buf_append(&heard, span.phonemes, span.cuts[0] + 4);
+    tsm_buf_append(&heard, span.phonemes + span.cuts[0], span.n - span.cuts[0]);
+    tsm_ayah_result *r = tsm_matcher_grade(span.phonemes, span.n, span.cuts, span.n_cuts, heard.p, heard.n, true, NULL, 0);
+    for (int w = 0; w < r->n_words; w++) CHECK(r->words[w].grade == TSM_GRADE_CORRECT);
+    tsm_ayah_result_free(r);
+    /* A partial marks none of it: the text is still arriving. */
+    tsm_span said;
+    CHECK(tsm_table_get(table, 37, 119, &said) && tsm_table_get(table, 37, 78, &span));
+    r = tsm_matcher_grade(span.phonemes, span.n, span.cuts, span.n_cuts, said.phonemes, said.n, false, NULL, 0);
+    CHECK(r->words[1].grade != TSM_GRADE_WRONG);
+    tsm_ayah_result_free(r);
+    tsm_buf_free(&heard);
+    /* Read as written, nothing is marked. */
+    static const int own[][3] = {{37, 78, 4}, {37, 119, 4}, {37, 179, 3}, {37, 175, 3}, {70, 34, 5}, {23, 9, 5}, {26, 70, 6}, {37, 85, 6}};
+    for (size_t i = 0; i < sizeof own / sizeof own[0]; i++)
+        for (int w = 0; w < own[i][2]; w++) CHECK(grade_read_as(table, own[i][0], own[i][1], own[i][0], own[i][1], w) == TSM_GRADE_CORRECT);
+}
+
 static void test_conjunction(const tsm_table *table) {
     /* Added at the start of the take: فَإِنَّكَ (30:52) for إِنَّكَ (27:80). */
     CHECK(grade_read_as(table, 27, 80, 30, 52, 0) == TSM_GRADE_WRONG);
     /* Left out there, a take that starts late loses it the same way: not marked. */
     CHECK(grade_read_as(table, 30, 52, 27, 80, 0) != TSM_GRADE_WRONG);
+    /* Where the engine says the take began in quiet it was not lost: it was not said. فَوَيۡلٞ
+     * (52:11) read وَيۡلٞ (77:15) is the same slip. Read as written, the sign marks nothing. */
+    CHECK(grade_heard_as(table, 30, 52, 27, 80, 0) == TSM_GRADE_WRONG);
+    CHECK(grade_heard_as(table, 52, 11, 77, 15, 0) == TSM_GRADE_WRONG);
+    CHECK(grade_heard_as(table, 30, 52, 30, 52, 0) == TSM_GRADE_CORRECT && grade_heard_as(table, 77, 15, 77, 15, 0) == TSM_GRADE_CORRECT);
+    CHECK(grade_heard_as(table, 27, 80, 30, 52, 0) == TSM_GRADE_WRONG);
     /* One for the other: وَأُلۡقِيَ (7:120) for فَأُلۡقِيَ (26:46), and back. */
     CHECK(grade_read_as(table, 26, 46, 7, 120, 0) == TSM_GRADE_WRONG);
     CHECK(grade_read_as(table, 7, 120, 26, 46, 0) == TSM_GRADE_WRONG);
@@ -1399,6 +1493,8 @@ int main(void) {
     test_text();
     test_lane_switches(table);
     test_lane_last_word(table);
+    test_lane_last_word_replaced(table);
+    test_added(table);
     test_lane_run_on(table);
     test_lane_partial_keeps(table);
     test_conjunction(table);

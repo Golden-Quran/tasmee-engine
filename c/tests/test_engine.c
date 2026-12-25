@@ -213,7 +213,9 @@ static void test_takes(const tsm_model *m, const float *pcm, size_t n) {
             } else errors++;
             if (ev.kind != TSM_EVENT_LEVEL) {
                 trace = fnv(trace, &ev.kind, sizeof ev.kind);
-                trace = fnv(trace, ev.text, sizeof(tsm_cp) * (size_t)ev.n);
+                /* What the model wrote: the sign that a final began in quiet is the engine's. */
+                const int sign = ev.kind == TSM_EVENT_FINAL && ev.n > 0 && ev.text[0] == TSM_HEAD_HEARD;
+                trace = fnv(trace, ev.text + sign, sizeof(tsm_cp) * (size_t)(ev.n - sign));
             }
         }
     }
@@ -290,6 +292,15 @@ static void test_damage(const char *path, const float *pcm) {
     /* The records every kernel trusts sit before the constants: header, tensors, ops, states. */
     uint32_t header[64];
     memcpy(header, file, sizeof header);
+    {   /* Two fields that agree with each other and with the output tensor, and with nothing
+         * else: more rows a chunk than frames it was given. Up to 0.6.0 this loaded, and the
+         * rows kept for tsm_engine_expect were written past their buffer. */
+        const uint32_t rows = header[12] * header[13] / 2, two = 2;
+        memcpy(file + 12 * 4, &rows, 4);
+        memcpy(file + 13 * 4, &two, 4);
+        CHECK(tsm_model_from_memory(file, size, 0, &error) == NULL);
+        memcpy(file, header, sizeof header);
+    }
     const size_t records = header[20];                     /* where the constants begin */
     uint32_t lcg = 2026;
     int loaded = 0;
@@ -359,6 +370,145 @@ static void test_in_place(const char *path, const float *pcm, size_t n) {
     free(block);
 }
 
+/* The test voice with steady noise under it and a microphone's offset, after `lead` samples
+ * of that room alone. */
+static float *noisy(const float *pcm, size_t n, float gain, float noise, float offset, size_t lead) {
+    float *out = malloc(sizeof(float) * (lead + n));
+    uint32_t lcg = 777;
+    for (size_t i = 0; i < lead + n; i++) {
+        int32_t sum = 0;                                   /* four dice: near enough a bell, in whole numbers */
+        for (int k = 0; k < 4; k++) {
+            lcg = lcg * 1664525u + 1013904223u;
+            sum += (int32_t)(lcg >> 16) - 32768;
+        }
+        out[i] = (i < lead ? 0.0f : pcm[i - lead] * gain) + (float)sum * (1.0f / 37837.0f) * noise + offset;
+    }
+    return out;
+}
+
+/* The test voice with a second and a half between its bursts: the model is up to 1.4 s
+ * behind, and a take ends only once it has decoded the quiet. `cycles` of 3.5 s. */
+enum { SPACED = 56000 };
+static float *spaced(const float *pcm, int cycles) {
+    float *out = malloc(sizeof(float) * SPACED * (size_t)cycles);
+    for (int c = 0; c < cycles; c++) {
+        memcpy(out + (size_t)c * SPACED, pcm, sizeof(float) * 48000);
+        memcpy(out + (size_t)c * SPACED + 48000, pcm + 32000, sizeof(float) * 8000);
+    }
+    return out;
+}
+
+typedef struct { int partials, finals, errors, speech, levels, heads, first_head; } heard_t;
+
+static heard_t hear(const tsm_model *m, const float *pcm, size_t n) {
+    tsm_engine *e = tsm_engine_new(m);
+    heard_t h = {0};
+    tsm_event ev;
+    for (size_t at = 0; at < n; at += 1600) {
+        tsm_engine_feed(e, pcm + at, n - at < 1600 ? n - at : 1600);
+        while (tsm_engine_poll(e, &ev)) {
+            if (ev.kind == TSM_EVENT_PARTIAL) h.partials++;
+            else if (ev.kind == TSM_EVENT_FINAL) {
+                const int head = ev.n > 0 && ev.text[0] == TSM_HEAD_HEARD;
+                for (int i = 1; i < ev.n; i++) CHECK(ev.text[i] != TSM_HEAD_HEARD);     /* at the head only */
+                CHECK(ev.n > head);                                                      /* never the sign alone */
+                if (!h.finals) h.first_head = head;
+                h.heads += head;
+                h.finals++;
+            } else if (ev.kind == TSM_EVENT_ERROR) h.errors++;
+            else {
+                h.levels++;
+                h.speech += ev.speech;
+                CHECK(ev.level >= 0.0f && ev.level <= 1.0f);
+            }
+        }
+    }
+    tsm_engine_free(e);
+    return h;
+}
+
+/*
+ * A loud room. Up to 0.6.0 the take rules asked two things of the loudness alone: a voice is
+ * three times the quietest chunk of 30 s, and the voice has gone at a quarter of the loudest.
+ * A room louder than a quarter of the voice then never let a take end, and one louder than a
+ * third of it was no voice at all: the empty take was dropped every three seconds, inside the
+ * word, and nothing was heard. A microphone's offset did the same to a quiet reader.
+ */
+static void test_loud_room(const tsm_model *m, const float *pcm) {
+    enum { CYCLES = 6 };
+    const size_t n = (size_t)SPACED * CYCLES;
+    float *voice = spaced(pcm, CYCLES);
+
+    /* The voice is at 0.13: a room at 0.04 (10 dB under it), heard alone for three seconds
+     * first (two for the model to have decoded them, one to believe: tsm_gate.h). */
+    float *in = noisy(voice, n, 1.0f, 0.04f, 0.0f, 48000);
+    heard_t h = hear(m, in, 48000 + n);
+    printf("loud room: %d partials, %d finals, %d of %d level posts with speech\n", h.partials, h.finals, h.speech, h.levels);
+    CHECK(h.errors == 0 && h.finals >= 3);                 /* the takes end in the pauses (0.6.0: none did) */
+    free(in);
+
+    /* A room as loud as half the voice (5 dB under it), four seconds of it first. */
+    in = noisy(voice, n, 1.0f, 0.07f, 0.0f, 64000);
+    h = hear(m, in, 64000 + n);
+    printf("louder room: %d partials, %d finals\n", h.partials, h.finals);
+    CHECK(h.errors == 0 && h.partials > 0 && h.finals >= 3);   /* 0.6.0: not one partial */
+    free(in);
+
+    /* A quiet reader (a fifth of the voice) into a microphone with an offset twice as large. */
+    in = noisy(voice, n, 0.2f, 0.0f, 0.05f, 0);
+    h = hear(m, in, n);
+    printf("offset: %d partials, %d finals, %d of %d level posts with speech\n", h.partials, h.finals, h.speech, h.levels);
+    CHECK(h.errors == 0 && h.partials > 0 && h.speech > 0 && h.speech < h.levels);     /* 0.6.0: nothing, no speech */
+    free(in);
+    free(voice);
+}
+
+/* A sample that is no number is a zero: without that, one NaN stays in the model's state and
+ * in the level for the rest of the take. */
+/*
+ * TSM_HEAD_HEARD: a final says whether its take began in quiet. The model writes nothing for
+ * the first sound of a stream that begins on the voice, and the grader holds a first word
+ * that lacks its وَ or فَ against the reciter only where the engine says it would have been heard.
+ */
+static void test_head(const tsm_model *m, const float *pcm) {
+    enum { CYCLES = 3 };
+    const size_t n = (size_t)SPACED * CYCLES;
+    float *voice = spaced(pcm, CYCLES);
+
+    /* The stream begins on the voice: the first final has no sign. The takes after it begin
+     * in the pauses, and have. */
+    heard_t h = hear(m, voice, n);
+    printf("head, on the voice: %d finals, %d began in quiet, the first %d\n", h.finals, h.heads, h.first_head);
+    CHECK(h.errors == 0 && h.finals >= 2 && !h.first_head && h.heads == h.finals - 1);
+
+    /* A second of the room first: every final has it. */
+    float *in = noisy(voice, n, 1.0f, 0.001f, 0.0f, 16000);
+    h = hear(m, in, 16000 + n);
+    printf("head, after quiet: %d finals, %d began in quiet\n", h.finals, h.heads);
+    CHECK(h.errors == 0 && h.finals >= 2 && h.heads == h.finals);
+    free(in);
+
+    /* A tenth of a second is not quiet enough to start from. */
+    in = noisy(voice, n, 1.0f, 0.001f, 0.0f, 1600);
+    h = hear(m, in, 1600 + n);
+    CHECK(h.errors == 0 && h.finals >= 2 && !h.first_head);
+    free(in);
+    free(voice);
+}
+
+static void test_not_a_number(const tsm_model *m, const float *pcm, size_t n) {
+    float *in = malloc(sizeof(float) * n);
+    memcpy(in, pcm, sizeof(float) * n);
+    const heard_t clean = hear(m, in, n);
+    const uint32_t nan_bits = 0x7fc00000u, inf_bits = 0xff800000u;
+    memcpy(&in[16000 + 37], &nan_bits, sizeof(float));     /* inside the first second of quiet... */
+    memcpy(&in[16000 + 38], &inf_bits, sizeof(float));
+    for (size_t i = 0; i < 4; i++) in[16000 + 33 + i] = 0.0f;
+    const heard_t h = hear(m, in, n);
+    CHECK(h.errors == 0 && h.partials == clean.partials && h.finals == clean.finals);
+    free(in);
+}
+
 /* A read that returned nothing is not a chunk of silence: the gate and the reports do not move. */
 static void test_empty_feed(const tsm_model *m) {
     tsm_engine *e = tsm_engine_new(m);
@@ -422,6 +572,9 @@ int main(void) {
     test_damage(MODEL_PATH, pcm);
     test_in_place(MODEL_PATH, pcm, n);
     test_empty_feed(m);
+    test_loud_room(m, pcm);
+    test_head(m, pcm);
+    test_not_a_number(m, pcm, n);
     free(pcm);
     tsm_model_free(m);
     printf("%d checks, %d failures\n", checks, failures);

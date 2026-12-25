@@ -150,15 +150,20 @@ static int push(tsm_recognizer *r, int token, int frame, float log_prob) {
 /* One chunk's rows after the ones kept; the oldest go once twice TSM_KEPT_FRAMES are held. */
 static int keep_rows(tsm_recognizer *r, const float *log_probs, int frames, int vocab) {
     if (!r->keep) return 1;
+    if (frames <= 0 || frames > TSM_KEPT_FRAMES) return 0;     /* the loader lets no such model in */
     if (r->lp_frames + frames > r->lp_cap) {
-        if (r->lp_frames + frames > 2 * TSM_KEPT_FRAMES) {
+        /* Only what is held beyond TSM_KEPT_FRAMES can go. */
+        if (r->lp_frames > TSM_KEPT_FRAMES && r->lp_frames + frames > 2 * TSM_KEPT_FRAMES) {
             const int drop = r->lp_frames - TSM_KEPT_FRAMES;
             memmove(r->lp, r->lp + (size_t)drop * (size_t)vocab, sizeof(float) * (size_t)TSM_KEPT_FRAMES * (size_t)vocab);
             r->lp_frames -= drop;
             r->lp_first += drop;
         }
         if (r->lp_frames + frames > r->lp_cap) {
-            const int cap = r->lp_cap ? r->lp_cap * 2 : 256;
+            /* Until the chunk fits: one doubling is not enough for a chunk of more rows than
+             * are held. At most 2 * TSM_KEPT_FRAMES are, so this ends at 4 * TSM_KEPT_FRAMES. */
+            int cap = r->lp_cap ? r->lp_cap : 256;
+            while (cap < r->lp_frames + frames) cap *= 2;
             float *p = (float *)realloc(r->lp, sizeof(float) * (size_t)cap * (size_t)vocab);
             if (!p) return 0;
             r->lp = p;

@@ -16,7 +16,7 @@
 static bool is_vowel(tsm_cp c) { return c == FATHA || c == DAMMA || c == KASRA; }
 /* Tajweed-only marks: qalqalah, the two small positional signs, UNSURE, no ghunnah and no qalqalah. */
 static bool is_dropped(tsm_cp c) {
-    return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640 || c == TSM_NO_GHUNNAH || c == TSM_NO_QALQALAH;
+    return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640 || c == TSM_NO_GHUNNAH || c == TSM_NO_QALQALAH || c == TSM_HEAD_HEARD;
 }
 static bool is_qalqalah(tsm_cp c) { return c == 0x0642 || c == 0x0637 || c == 0x0628 || c == 0x062C || c == 0x062F; }
 /* The long-vowel letters of the phoneme script: a madd, never a consonant. */
@@ -329,7 +329,7 @@ static bool exact(const tsm_skel *e, const tsm_skel *h, const int *land, int k) 
  * consonant and a run into one position.
  */
 static bool conjunction_slip(const tsm_cp *expected, int n_expected, const tsm_cp *heard, int n_heard,
-                             const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi, int prev) {
+                             const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi, int prev, bool from_start) {
     const int at = land[lo];
     if (at >= 0 && at < h->n && e->s[lo] == h->s[at]) {
         /* Added: the word is whole, and one و or ف stands before it. */
@@ -351,17 +351,17 @@ static bool conjunction_slip(const tsm_cp *expected, int n_expected, const tsm_c
         return prev >= 0 || is_conjunction(other);
     }
     /* Left out: the rest of the word follows the word before. */
-    return next - prev - 1 == 0 && next > 0;
+    return next - prev - 1 == 0 && (next > 0 || from_start);
 }
 
 tsm_grade tsm_align_compare(const tsm_cp *expected, int n_expected, const tsm_cp *heard, int n_heard,
                             const tsm_skel *e, const tsm_skel *h, const int *land, int lo, int hi, int prev,
-                            bool at_stop, tsm_reason *why) {
+                            bool at_stop, bool from_start, tsm_reason *why) {
     int matched = 0, total = 0, madd_dropped = 0;
     bool harakat = false, madd = false, cut_short = false, no_ghunnah = false, no_qalqalah = false;
     *why = TSM_REASON_NONE;
 
-    if (conjunction_slip(expected, n_expected, heard, n_heard, e, h, land, lo, hi, prev)) return TSM_GRADE_WRONG;
+    if (conjunction_slip(expected, n_expected, heard, n_heard, e, h, land, lo, hi, prev, from_start)) return TSM_GRADE_WRONG;
 
     /* Position by position, pairing each expected consonant with the heard consonant the
      * alignment matched it to. Comparing the two word SLICES looks simpler and is wrong: a

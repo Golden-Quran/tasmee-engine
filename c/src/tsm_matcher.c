@@ -48,7 +48,7 @@ static int imin(int a, int b) { return a < b ? a : b; }
 static int imax(int a, int b) { return a > b ? a : b; }
 
 static bool is_vowel(tsm_cp c) { return c == FATHA || c == DAMMA || c == KASRA; }
-static bool is_dropped(tsm_cp c) { return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640 || c == TSM_NO_GHUNNAH || c == TSM_NO_QALQALAH; }
+static bool is_dropped(tsm_cp c) { return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640 || c == TSM_NO_GHUNNAH || c == TSM_NO_QALQALAH || c == TSM_HEAD_HEARD; }
 
 /*
  * Symbols that mean the same consonant on the two sides of the alignment. Long vowels are
@@ -369,6 +369,36 @@ static landing_t landing(const tsm_skel *e, const tsm_skel *h, const int *land) 
 
 /* ---- grade -------------------------------------------------------------------------------- */
 
+/* s, of n consonants, is somewhere in text as it stands. */
+static bool within(const tsm_cp *s, int n, const tsm_cp *text, int m) {
+    for (int at = 0; at + n <= m; at++) {
+        int k = 0;
+        while (k < n && s[k] == text[at + k]) k++;
+        if (k == n) return true;
+    }
+    return false;
+}
+
+static bool passed(tsm_grade g) { return g == TSM_GRADE_CORRECT || g == TSM_GRADE_MADD; }
+
+/*
+ * Heard consonants from skeleton position `from` to `to` that no expected consonant landed
+ * on and that were said with a vowel: syllables the ayah does not have there. Not a long
+ * vowel (a short one the model wrote long), nor a letter the model was not sure of.
+ */
+static int added(const tsm_cp *heard, int n_heard, const tsm_skel *h, const bool *taken, int from, int to) {
+    int n = 0;
+    for (int j = from; j <= to && j < h->n; j++) {
+        const tsm_cp c = heard[h->idx[j]];
+        if (taken[j] || c == 0x0627 || c == 0x06E6 || c == 0x06E5) continue;
+        int i = h->idx[j] + 1;
+        if (i < n_heard && heard[i] == 0x0640) continue;
+        while (i < n_heard && (heard[i] == c || (is_dropped(heard[i]) && heard[i] != 0x0640))) i++;
+        if (i < n_heard && (is_vowel(heard[i]) || heard[i] == 0x0627 || heard[i] == 0x06E6 || heard[i] == 0x06E5)) n++;
+    }
+    return n;
+}
+
 /*
  * Grade heard against one ayah.
  *
@@ -387,6 +417,8 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
                                    const tsm_cp *heard_in, int n_heard_in, bool complete,
                                    const tsm_cp *before, int n_before) {
     tsm_ayah_result *r = tsm_xalloc(sizeof *r);
+    /* The engine's word that the take's first sound is the first one written (TSM_HEAD_HEARD). */
+    const bool head_heard = n_heard_in > 0 && heard_in[0] == TSM_HEAD_HEARD;
     memset(r, 0, sizeof *r);
     if (n_expected < 0) n_expected = 0;
     r->expected = tsm_cp_dup(expected, n_expected);
@@ -465,6 +497,12 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
         }
     }
 
+    /* The heard consonants an expected one landed on. */
+    bool *taken = tsm_xalloc(((size_t)h.n + 1) * sizeof(bool));
+    for (int j = 0; j <= h.n; j++) taken[j] = false;
+    for (int k = 0; k < e.n; k++)
+        if (land[k] >= 0 && land[k] < h.n) taken[land[k]] = true;
+
     r->words = tsm_xalloc((size_t)n_cuts * sizeof(tsm_word_result));
     r->n_words = n_cuts;
     int cursor = n_cuts;
@@ -499,9 +537,11 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
         tsm_heard_slice(&h, n_heard, prev_last, slot_end, &word->heard_from, &word->heard_to);
         /* The first word looks at the whole of what was heard before it. */
         const int prev = w == 0 ? -1 : prev_last;
+        const int slot_first = prev_last + 1;
         if (last_land[w] >= 0) prev_last = last_land[w];
 
         tsm_grade grade;
+        bool replaced = false;
         if (lo < 0) {
             grade = TSM_GRADE_CORRECT;                 /* no skeleton (marks only) */
         } else if (lo > last_matched) {
@@ -515,15 +555,54 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
         } else {
             /* The ayah's last word, with nothing heard after it in a complete segment: a stop. */
             const bool at_stop = complete && r->remainder_length == 0 && w == n_cuts - 1;
-            grade = tsm_align_compare(expected, n_expected, heard, n_heard, &e, &h, land, lo, hi, prev, at_stop, &word->reason);
+            grade = tsm_align_compare(expected, n_expected, heard, n_heard, &e, &h, land, lo, hi, prev, at_stop,
+                                      w == 0 && complete && al.start == 0 && r->repeated == 0 && head_heard, &word->reason);
+            /* A syllable that is in none of the ayah's words. Inside this word, the word is
+             * another (صَلَوَاتِهِمۡ for صَلَاتِهِمۡ, مَاذَا for مَا). Between the word before, heard
+             * to its last letter, and this one, heard from its first, with a second sound
+             * beside it, it is an ending the word before does not have (عَلَيۡهِمَا for عَلَيۡهِ,
+             * وَأَبۡصِرۡهُمۡ for وَأَبۡصِرۡ): the share test counts only the letters a word has, and
+             * passed both. A lone letter with no vowel is a sound the model made up; one
+             * before the word is a وَ or فَ (conjunction_slip), or a breath; and letters the
+             * two words have are the reciter saying part of them again. Finals only. */
+            if (complete && passed(grade) && first_land[w] >= 0) {
+                if (added(heard, n_heard, &h, taken, first_land[w], last_land[w]) > 0) {
+                    grade = TSM_GRADE_WRONG;
+                } else if (w > 0 && passed(r->words[w - 1].grade) && r->words[w - 1].end_heard && first_land[w] - slot_first >= 2 &&
+                           e.s[lo] == h.s[first_land[w]] && added(heard, n_heard, &h, taken, slot_first, first_land[w] - 1) > 0 &&
+                           !within(h.s + slot_first, first_land[w] - slot_first, e.s + los[w - 1], hi - los[w - 1] + 1)) {
+                    tsm_word_result *before_it = &r->words[w - 1];
+                    before_it->grade = TSM_GRADE_WRONG;
+                    before_it->reason = TSM_REASON_NONE;
+                    before_it->heard_to = word->heard_from = h.idx[first_land[w]];
+                }
+            }
             /* The segment ends inside this word: a pause for breath, or the one consonant
              * two words share. Not a wrong word: it stays open, and the lane carries what
              * was heard of it into the next segment. */
-            if (grade == TSM_GRADE_WRONG && r->remainder_length == 0 && hi > last_matched) grade = TSM_GRADE_PENDING;
+            if (grade == TSM_GRADE_WRONG && r->remainder_length == 0 && hi > last_matched) {
+                grade = TSM_GRADE_PENDING;
+                /* A word the reciter is inside has its first consonants and nothing else. A
+                 * consonant in the slot that none of the word's landed on, or one of the
+                 * word's that landed on another letter, or one left out before the last
+                 * that landed, is not that: it is the sound of another word. */
+                int landed = 0;
+                bool whole = true, gap = false;
+                for (int k = lo; k <= hi; k++) {
+                    if (land[k] < 0) {
+                        gap = true;
+                    } else {
+                        landed++;
+                        if (gap || land[k] >= h.n || e.s[k] != h.s[land[k]]) whole = false;
+                    }
+                }
+                replaced = complete && (!whole || last_land[w] - slot_first + 1 > landed);
+            }
         }
         if (grade == TSM_GRADE_PENDING && cursor == n_cuts) cursor = w;
         if (grade != TSM_GRADE_HARAKAT) word->reason = TSM_REASON_NONE;
         word->grade = grade;
+        word->replaced = replaced;
         word->end_heard = hi >= 0 && land[hi] >= 0 && land[hi] < h.n && e.s[hi] == h.s[land[hi]];
         from = to;
     }
@@ -534,6 +613,7 @@ tsm_ayah_result *tsm_matcher_grade(const tsm_cp *expected, int n_expected, const
     r->span_length = span_length;
     r->prefix_length = al.start;
 
+    free(taken);
     free(ranges);
     free(al.land);
     tsm_skel_free(&h);

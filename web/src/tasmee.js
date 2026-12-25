@@ -458,7 +458,8 @@ export class Tasmee {
     const r = this.recognizer();
     try {
       const events = [...r.feed(new Float32Array(RATE * LEAD_SECONDS)), ...r.feed(audio), ...r.end()];
-      return events.filter((e) => e.kind === "final").map((e) => e.text);
+      // A final that began in quiet starts with the engine's sign of it (TSM_HEAD_HEARD): word to the grader, not text.
+      return events.filter((e) => e.kind === "final").map((e) => e.text.replace(/^\u06DF/, ""));
     } finally {
       r.free();
     }

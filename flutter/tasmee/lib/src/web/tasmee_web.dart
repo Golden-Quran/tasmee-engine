@@ -226,7 +226,8 @@ final class _WebTasmee implements Tasmee {
         ...recognizer.feed(audio),
         ...recognizer.end(),
       ];
-      return [for (final e in events.whereType<FinalEvent>()) e.text];
+      // A final that began in quiet starts with the engine's sign of it (TSM_HEAD_HEARD): word to the grader, not text.
+      return [for (final e in events.whereType<FinalEvent>()) e.text.startsWith('\u06DF') ? e.text.substring(1) : e.text];
     } finally {
       recognizer.dispose();
     }

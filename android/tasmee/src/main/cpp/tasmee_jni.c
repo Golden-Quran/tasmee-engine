@@ -256,6 +256,20 @@ JNI(jint, laneJudge)(JNIEnv *env, jclass cls, jobject spans, jobjectArray carry,
     const jsize n_meta = (*env)->GetArrayLength(env, meta);
     jint *m = (*env)->GetIntArrayElements(env, meta, NULL);
     if (!m) return 0;
+    /* meta is [ayat, then per ayah: number, complete, words, a flag per word]: every ayah it
+     * counts has to be there whole, since the verdicts are written back at the same places. */
+    {
+        bool whole = n_meta >= 1 && m[0] >= 0;
+        jsize at = 1;
+        for (int a = 0; whole && a < m[0]; a++) {
+            whole = at + 3 <= n_meta && m[at + 2] >= 0 && m[at + 2] <= n_meta - (at + 3);
+            if (whole) at += 3 + m[at + 2];
+        }
+        if (!whole) {
+            (*env)->ReleaseIntArrayElements(env, meta, m, JNI_ABORT);
+            return 0;
+        }
+    }
 
     /* A word's spoken length of -1 marks "not written by the lane": the lane never reads
      * spoken text, it only sets it. */
@@ -335,9 +349,22 @@ JNI(jint, laneJudge)(JNIEnv *env, jclass cls, jobject spans, jobjectArray carry,
 JNI(jlong, locatorNew)(JNIEnv *env, jclass cls, jintArray keys, jobjectArray phonemes, jintArray counts, jintArray cuts) {
     (void)cls;
     const int n = (*env)->GetArrayLength(env, counts);
+    const jsize n_cuts = (*env)->GetArrayLength(env, cuts);
     jint *k = (*env)->GetIntArrayElements(env, keys, NULL);
     jint *cn = (*env)->GetIntArrayElements(env, counts, NULL);
     jint *c = (*env)->GetIntArrayElements(env, cuts, NULL);
+    /* Two keys and a text a row, and every row's cuts inside the array of them. */
+    bool whole = k && cn && c && (*env)->GetArrayLength(env, keys) >= 2 * (jsize)n && (*env)->GetArrayLength(env, phonemes) >= n;
+    for (jsize i = 0, at = 0; whole && i < n; i++) {
+        whole = cn[i] >= 0 && cn[i] <= n_cuts - at;
+        if (whole) at += cn[i];
+    }
+    if (!whole) {
+        if (k) (*env)->ReleaseIntArrayElements(env, keys, k, JNI_ABORT);
+        if (cn) (*env)->ReleaseIntArrayElements(env, counts, cn, JNI_ABORT);
+        if (c) (*env)->ReleaseIntArrayElements(env, cuts, c, JNI_ABORT);
+        return 0;
+    }
     tsm_locator_row *rows = tsm_xalloc(sizeof(tsm_locator_row) * (size_t)(n ? n : 1));
     tsm_buf *text = tsm_xalloc(sizeof(tsm_buf) * (size_t)(n ? n : 1));
     for (int i = 0, at = 0; i < n; i++) {

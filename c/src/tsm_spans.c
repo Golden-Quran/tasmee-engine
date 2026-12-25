@@ -243,6 +243,10 @@ tsm_table *tsm_table_parse(const char *json, size_t bytes) {
             }
             /* Kotlin's getString("p") / getJSONArray("cuts") throw on a row without them. */
             if (!has_p || !has_cuts) r.bad = true;
+            /* A cut is an offset into p, each no smaller than the one before: every reader of
+             * the table (tsm_checker_new, the lane, the locator) slices p by them. */
+            for (int i = 0; i < w.n_cuts && !r.bad; i++)
+                if (w.cuts[i] < (i ? w.cuts[i - 1] : 0) || w.cuts[i] > p.n) r.bad = true;
             if (r.bad || !usable) {
                 tsm_buf_free(&p);
                 free(w.cuts);

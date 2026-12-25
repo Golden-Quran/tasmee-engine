@@ -239,7 +239,7 @@ int tsm_expect_read(tsm_expect *x, const float *lp, int lp_first, int lp_frames,
         if (hl == 0 || el == 0) continue;
         const float *rows = lp + (size_t)(a - lp_first) * (size_t)x->vocab;
         const float as_heard = path_score(rows, x->vocab, heard, hl, frames, before, after, NULL, NULL);
-        if (as_heard <= NEG) continue;
+        if (!(as_heard > NEG)) continue;                   /* no path, or rows that are no numbers */
         const size_t bytes = (size_t)frames * (size_t)(2 * el + 1);
         if (bytes > x->back_cap) {
             x->back = tsm_xrealloc(x->back, bytes);
@@ -247,7 +247,7 @@ int tsm_expect_read(tsm_expect *x, const float *lp, int lp_first, int lp_frames,
         }
         int first[MAX_SEG + 2];
         const float as_wanted = path_score(rows, x->vocab, wanted, el, frames, before, after, x->back, first);
-        if (as_wanted <= NEG || as_wanted - as_heard <= -TSM_EXPECT_MARGIN) continue;
+        if (!(as_wanted > NEG) || !(as_wanted - as_heard > -TSM_EXPECT_MARGIN)) continue;
         /* The expected tokens are what this stretch says. */
         for (int q = at; q < j0; q++) put(x, h[q], times[lo + q], nasal[lo + q]);
         const float frame_seconds = (float)(10 / 1000. * 4);        /* as the recognizer writes its times */

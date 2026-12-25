@@ -299,6 +299,31 @@ static void test_audio(const tsm_model *model, const tsm_table *table) {
     free(pcm);
 }
 
+/* A table whose cuts do not lie in its rows is no table: up to 0.6.0 it was parsed, and the
+ * checker read a word's letters from past the end of the row (or from before it). */
+static void test_bad_cuts(const tsm_table *table) {
+    static const char *const bad[] = {
+        "{\"1:1\":{\"p\":\"\\u0628\\u064e\",\"cuts\":[100000]}}",    /* past the row */
+        "{\"1:1\":{\"p\":\"\\u0628\\u064e\",\"cuts\":[-5,2]}}",      /* before it */
+        "{\"1:1\":{\"p\":\"\\u0628\\u064e\",\"cuts\":[2,1]}}",       /* backwards */
+        "{\"1:1\":{\"cuts\":[3],\"p\":\"\\u0628\\u064e\"}}",          /* the cuts before the text they cut */
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) CHECK(tsm_table_parse(bad[i], strlen(bad[i])) == NULL);
+    static const char good[] = "{\"1:1\":{\"cuts\":[1,2],\"p\":\"\\u0628\\u064e\"}}";
+    tsm_table *t = tsm_table_parse(good, strlen(good));
+    CHECK(t != NULL);
+    tsm_checker *c = t ? tsm_checker_new(NULL, t, 1, 1, 1) : NULL;
+    int n = 0;
+    CHECK(c && tsm_checker_expected(c, 0, 1, &n) && n == 1);
+    tsm_checker_free(c);
+    tsm_table_free(t);
+    /* An ayah number no sura has, at the end of what an int holds. */
+    CHECK(tsm_checker_new(NULL, table, 1, INT_MAX, 0) == NULL);
+    tsm_checker *low = tsm_checker_new(NULL, table, 1, -7, 3);
+    CHECK(low && tsm_checker_session(low)->n == 3);
+    tsm_checker_free(low);
+}
+
 int main(void) {
     size_t bytes = 0;
     char *json = read_file(SPANS_PATH, &bytes);
@@ -310,6 +335,7 @@ int main(void) {
     tsm_model *model = tsm_model_load(MODEL_PATH, &error);
     if (!model) { fprintf(stderr, "%s: %s\n", MODEL_PATH, error); return 1; }
     test_text(table);
+    test_bad_cuts(table);
     test_audio(model, table);
     tsm_model_free(model);
     tsm_table_free(table);

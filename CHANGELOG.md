@@ -2,6 +2,56 @@
 
 ## Unreleased
 
+- The grader points to more mistakes: 94.3% of the benchmark's 1,670 (87.4% in 0.6.0), with
+  fewer correct recitations marked (20 of 1,075 for 21; with `tsm_score --expect` 18 for 19).
+  Three rules, each measured on its own (`c/NOTES.md`):
+  - A wrong last word of a session that shares its first letters with the right one is marked
+    (تَجَلَّىٰ for جَلَّىٰهَا, ٱلۡمَسَاقُ for ٱلۡمُسۡتَقَرُّ). It was left open, as a word the final ended inside
+    is, and stayed open for good. A word of which only its own beginning was heard still waits.
+    And a short ayah read right up to another last word is no longer dropped whole (three words,
+    one wrong: nothing was marked, the two read right neither).
+  - A syllable the ayah does not have marks the word it was said in (صَلَوَٰتِهِمۡ for صَلَاتِهِمۡ,
+    مَاذَا for مَا) or added to (عَلَيۡهِمَا for عَلَيۡهِ, وَأَبۡصِرۡهُمۡ for وَأَبۡصِرۡ). The grader counted only
+    the letters a word has, and passed these. Finals only; letters of the two words said again
+    are the reciter starting over, and a lone letter with no vowel is the model's.
+  - A وَ or فَ left out of the first word of a take is marked when the take began in quiet. It
+    was always forgiven there, since a take that begins on the voice loses its first sound; now
+    the engine says which takes those are. New: `TSM_HEAD_HEARD` (U+06DF), the first code point
+    of a final whose stream began with 0.2 s as far under the take's loudest as a pause is. No
+    letter and no vowel to the grader, and `tsm_text_readable` drops it. **A final's text may
+    now begin with it**: `transcribe` (Python, JS, Dart) takes it off; code that compares an
+    engine final with the span table itself must too. Text with no sign is graded as before.
+  - `tsm_word_result` has a new last field, `replaced`. 173 lines of the grader vectors changed
+    (the same inputs): words with a syllable added by the generator, which now mark.
+- The voice gate knows the room (`c/src/tsm_gate.c`). It asked two things of the loudness
+  alone: a voice is three times the quietest chunk of 30 s, and the voice has gone at a
+  quarter of the loudest. In a room louder than a quarter of the voice no take ended by
+  itself, and in one louder than a third of it the empty take was dropped every three seconds,
+  inside the first word: nothing was heard at all. Now the chunks the model heard nothing in
+  are the room's, and "the voice has gone" is asked of the voice's power over it. The room
+  has to be heard alone for about three seconds first (before the reciter starts, or in a
+  pause after a take has ended); until then, and in a quiet room, the verdicts are as they were.
+  On the benchmark's studio recordings it changes nothing (`tsm_score` is the same to the
+  word); what it does in a loud room is measured on the test voice only (`c/NOTES.md`).
+- A microphone's offset and rumble under the voice are taken out before the level is measured
+  (a high-pass near 76 Hz): an offset larger than a quiet reader's voice made the gate deaf to it.
+  A source stuck at a constant value is now a silent microphone (`mic-silent`).
+- Digital silence (a microphone waking up, the second of zeros fed before a recording) is no
+  longer the room's floor: for the 30 s it stayed in the window, a room louder than -44 dBFS
+  was a voice throughout and no take ended.
+- An empty take dropped while something stirred hands its last 1.5 s to the next one: what
+  the model had not decoded yet is not lost.
+- A sample that is not a number (NaN, an infinity) is heard as 0. One stayed in the model's
+  state and in the level for the rest of the take.
+- Bounds. A model file whose header claims more output rows than input frames is refused: with
+  `tsm_engine_expect` on, the rows kept were written past their buffer (two header fields
+  changed together; no single damaged byte did it). A span table whose `cuts` do not lie in
+  its row, in order, is refused: `tsm_checker_new` read a word's letters from outside the row.
+  Also: `tsm_checker_new` with an ayah number near `INT_MAX`, a lane given cuts near `INT_MIN`
+  by its span callback, NaN rows in `tsm_expect_read`, an infinity in a quantized tensor, one
+  feed of 2^29 samples on a 32-bit build, and the JNI layer's `laneJudge` and `locatorNew`
+  given arrays shorter than they say (the Kotlin above them never does). Python: an ayah with
+  no words and a `text` callback wrote before its array.
 - Android: JitPack no longer builds this repository (`jitpack.yml` is gone). The library is on Maven Central,
   `org.goldenquran:tasmee-engine`; a `com.github.Golden-Quran:tasmee-engine` line moves to it.
 - Training: `INIT_FROM` loads a checkpoint in PyTorch's safe mode (`weights_only=True`), which runs no code from the file.

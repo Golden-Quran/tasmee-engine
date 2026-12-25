@@ -227,6 +227,12 @@ TSM_API void tsm_script_convert_heard(const tsm_cp *tokens, const float *times, 
  * (tsm_qalqalah.h; never with a model those weights do not belong to).
  * No letter and no vowel to the grader either. */
 #define TSM_NO_QALQALAH 0x06E0
+/* And a final whose take began in quiet starts with TSM_HEAD_HEARD: the model had the room
+ * to start from, so the first sound said is the first it wrote. One that began on the voice,
+ * or was cut from a stream that ran on, has none: of those the model may lose the first
+ * sound (a وَ or فَ before the first word goes first). To the grader no letter and no vowel:
+ * only after it is a first word that lacks its وَ or فَ held against the reciter. */
+#define TSM_HEAD_HEARD 0x06DF
 TSM_API void tsm_script_convert_held(const tsm_cp *tokens, const float *times, int n, tsm_buf *out);
 /* A letter or a hidden nasal: where an ayah-reset cut between two tokens may fall. */
 TSM_API bool tsm_script_is_consonant(const tsm_cp *token, int n);
@@ -316,6 +322,7 @@ typedef struct {
     int exp_from, exp_to;
     int heard_from, heard_to;
     bool end_heard;            /* the word's last consonant was heard */
+    bool replaced;             /* PENDING at the end of a final, and what was heard there is not the word's beginning */
 } tsm_word_result;
 
 /* Kotlin's AyahResult. Owns everything; free with tsm_ayah_result_free. */

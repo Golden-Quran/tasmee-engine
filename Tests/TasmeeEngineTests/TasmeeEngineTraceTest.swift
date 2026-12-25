@@ -50,7 +50,9 @@ final class TasmeeEngineTraceTest: XCTestCase {
                 if event.kind == TSM_EVENT_LEVEL { continue }
                 if event.kind == TSM_EVENT_PARTIAL { partials += 1 } else if event.kind == TSM_EVENT_FINAL { finals += 1 } else { errors += 1 }
                 hash(event.kind.rawValue)
-                for i in 0..<Int(event.n) { hash(event.text[i]) }
+                // What the model wrote: the sign that a final began in quiet is the engine's.
+                let sign = event.kind == TSM_EVENT_FINAL && event.n > 0 && event.text[0] == UInt32(TSM_HEAD_HEARD) ? 1 : 0
+                for i in sign..<Int(event.n) { hash(event.text[i]) }
             }
         }
         for at in stride(from: 0, to: pcm.count, by: 1600) {

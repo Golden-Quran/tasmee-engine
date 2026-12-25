@@ -242,14 +242,16 @@ static tsm_ayah_result *grade(tsm_lane *lane, int sura, const tsm_ayah *ayah, in
     } else {
         tsm_buf_append(&phonemes, span.phonemes, span.n);
     }
+    /* Cuts are the caller's (tsm_spans_fn): held to the row before anything is subtracted. */
     int start = from == 0 ? 0 : span.cuts[from - 1];
-    int exp_from = start < phonemes.n ? start : phonemes.n;
-    if (exp_from < 0) exp_from = 0;
+    start = start < 0 ? 0 : start > phonemes.n ? phonemes.n : start;
+    const int exp_from = start;
     int n_cuts = span.n_cuts - from;
     int *cuts = tsm_xalloc((size_t)n_cuts * sizeof(int));
     for (int i = 0; i < n_cuts; i++) {
         int c = span.cuts[from + i];
-        cuts[i] = (c < phonemes.n ? c : phonemes.n) - start;
+        c = c < 0 ? 0 : c > phonemes.n ? phonemes.n : c;
+        cuts[i] = c - start;
     }
     /* What a run-up repeats: the words before the cursor, in this ayah and the one before
      * it, so going back over a settled word or over the boundary still reads as recitation.
@@ -512,11 +514,49 @@ static void close_last_word(const tsm_session *session, links_t *links) {
     tsm_ayah_result *r = last->result;
     if (last->ayah_idx != session->n - 1 || r->n_words == 0 || r->cursor != r->n_words - 1) return;
     tsm_word_result *w = &r->words[r->n_words - 1];
-    if (w->grade != TSM_GRADE_PENDING || r->remainder_length < SAID_INSTEAD_MIN) return;
+    if (w->grade != TSM_GRADE_PENDING) return;
+    if (r->remainder_length == 0) {
+        /* Or the final ends inside it, on a word that shares a letter or two with it
+         * (تَجَلَّىٰ for جَلَّىٰهَا, ٱلۡمَسَاقُ for ٱلۡمُسۡتَقَرُّ): the matcher leaves such a word open,
+         * for the reciter who breathes inside a word and goes on. That reciter has said the
+         * word's beginning and nothing else; here something else was heard (replaced), a
+         * whole word's worth of it, and nothing can follow the last word of the session. */
+        if (!w->replaced || skeleton_length(r->heard + w->heard_from, w->heard_to - w->heard_from) < SAID_INSTEAD_MIN) return;
+        w->grade = TSM_GRADE_WRONG;
+        r->cursor = r->n_words;
+        return;
+    }
+    if (r->remainder_length < SAID_INSTEAD_MIN) return;
     w->grade = TSM_GRADE_WRONG;
     w->heard_from = r->remainder_start;
     w->heard_to = r->heard_len;
     r->cursor = r->n_words;
+}
+
+/*
+ * A final that reads every word of the session's last ayah but the last, and then goes on with
+ * a word's worth of something else: chain counts what it cannot place against the segment,
+ * and a short ayah (three words, one of them wrong) then has too little matched to carry
+ * it; the whole take was dropped, and the words read right stayed unmarked with the wrong one.
+ * Only a remainder no longer than one long word: more is not a word said in place of another.
+ */
+static links_t last_word_replaced(tsm_lane *lane, const tsm_session *session, int sura, int ayah_idx, int from,
+                                  const tsm_cp *heard, int n_heard) {
+    links_t links = {NULL, 0};
+    if (ayah_idx != session->n - 1) return links;
+    tsm_ayah_result *r = grade(lane, sura, &session->ayahs[ayah_idx], from, heard, n_heard, true);
+    if (!r) return links;
+    bool holds = r->n_words >= 2 && r->cursor == r->n_words - 1 && tsm_result_anchored(r) &&
+                 r->remainder_length >= SAID_INSTEAD_MIN && r->remainder_length <= CARRY_MAX;
+    for (int i = 0; holds && i < r->n_words - 1; i++) holds = said(r->words[i].grade);
+    if (!holds) {
+        tsm_ayah_result_free(r);
+        return links;
+    }
+    links.v = tsm_xalloc(sizeof(link_t));
+    links.v[0] = (link_t){ayah_idx, from, r};
+    links.n = 1;
+    return links;
 }
 
 static void set_carry(tsm_lane *lane, const tsm_cp *s, int n) {
@@ -692,6 +732,16 @@ static tsm_outcome judge_text(tsm_lane *lane, tsm_session *session, int sura, in
     if (is_final && next < session->n) {
         links = moved_on(lane, session, sura, ayah_idx, from, &heard, true, ACCEPT_STRONG_SECOND);
         if (links.n > 0) {
+            out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);
+            goto done;
+        }
+    }
+
+    /* 4c. The last ayah of the session, read up to its last word, and another word said there. */
+    if (is_final) {
+        links = last_word_replaced(lane, session, sura, ayah_idx, from, heard.p, heard.n);
+        if (links.n > 0) {
+            close_last_word(session, &links);
             out = apply(lane, session, sura, &links, is_final, tentative_tail, &rest);
             goto done;
         }

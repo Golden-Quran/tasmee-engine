@@ -49,8 +49,8 @@ Tasmee (التسميع) in the [Golden Quran](https://play.google.com/store/apps
 
 | Platform | Add it | Guide |
 |---|---|---|
-| Android | `implementation("org.goldenquran:tasmee-engine:0.6.0")` | [Android](#android) |
-| iOS / macOS | `.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.6.0")` | [iOS](#ios) |
+| Android | `implementation("org.goldenquran:tasmee-engine:0.7.0")` | [Android](#android) |
+| iOS / macOS | `.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.7.0")` | [iOS](#ios) |
 | Web (JavaScript, WebAssembly) | `cd web && node build.mjs && npm pack` | [Web](#web) |
 | Flutter / Dart (Android, iOS, macOS, Linux, Windows, web) | git dependency, `path: flutter/tasmee` | [Flutter](#flutter) |
 | Python (Linux, macOS, Windows) | `pip install tasmee` | [Python](#python) |
@@ -117,7 +117,7 @@ against its own ayah, and against every twin ayah: one with the same number of w
 exactly one differs (1:2 and 37:182, 26:105 and 26:160; 167 such pairs). To the grader the
 reciter then slipped into the similar ayah, so that one word is a known mistake in a real voice.
 
-| wasl-e31, engine after 0.6.0 (unreleased) | Result |
+| wasl-e31, engine 0.7.0 | Result |
 |---|---|
 | Sound error on correct recitation (symbols of the phoneme script) | 0.65% |
 | Correct recitations with any word marked | 1.9% (0.4% of words) |
@@ -234,7 +234,7 @@ The library is on Maven Central:
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("org.goldenquran:tasmee-engine:0.6.0")   // code, data and model
+    implementation("org.goldenquran:tasmee-engine:0.7.0")   // code, data and model
 }
 android {
     // Keep the model stored, so it is read straight out of the APK.
@@ -292,7 +292,7 @@ cp build-jni/libtasmee.* path/to/app/src/test/jniLibs/
 Swift Package Manager, iOS 15+ (and macOS 12+):
 
 ```swift
-.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.6.0")
+.package(url: "https://github.com/Golden-Quran/tasmee-engine", from: "0.7.0")
 // target: .product(name: "TasmeeEngine", package: "tasmee-engine")
 ```
 

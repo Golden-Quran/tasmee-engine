@@ -51,7 +51,7 @@
 extern "C" {
 #endif
 
-#define TSM_VERSION "0.6.0"
+#define TSM_VERSION "0.7.0"
 
 /*
  * Linkage. Nothing to define when the sources are compiled into the program or linked as a

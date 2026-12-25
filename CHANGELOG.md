@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - The grader points to more mistakes: 94.3% of the benchmark's 1,670 (87.4% in 0.6.0), with
   fewer correct recitations marked (20 of 1,075 for 21; with `tsm_score --expect` 18 for 19).

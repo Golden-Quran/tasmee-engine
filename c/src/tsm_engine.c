@@ -513,7 +513,7 @@ static void end_take(tsm_engine *e) {
 
 /* The chunk itself, or a copy with 0 where a sample is not a number: one NaN in the features
  * is a NaN in every frame the model's state then carries. */
-static const float *finite(tsm_engine *e, const float *samples, size_t n) {
+static const float *finite_samples(tsm_engine *e, const float *samples, size_t n) {
     size_t bad = 0;
     while (bad < n && isfinite(samples[bad])) bad++;
     if (bad == n) return samples;
@@ -528,7 +528,7 @@ static const float *finite(tsm_engine *e, const float *samples, size_t n) {
 void tsm_engine_feed(tsm_engine *e, const float *samples, size_t n) {
     sweep(e);
     if (!n) return;                 /* an empty read is not a chunk: nothing for the gate to count */
-    samples = finite(e, samples, n);
+    samples = finite_samples(e, samples, n);
     const tsm_gate_verdict heard = track(e, samples, n);
     if (tsm_policy_report_due(e->fed, e->last_report, RATE)) {
         e->last_report = e->fed;

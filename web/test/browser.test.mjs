@@ -21,12 +21,14 @@ const skip = chromium ? false : "Playwright is not installed";
 const RATE = 16000;
 const spans = JSON.parse(readFileSync(new URL("../../Sources/TasmeeEngine/Resources/tasmee/word_spans.json", import.meta.url), "utf8"));
 
-/** A buzz with pauses, as PCM16: not a recitation, only something for the voice gate to hear. */
+/** A buzz with pauses, as PCM16: not a recitation, only something for the voice gate to hear. The
+ * pauses hold a faint room (-61 dBFS): the model gives nothing for the buzz, so the gate takes it for
+ * the room's own noise until something quieter, but not silent, is heard. */
 function buzz(seconds) {
   const pcm = new Int16Array(seconds * RATE);
   for (let i = 0; i < pcm.length; i++) {
     const t = i % 48000;
-    pcm[i] = t < 32000 ? Math.round(6000 * Math.sign(Math.sin(2 * Math.PI * 110 * i / RATE)) * Math.min(1, (t % 4000) / 400)) : (i * 7919) % 5 - 2;
+    pcm[i] = t < 32000 ? Math.round(6000 * Math.sign(Math.sin(2 * Math.PI * 110 * i / RATE)) * Math.min(1, (t % 4000) / 400)) : ((i * 7919) % 5 - 2) * 20;
   }
   return pcm;
 }

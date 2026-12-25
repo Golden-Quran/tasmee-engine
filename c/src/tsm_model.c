@@ -287,7 +287,9 @@ static int parse(tsm_model *m, const uint8_t *file, size_t bytes, const char **e
     const tsm_tensor *in = &m->tensors[m->input], *out = &m->tensors[m->output];
     if (in->kind != TSM_KIND_ARENA || in->dtype != TSM_F32 || numel(in) != (uint64_t)m->chunk_frames * m->feature_dim) FAIL("bad input tensor");
     if (out->kind != TSM_KIND_ARENA || out->dtype != TSM_F32 || numel(out) != (uint64_t)m->out_frames * m->vocab) FAIL("bad output tensor");
-    if (!m->chunk_shift || m->chunk_shift > m->chunk_frames || !m->out_frames) FAIL("bad header");
+    /* A model gives no more rows than it was given frames: the recognizer's buffers of kept
+     * rows (tsm_recognizer.c) are sized on that. */
+    if (!m->chunk_shift || m->chunk_shift > m->chunk_frames || !m->out_frames || m->out_frames > m->chunk_frames) FAIL("bad header");
 
     find_encoder(m);
     m->tokens = (const char **)calloc(m->vocab, sizeof(char *));

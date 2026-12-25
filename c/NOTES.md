@@ -10,7 +10,8 @@ Written with 0.2.0 (2026-12-13). The public description is in the README and in
 | Model converter (ONNX to `model.tsm`) | `tools/convert_model.py`, `tools/onnx_numpy.py` |
 | Model runtime | `src/tsm_model.*`, `src/tsm_kernels.*`, `src/tsm_math.h` |
 | Features, chunking, greedy CTC | `src/tsm_fbank.*`, `src/tsm_recognizer.*` |
-| Take rules (gate, endpoint, ayah reset, events) | `src/tsm_engine.c` |
+| Take rules (endpoint, ayah reset, events) | `src/tsm_engine.c` |
+| Voice gate (level, floor, room) | `src/tsm_gate.*` |
 | Grader | `src/tsm_str.c`, `tsm_script.c`, `tsm_text.c`, `tsm_spans.c`, `tsm_align.c`, `tsm_matcher.c`, `tsm_lane.c`, `tsm_session.c`, `tsm_locator.c` |
 | Public API | `include/tasmee.h` (`src/tsm_grader.h` and the other `src/*.h` are internal) |
 | Wrappers | `android/tasmee/src/main/cpp/tasmee_jni.c` + Kotlin; `Package.swift` target `CTasmee` + Swift |
@@ -98,6 +99,96 @@ Written with 0.2.0 (2026-12-13). The public description is in the README and in
   0 of 52), and each mark can be half read from an unrelated letter of the same clip (AUC 0.70
   to 0.78), so the weights know two ayat and their readers, not the release. On a third ayah
   expect silence, not a verdict. Not done: the qalqalah inside a word (one marked word, يلد).
+
+- **The gate and the room** (`tsm_gate.*`). The gate is loudness only, and has to be: the model
+  is up to 1.4 s behind the microphone (77 frames to be ready, then a step of 64). What the
+  loudness cannot tell is how much of it is the room. Two rules hung on that: speech is three
+  times the floor (the quietest chunk of 30 s), and the voice has gone at a quarter of the
+  loudest chunk. With steady noise N under a voice V the first needs V > 2.8 N and the second
+  V > 3.9 N (12 dB); under that no take with text ever ended (quiet never came), and under
+  the first an empty take was dropped every 30 chunks whatever was being said.
+  So the model is asked afterwards: a chunk of a take that still holds no token 20 chunks
+  later (2 s: the lag, and a first token's lateness) was the room. The last 50 such chunks
+  are kept; from 10 on, their quiet tenth lifts the floor and the level their loud fifth
+  begins at is taken off, as power, before "a quarter of the loudest" is asked. The tenth and
+  the fifth so that a few chunks of a cough, of a microphone waking up, or of a voice the
+  model gave nothing for move neither. Three chunks in a row under 0.7 of the quiet tenth:
+  the room has changed, and what was known is dropped (back to the rules above), not stretched.
+  In a quiet room the room's power is nothing against the voice's and the verdicts are the
+  old ones: the take test's trace did not move.
+  Not done, and why: the room is only learned in a take with no token, so a session that
+  starts on the voice in a loud room, and never has a take end, never learns it. Learning it
+  inside a take (a gap between tokens) would take a madd held at an even level for the room,
+  which is the mistake `loud_run` was written against; telling the two apart needs more than
+  loudness (the voice's pitch, or the encoder's rows as `tsm_nasal.h` reads them, fitted on
+  marked speech and noise).
+- **The level is of the sound**: `y = x - x' + 0.97 y'`, then times 0.985 so a level
+  above the cut is what it was. An offset of 0.05 under a voice of 0.025 left the floor at the
+  offset and the voice under three times it. The peak the watchdog reads is the filter's too,
+  before the 0.985: a source stuck at a constant is silent, one sample of 0.005 is not.
+  `block_rms` (the pause search of an ayah reset) measures about the block's mean, the same thing.
+- **An idle drop keeps what the model has not seen** (`drop`): `IDLE_KEEP` 1.5 s, only when a
+  chunk was 1.5 times over the floor within the last 15 (`stir`), so a still room costs no
+  second decode. Keeping the take open instead was tried and is worse: a stream the model gave
+  nothing for stays deaf to the next burst (the test voice, no lead, 16 dB: 9 finals for 11).
+
+## Measured (the gate, test voice only)
+
+`c/tests/test_engine.c`'s voice, 2 s on and 1.5 s off for 42 s (12 bursts), white noise under
+it, fed 100 ms at a time; finals / code points in them / partials, 0.6.0 then this:
+
+| | 0.6.0 | now |
+|---|---|---|
+| no noise; noise 22 dB and 16 dB under the voice; offset 0.02 | same | same |
+| noise 10 dB under | 1 / 52 / 17 | 11 / 100 / 26 |
+| noise 5 dB under, 4 s of it first | 0 / 0 / 0 | 9 / 102 / 35 |
+| noise 2 dB under, 4 s of it first | 0 / 0 / 0 | 10 / 99 / 30 |
+| voice at 0.006, noise 4 dB under, 4 s first | 0 / 0 / 0 | 9 / 54 / 12 |
+| voice at 0.025 on an offset of 0.05 | 0 / 0 / 0 | 5 / 32 / 4 |
+| 10 chunks of zeros, then noise 16 dB under | 4 / 52 / 13 | 10 / 60 / 12 |
+| noise 5 dB under, 1 s of it first | 1 / 49 / 19 | 1 / 49 / 19 |
+
+The last row is the limit above. The test voice is a buzz the model half hears (it gives
+nothing for some bursts, and a take that starts 100 ms elsewhere gets other tokens), so these
+rows say when takes end and whether anything is heard, not how well. On the benchmark's 1,075
+recordings (studio and mosque, no loud room among them) `tsm_score` gives the same output with
+the old gate and this one, with and without `--expect`. **Not measured: a recording made in a
+loud room**, `tsm_tajweed`, `tools/session_sweep.sh`.
+
+## Measured (the grader, `tsm_score`, 1,075 recordings)
+
+Pointed to / caught, of 1,670 known mistakes; correct recitations with a word marked, of 1,075.
+Each row adds one rule to the row above.
+
+| | pointed to | caught | marked |
+|---|---|---|---|
+| 0.6.0 | 87.4% (1460) | 88.6% | 21 |
+| a last word of the session replaced by one that begins like it | 90.0% (1503) | 91.1% | 21 |
+| a وَ or فَ left out of the first word, the take begun in quiet | 91.9% (1534) | 92.9% | 20 |
+| a syllable added inside a word, or to the end of one | 94.3% (1574) | 95.3% | 20 |
+| the same, `--expect` (0.6.0: 87.4%, 19 marked) | 94.3% | 95.3% | 18 |
+
+By the place of the mistake, first / middle / last word: 75.0 / 88.4 / 91.7% before, 85.6 / 96.5 /
+96.4% now. What was tried and is not in:
+
+- Marking every open last word of a final at the session's end: 90.2%, and two correct
+  recitations marked, both a word whose ending the model did not write (تَنَاصَر of تَنَاصَرُونَ).
+  So the word must hold something that is not its own beginning (`replaced`).
+- The وَ or فَ rule with no sign: 93.5%, and two correct recitations marked, both files that
+  open on the voice. Telling those by the time of the first token does not work: the model
+  writes the second syllable where it was said and the first not at all. The audio does
+  (`mark_head`, tsm_engine.c). 28 of the 96 misses left are وَيۡلٞ for فَوَيۡلٞ in files that open on
+  the voice: forgiven, rightly.
+- An added letter with no vowel: one correct recitation marked (a ر the model put before a
+  hidden noon), nothing gained.
+- An added stretch that repeats letters of the two words it stands between is the reciter
+  starting a word again; the generator of the grader vectors does that, and without this the
+  word before each was marked (270 vector lines changed for 173).
+
+The rest: a longer word for a shorter last one where two letters remain (يَغۡشَىٰهَا for يَغۡشَىٰ, the
+remainder is under SAID_INSTEAD_MIN), a hamza for a وَ at the head (ٱلۡحَمۡدُ / وَٱلۡحَمۡدُ), and 18
+where a second word is marked beside the right one. The benchmark's mistakes are all whole
+Quranic words; none of this says how a slip that is no word is graded.
 
 ## Arithmetic (read before touching a kernel)
 

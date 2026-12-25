@@ -51,7 +51,8 @@ static int last_ayah_of(const tsm_table *table, int sura, int first) {
 }
 
 tsm_checker *tsm_checker_new(const tsm_model *model, const tsm_table *table, int sura, int first, int last) {
-    if (!table) return NULL;
+    if (!table || first > TSM_LONGEST_SURA) return NULL;
+    if (first < 1) first = 1;
     if (last <= 0) last = last_ayah_of(table, sura, first);
     tsm_session *session = tsm_session_of(tsm_table_spans, (void *)(uintptr_t)table, sura, first, last);
     if (!session || session->n == 0) {
@@ -79,8 +80,11 @@ tsm_checker *tsm_checker_new(const tsm_model *model, const tsm_table *table, int
         for (int i = 0; i < session->ayahs[a].n_words; i++, w++) {
             c->word_at[w] = c->expected.n;
             if (!have || i >= span.n_cuts) continue;
-            const int from = i ? span.cuts[i - 1] : 0;
-            tsm_text_readable(span.phonemes + from, span.cuts[i] - from, &c->expected);
+            /* The table checks its cuts (tsm_table_parse); held to the row here as well. */
+            int from = i ? span.cuts[i - 1] : 0, to = span.cuts[i];
+            from = from < 0 ? 0 : from > span.n ? span.n : from;
+            to = to < from ? from : to > span.n ? span.n : to;
+            tsm_text_readable(span.phonemes + from, to - from, &c->expected);
         }
     }
     c->ayah_at[session->n] = w;

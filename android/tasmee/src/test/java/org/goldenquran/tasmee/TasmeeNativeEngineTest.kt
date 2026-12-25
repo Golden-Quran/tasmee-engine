@@ -33,7 +33,8 @@ class TasmeeNativeEngineTest {
         }
 
         override fun onPartial(text: String) { partials++; event(0, text) }
-        override fun onFinal(text: String) { finals++; event(1, text) }
+        // What the model wrote: the sign that a final began in quiet (TSM_HEAD_HEARD) is the engine's.
+        override fun onFinal(text: String) { finals++; event(1, text.removePrefix("\u06DF")) }
         override fun onLevel(level: Float, speech: Boolean) { levels++ }
         override fun onError(reason: String) { errors += reason }
     }

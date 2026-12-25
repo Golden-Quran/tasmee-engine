@@ -207,6 +207,8 @@ static int compute(tsm_fbank *f) {
 int tsm_fbank_accept(tsm_fbank *f, const float *samples, size_t n) {
     if (f->finished || !n) return 1;
     if (f->wave_len + n > f->wave_cap) {
+        /* More than a size_t of bytes (a 32-bit build given 2^29 samples at once). */
+        if (n > (SIZE_MAX / sizeof(float) - f->wave_len) / 2) return 0;
         const size_t cap = (f->wave_len + n) * 2;
         float *grown = (float *)realloc(f->wave, cap * sizeof(float));
         if (!grown) return 0;

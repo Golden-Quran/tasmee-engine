@@ -6,6 +6,7 @@
  */
 #include "tsm_grader.h"
 #include "tsm_expect.h"
+#include "tsm_gate.h"
 #include "tsm_recognizer.h"
 
 #include <math.h>
@@ -17,6 +18,9 @@
 #define ENDPOINT_CHUNKS 6           /* quiet chunks after text that end a take; the gate needs 4 to call it */
 #define ENDPOINT_BLANKS 7           /* 280 ms of decoded audio without a nonblank CTC frame */
 #define IDLE_CHUNKS 30              /* quiet chunks with no text after which an empty take is dropped */
+#define IDLE_KEEP (RATE * 3 / 2)    /* audio a dropped take hands to the next: what the model may not have decoded yet */
+#define IDLE_CALM 15
+                /* chunks with nothing over the room before a drop keeps none */
 #define CUT_GAP_SEC 0.2f            /* gap between two consonants that may be a pause between words */
 #define RESTART_STEPS 5             /* twentieths of a second of quiet before a pause is a breath, not a letter */
 #define DEAF_TOKENS 5               /* tokens' worth of voice after a pause with none given for it: the model did not hear it */
@@ -24,15 +28,6 @@
 #define PACE_SEC 0.1f               /* seconds a token otherwise */
 #define HEARD_KEEP (RATE * 10)      /* audio of the open take kept for the restart at an ayah reset */
 #define BLOCK (RATE / 10)
-
-/* The gate (TasmeeSpeechGate): plain energy against the quietest recent chunk. */
-#define SPEECH_RMS_MIN 0.006f       /* about -44 dBFS: below this is never speech */
-#define SPEECH_FLOOR_RATIO 3.0f
-#define SPEECH_ON_CHUNKS 2
-#define SPEECH_OFF_CHUNKS 4
-#define FLOOR_WINDOW_CHUNKS 300     /* 30 s */
-/* A chunk this far under the loudest of the window is the voice gone, not the voice held. */
-#define FADE_RATIO 0.25f
 
 /* ---- TasmeeStreamingPolicy ---------------------------------------------------------------- */
 
@@ -131,11 +126,8 @@ struct tsm_engine {
     tsm_recognizer *rec;
     bool open;                  /* a take is open */
 
-    /* gate */
-    float rms_window[FLOOR_WINDOW_CHUNKS];
-    int rms_idx, rms_n, speech_run, silence_run;
-    bool speech_active, last_speech_reported;
-    int loud_run;                   /* chunks in a row at the level of the voice, see track */
+    tsm_gate gate;              /* TasmeeSpeechGate, and what the model has since said of the room */
+    bool last_speech_reported;
     float last_level;
 
     /* level tracker: these run across takes. fed counts the engine's whole life; the silent
@@ -146,6 +138,10 @@ struct tsm_engine {
 
     /* take */
     int quiet, cut_at, token_count, reset_floor;
+    int calm;
+    /* How loud the first two tenths of a second of this stream were, once it holds them. */
+    float lead[2];
+    bool lead_known;                   /* chunks since the gate last heard anything over the room */
     bool reset_pending;
     tsm_buf posted;
 
@@ -159,6 +155,8 @@ struct tsm_engine {
     tsm_buf scratch, text;
     float *pcm;
     size_t pcm_cap;
+    float *clean;               /* a chunk that held a sample that is no number, with 0 in its place */
+    size_t clean_cap;
 
     /* The last HEARD_KEEP samples the open take was fed, and where in its stream they start. */
     float *heard;
@@ -207,6 +205,7 @@ tsm_engine *tsm_engine_new(const tsm_model *model) {
     e->rec = tsm_recognizer_new(model);
     if (!e->rec) { free(e); return NULL; }
     e->last_level = -1.0f;
+    tsm_gate_init(&e->gate);
     const int vocab = tsm_model_vocab(model);
     e->token_at = tsm_xalloc(sizeof(int) * (size_t)(vocab + 1));
     for (int id = 0; id < vocab; id++) {
@@ -230,51 +229,15 @@ void tsm_engine_free(tsm_engine *e) {
     tsm_buf_free(&e->text);
     free(e->token_at);
     free(e->pcm);
+    free(e->clean);
     free(e->heard);
     free(e);
 }
 
 /* The gate's verdict on one chunk, and the level post when the UI should hear of it. */
-static bool track(tsm_engine *e, const float *samples, size_t n) {
-    float peak = 0.0f;
-    double sum_sq = 0.0;
-    for (size_t i = 0; i < n; i++) {
-        const float v = samples[i], a = v < 0.0f ? -v : v;
-        if (a > peak) peak = a;
-        sum_sq += (double)(v * v);
-    }
-    const float rms = n ? (float)sqrt(sum_sq / (double)n) : 0.0f;
-
-    /* Minimum statistics: the dips between words keep the floor low through a long verse,
-     * and steady room noise lifts it within the window. */
-    e->rms_window[e->rms_idx] = rms;
-    e->rms_idx = (e->rms_idx + 1) % FLOOR_WINDOW_CHUNKS;
-    if (e->rms_n < FLOOR_WINDOW_CHUNKS) e->rms_n++;
-    float floor = rms, loudest = rms;
-    for (int i = 0; i < e->rms_n; i++) {
-        if (e->rms_window[i] < floor) floor = e->rms_window[i];
-        if (e->rms_window[i] > loudest) loudest = e->rms_window[i];
-    }
-    if (floor < 1e-4f) floor = 1e-4f;
-    /*
-     * The floor is only the room's while the window holds a pause. A reciter who goes that long
-     * without one leaves it holding nothing but voice, the quietest of which then
-     * passes for the room, and a madd held at an even level for quiet: the take was ended
-     * inside the word. Whether the voice has dropped is asked of the voice itself.
-     */
-    e->loud_run = rms < loudest * FADE_RATIO ? 0 : e->loud_run + 1;
-
-    float threshold = floor * SPEECH_FLOOR_RATIO;
-    if (threshold < SPEECH_RMS_MIN) threshold = SPEECH_RMS_MIN;
-    if (rms > threshold) {
-        e->speech_run++;
-        e->silence_run = 0;
-    } else {
-        e->silence_run++;
-        e->speech_run = 0;
-    }
-    if (!e->speech_active && e->speech_run >= SPEECH_ON_CHUNKS) e->speech_active = true;
-    else if (e->speech_active && e->silence_run >= SPEECH_OFF_CHUNKS) e->speech_active = false;
+static tsm_gate_verdict track(tsm_engine *e, const float *samples, size_t n) {
+    const tsm_gate_verdict heard = tsm_gate_push(&e->gate, samples, n);
+    const float rms = heard.rms, peak = heard.peak;
 
     /* -50 dBFS -> 0, -5 dBFS -> 1: what a phone mic spans between a quiet room and loud
      * recitation. A hint for the UI: libm's log10 may differ in the last bit by platform. */
@@ -282,19 +245,19 @@ static bool track(tsm_engine *e, const float *samples, size_t n) {
     level = level < 0.0f ? 0.0f : level > 1.0f ? 1.0f : level;
     /* Every chunk while speaking, only on change while quiet. */
     const float moved = level - e->last_level;
-    const bool report = e->speech_active || (moved < 0.0f ? -moved : moved) >= 0.02f || e->speech_active != e->last_speech_reported;
+    const bool report = heard.speech || (moved < 0.0f ? -moved : moved) >= 0.02f || heard.speech != e->last_speech_reported;
     if (report) {
         e->last_level = level;
-        e->last_speech_reported = e->speech_active;
+        e->last_speech_reported = heard.speech;
     }
 
     e->fed += (int64_t)n;
     if (peak > e->session_peak) e->session_peak = peak;
-    if (report || e->speech_active != e->last_posted_speech) {
-        e->last_posted_speech = e->speech_active;
-        push(e, TSM_EVENT_LEVEL, NULL, 0, level, e->speech_active, NULL);
+    if (report || heard.speech != e->last_posted_speech) {
+        e->last_posted_speech = heard.speech;
+        push(e, TSM_EVENT_LEVEL, NULL, 0, level, heard.speech, NULL);
     }
-    return e->speech_active;
+    return heard;
 }
 
 /* Tokens [from, to) in the span table's script, into e->text. */
@@ -365,12 +328,43 @@ static void keep(tsm_engine *e, const float *samples, size_t n) {
     e->heard_n += n;
 }
 
-/* The loudness of the tenth of a second of the take that starts at sample b of its stream. */
+/* The loudness of the tenth of a second of the take that starts at sample b of its stream,
+ * about its own mean: a microphone's offset is not sound. */
 static float block_rms(const tsm_engine *e, size_t b) {
-    double sum = 0.0;
+    double sum = 0.0, mean = 0.0;
     const float *p = e->heard + (b - e->heard_at);
-    for (int i = 0; i < BLOCK; i++) sum += (double)(p[i] * p[i]);
-    return (float)sqrt(sum / BLOCK);
+    for (int i = 0; i < BLOCK; i++) {
+        sum += (double)(p[i] * p[i]);
+        mean += (double)p[i];
+    }
+    mean /= BLOCK;
+    const double power = sum / BLOCK - mean * mean;
+    return power > 0.0 ? (float)sqrt(power) : 0.0f;
+}
+
+static void measure_head(tsm_engine *e) {
+    if (e->lead_known || e->heard_at != 0 || e->heard_n < 2 * (size_t)BLOCK) return;
+    e->lead[0] = block_rms(e, 0);
+    e->lead[1] = block_rms(e, BLOCK);
+    e->lead_known = true;
+}
+
+/* e->text is a final of tokens from `from` on: TSM_HEAD_HEARD before it when the model had
+ * quiet to start it from, two tenths of a second as far under the take's loudest as a pause
+ * is. Not when the stream began on the voice, or the final follows a cut with no restart, in
+ * a stream that ran on. Not told by the first token's time: the model writes the second
+ * syllable of such a take where it was said, and the first not at all. */
+static void mark_head(tsm_engine *e, int from) {
+    if (!e->text.n || from > 0 || !e->lead_known) return;
+    float loudest = 0.0f;
+    for (size_t b = e->heard_at; b + BLOCK <= e->heard_at + e->heard_n; b += BLOCK / 2) {
+        const float rms = block_rms(e, b);
+        if (rms > loudest) loudest = rms;
+    }
+    if (!tsm_gate_faded(&e->gate, e->lead[0], loudest) || !tsm_gate_faded(&e->gate, e->lead[1], loudest)) return;
+    tsm_buf_push(&e->text, 0);
+    memmove(e->text.p + 1, e->text.p, sizeof(tsm_cp) * (size_t)(e->text.n - 1));
+    e->text.p[0] = TSM_HEAD_HEARD;
 }
 
 /*
@@ -394,15 +388,15 @@ static bool paused(const tsm_engine *e, float from_sec, float to_sec, size_t *at
             *at = b;
         }
     }
-    if (quietest < 0.0f || quietest >= loudest * FADE_RATIO) return false;
+    if (quietest < 0.0f || !tsm_gate_faded(&e->gate, quietest, loudest)) return false;
     int run = 0;
     *steps = 0;
     for (size_t b = from > e->heard_at ? from : e->heard_at; b + BLOCK <= to; b += BLOCK / 2) {
-        run = block_rms(e, b) < loudest * FADE_RATIO ? run + 1 : 0;
+        run = tsm_gate_faded(&e->gate, block_rms(e, b), loudest) ? run + 1 : 0;
         if (run > *steps) *steps = run;
     }
     *until = *at;
-    while (*until + BLOCK <= to && block_rms(e, *until) < loudest * FADE_RATIO) *until += BLOCK / 2;
+    while (*until + BLOCK <= to && tsm_gate_faded(&e->gate, block_rms(e, *until), loudest)) *until += BLOCK / 2;
     if (*until + BLOCK > to) *until = to;
     return true;
 }
@@ -419,6 +413,8 @@ static void restart(tsm_engine *e, size_t at) {
     e->heard_n -= skip;
     e->heard_at = 0;
     e->cut_at = e->reset_floor = 0;
+    e->lead_known = false;
+    measure_head(e);
     tsm_recognizer_reset(e->rec);
     if (!tsm_recognizer_accept(e->rec, e->heard, e->heard_n)) {
         e->open = false;
@@ -461,6 +457,7 @@ static void cut(tsm_engine *e) {
     if (!at) return;
     text_of(e, e->cut_at, at, true);
     if (stopped) mark_stop(e, at - 1);
+    mark_head(e, e->cut_at);
     e->reset_pending = false;
     if (e->text.n) push(e, TSM_EVENT_FINAL, e->text.p, e->text.n, 0, false, NULL);
     /* Or where the voice came back after the pause and the model gave nothing for it: that
@@ -474,6 +471,23 @@ static void cut(tsm_engine *e) {
     const bool deaf = stopped && times[at] - (float)voice / RATE >= DEAF_TOKENS * pace;
     if (stopped && (steps >= RESTART_STEPS || deaf)) restart(e, pause);
     else e->cut_at = at;
+}
+
+/*
+ * An empty take that only held the room is dropped, and the next one starts fresh: a stream
+ * the model gave nothing for stays deaf to what follows. But the gate cannot call every
+ * voice one (little over a loud room, or over a floor that is not the room's yet), and the
+ * model is up to 1.4 s behind the microphone: dropped then, the take lost the head of the
+ * first word, every three seconds. Where something stirred of late, the next take starts on
+ * the audio the model may not have decoded.
+ */
+static void drop(tsm_engine *e) {
+    e->quiet = 0;
+    if (e->calm >= IDLE_CALM) {
+        e->open = false;                /* it only held the room */
+        return;
+    }
+    restart(e, e->heard_at + (e->heard_n > (size_t)IDLE_KEEP ? e->heard_n - IDLE_KEEP : 0));
 }
 
 /* Pad, finish and post the take's final. */
@@ -493,13 +507,29 @@ static void end_take(tsm_engine *e) {
     const int count = tsm_recognizer_count(e->rec);
     text_of(e, e->cut_at, count, true);
     if (count > e->cut_at) mark_stop(e, count - 1);
+    mark_head(e, e->cut_at);
     if (e->text.n) push(e, TSM_EVENT_FINAL, e->text.p, e->text.n, 0, false, NULL);
+}
+
+/* The chunk itself, or a copy with 0 where a sample is not a number: one NaN in the features
+ * is a NaN in every frame the model's state then carries. */
+static const float *finite(tsm_engine *e, const float *samples, size_t n) {
+    size_t bad = 0;
+    while (bad < n && isfinite(samples[bad])) bad++;
+    if (bad == n) return samples;
+    if (e->clean_cap < n) {
+        e->clean = tsm_xrealloc(e->clean, sizeof(float) * n);
+        e->clean_cap = n;
+    }
+    for (size_t i = 0; i < n; i++) e->clean[i] = isfinite(samples[i]) ? samples[i] : 0.0f;
+    return e->clean;
 }
 
 void tsm_engine_feed(tsm_engine *e, const float *samples, size_t n) {
     sweep(e);
     if (!n) return;                 /* an empty read is not a chunk: nothing for the gate to count */
-    const bool speech = track(e, samples, n);
+    samples = finite(e, samples, n);
+    const tsm_gate_verdict heard = track(e, samples, n);
     if (tsm_policy_report_due(e->fed, e->last_report, RATE)) {
         e->last_report = e->fed;
         /* A mic that opens and returns silence looks just like a model that recognizes
@@ -518,6 +548,7 @@ void tsm_engine_feed(tsm_engine *e, const float *samples, size_t n) {
         e->reset_pending = false;
         e->posted.n = 0;
         e->heard_n = e->heard_at = 0;
+        e->lead_known = false;
     }
     if (!tsm_recognizer_accept(e->rec, samples, n)) {
         e->open = false;
@@ -525,7 +556,9 @@ void tsm_engine_feed(tsm_engine *e, const float *samples, size_t n) {
         return;
     }
     keep(e, samples, n);
+    measure_head(e);
     e->token_count = tsm_recognizer_count(e->rec);
+    tsm_gate_heard(&e->gate, heard.rms, e->token_count == 0);
     if (e->reset_pending) cut(e);
     text_of(e, e->cut_at, e->token_count, false);
     if (!tsm_cp_eq(e->text.p, e->text.n, e->posted.p, e->posted.n)) {
@@ -533,17 +566,23 @@ void tsm_engine_feed(tsm_engine *e, const float *samples, size_t n) {
         push(e, TSM_EVENT_PARTIAL, e->text.p, e->text.n, 0, false, NULL);
     }
     /* With text in the take, quiet is the voice gone: the gate alone may be hearing a held
-     * note as the room (see track). An empty take has no voice to measure against. */
-    e->quiet = speech || (e->token_count > 0 && e->loud_run >= SPEECH_ON_CHUNKS) ? 0 : e->quiet + 1;
+     * note as the room (see tsm_gate.c). An empty take has no voice to measure against. */
+    e->quiet = heard.speech || (e->token_count > 0 && heard.held) ? 0 : e->quiet + 1;
+    e->calm = heard.speech || heard.stir ? 0 : e->calm < IDLE_CALM ? e->calm + 1 : IDLE_CALM;
     /* The energy gate can hear a quiet reciter or a sustained opening as room noise.
      * Keep the model's context while it is still emitting phonemes. */
     if (e->text.n && e->quiet >= ENDPOINT_CHUNKS &&
         tsm_recognizer_trailing_blanks(e->rec) >= ENDPOINT_BLANKS) end_take(e);
-    else if (e->token_count == 0 && e->quiet >= IDLE_CHUNKS) e->open = false;    /* it only held the room */
+    else if (e->token_count == 0 && e->quiet >= IDLE_CHUNKS) drop(e);
 }
 
 void tsm_engine_feed_pcm16(tsm_engine *e, const int16_t *samples, size_t n) {
     const size_t want = n > TAIL_SAMPLES ? n : TAIL_SAMPLES;
+    if (want > SIZE_MAX / sizeof(float)) {              /* more than a 32-bit build can hold as floats */
+        sweep(e);
+        push(e, TSM_EVENT_ERROR, NULL, 0, 0, false, "engine-crashed");
+        return;
+    }
     if (e->pcm_cap < want) {
         e->pcm = tsm_xrealloc(e->pcm, sizeof(float) * want);
         e->pcm_cap = want;
@@ -558,6 +597,7 @@ void tsm_engine_end(tsm_engine *e) {
     /* The next source is another microphone session: its silence is counted from its start. */
     e->source_from = e->last_report = e->fed;
     e->session_peak = 0.0f;
+    tsm_gate_source(&e->gate);
 }
 
 void tsm_engine_reset_ayah(tsm_engine *e) {

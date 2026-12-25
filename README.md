@@ -117,20 +117,21 @@ against its own ayah, and against every twin ayah: one with the same number of w
 exactly one differs (1:2 and 37:182, 26:105 and 26:160; 167 such pairs). To the grader the
 reciter then slipped into the similar ayah, so that one word is a known mistake in a real voice.
 
-| wasl-e31, engine 0.4.4 | Result |
+| wasl-e31, engine after 0.6.0 (unreleased) | Result |
 |---|---|
-| Sound error on correct recitation (symbols of the phoneme script) | 0.73% |
-| Correct recitations with any word marked | 2.6% (0.6% of words) |
-| Mistakes pointed to (that word marked, no other) | 87.0% of 1,670 |
-| the mistake is the ayah's first / a middle / its last word | 73.8% / 87.7% / 91.7% |
-| Agreement between words marked and words mistaken (0 to 100) | 91.2 |
+| Sound error on correct recitation (symbols of the phoneme script) | 0.65% |
+| Correct recitations with any word marked | 1.9% (0.4% of words) |
+| Mistakes pointed to (that word marked, no other) | 94.3% of 1,670 |
+| the mistake is the ayah's first / a middle / its last word | 85.6% / 96.5% / 96.4% |
+| Agreement between words marked and words mistaken (0 to 100) | 95.8 |
 
-Most misses are the grader's, the same for every reciter: a و or ف left out of the first word
-of a take is forgiven (a take that starts late loses it the same way), and a three-word ayah
-with one word wrong is too short to place. (0.3.5 pointed to 69.0%: it never marked a wrong
-last word of a session; 0.3.6 to 78.3%: it forgave a و or ف added, left out or swapped at the
-head of a word.) Five of the six recitations marked since 0.3.6 are one reciter's, whose
-files are cut from live prayer and open on the sound before the ayah. It says nothing about
+Most misses are the grader's: a و or ف left out of the first word of a take that begins on
+the voice is forgiven (the model loses the first sound of such a take; in one that begins in
+quiet it is marked), and a last word two letters longer than the right one is not told from a
+stray sound. (0.3.5 pointed to 69.0%: it never marked a wrong last word of a session; 0.3.6
+to 78.3%: it forgave a و or ف added, left out or swapped at the head of a word; 0.6.0 to
+87.4%: it passed a word with a syllable added, and left open a wrong last word that begins
+like the right one. `c/NOTES.md` has each step.) It says nothing about
 slips that are not Quranic words, madd length, ghunnah or qalqalah.
 
 ```bash
@@ -196,7 +197,7 @@ ayah has no muttasil or lazim madd, the two the grader marks when cut short, so 
 row is the measure itself, on a madd of the same four counts; on five studio reciters no
 muttasil or lazim madd is measured short. By its time alone a ghunnah is caught only when it
 is plainly missing (one in five here): a token's time is a step of 40 ms, and that cut is set
-where a ghunnah that was said is nearly never marked. `tsm_score --expect` marks 19 of 1,075 correct
+where a ghunnah that was said is nearly never marked. `tsm_score --expect` marks 18 of 1,075 correct
 recitations (29 in 0.5.0). The grader marks 9.2% of the 159
 readers' words (4.4% before it heard a ghunnah left out this way): about one reader in six is
 marked on الغيوب. The marks are one person's ear: on the

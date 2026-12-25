@@ -15,7 +15,7 @@
 static bool is_vowel(tsm_cp c) { return c == FATHA || c == DAMMA || c == KASRA; }
 
 /* Tajweed-only marks with no letter of their own. */
-static bool dropped(tsm_cp c) { return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640 || c == 0x0619 || c == TSM_NO_GHUNNAH || c == TSM_NO_QALQALAH; }
+static bool dropped(tsm_cp c) { return c == 0x0687 || c == 0x06EA || c == 0x06DC || c == 0x0640 || c == 0x0619 || c == TSM_NO_GHUNNAH || c == TSM_NO_QALQALAH || c == TSM_HEAD_HEARD; }
 
 /* Sun letters: a hamza with fatha + a geminated one is the assimilated article. */
 static bool sun(tsm_cp c) { return c == 0x062A || c == 0x062B || (c >= 0x062F && c <= 0x0638) || c == 0x0644; }

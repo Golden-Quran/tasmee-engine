@@ -323,7 +323,8 @@ def transcribe(audio, model: Optional[Model] = None) -> List[str]:
     """Every take heard in a whole recording, in the phoneme script (readable() turns one into Arabic)."""
     r = Recognizer(model)
     events = r.feed(_lead()) + r.feed(audio) + r.end()
-    return [e.text for e in events if e.kind == "final"]
+    # A final that began in quiet starts with the engine's sign of it (TSM_HEAD_HEARD): word to the grader, not text.
+    return [e.text.removeprefix("\u06df") for e in events if e.kind == "final"]
 
 
 # ---- grading ----------------------------------------------------------------------------------
@@ -367,7 +368,7 @@ class Checker:
             ayah = session.ayahs[a]
             phonemes, cuts = _span(sura, ayah.number)
             self._expected[ayah.number] = [readable(phonemes[a0:a1]) for a0, a1 in zip([0] + cuts, cuts)]
-            if text:
+            if text and ayah.n_words:
                 mushaf = text(ayah.number, ayah.n_words - 1)
                 ayah.words[ayah.n_words - 1].ta_end = _lib.tsm_text_ends_in_ta_marbuta(*_cps(mushaf))
         self._lane = _lib.tsm_lane_new(_TABLE_SPANS, _table())

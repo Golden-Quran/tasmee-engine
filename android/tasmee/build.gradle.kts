@@ -3,7 +3,7 @@ plugins {
     id("com.vanniktech.maven.publish")
 }
 
-// Maven Central: org.goldenquran. JitPack sets GROUP to its own (com.github.Golden-Quran).
+// Maven Central: org.goldenquran.
 group = providers.environmentVariable("GROUP").orElse("org.goldenquran").get()
 version = providers.environmentVariable("VERSION").orElse("0.6.0").get()
 
@@ -67,7 +67,6 @@ dependencies {
 // Maven Central: `./gradlew :tasmee:publishToMavenCentral` from the Mac, with
 // mavenCentralUsername / mavenCentralPassword (a Central Portal user token) and
 // signing.gnupg.keyName / signing.gnupg.passphrase in ~/.gradle/gradle.properties.
-// JitPack runs publishToMavenLocal, which needs neither.
 mavenPublishing {
     publishToMavenCentral()
     if (providers.gradleProperty("signing.gnupg.keyName").isPresent) signAllPublications()

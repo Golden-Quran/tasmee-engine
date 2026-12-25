@@ -55,7 +55,9 @@ p = "zipformer/train.py"
 s = open(p).read()
 mark = "    model = get_model(params)\n"
 hook = """    if os.environ.get("INIT_FROM"):  # quran: encoder from an earlier model
-        sd = torch.load(os.environ["INIT_FROM"], map_location="cpu", weights_only=False)["model"]
+        import pathlib  # an icefall checkpoint keeps exp_dir as a path: the one class the safe loader lets in
+        with torch.serialization.safe_globals([pathlib.PosixPath]):
+            sd = torch.load(os.environ["INIT_FROM"], map_location="cpu", weights_only=True)["model"]
         sd = {k: v for k, v in sd.items() if k.startswith(("encoder.", "encoder_embed."))}
         bad = model.load_state_dict(sd, strict=False).unexpected_keys
         assert sd and not bad, bad

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Android: JitPack no longer builds this repository (`jitpack.yml` is gone). The library is on Maven Central,
+  `org.goldenquran:tasmee-engine`; a `com.github.Golden-Quran:tasmee-engine` line moves to it.
+- Training: `INIT_FROM` loads a checkpoint in PyTorch's safe mode (`weights_only=True`), which runs no code from the file.
+
 ## 0.6.0
 
 - A take is read against the text the reciter is on (`tsm_engine_expect`, `c/src/tsm_expect.c`).

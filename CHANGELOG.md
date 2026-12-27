@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.8.0
+
+- Faster inference with the same bits (`c/src/tsm_kernels*.{c,h}`, `c/src/tsm_fbank.c`):
+  - Quantized matrix multiply (`tsm_kernels_vq.h`): `4×2` row/column tiling on SSE2, AVX2 and
+    WebAssembly SIMD128, and `3×4` tiling on AVX-512 VNNI / AVX-VNNI.
+  - Float kernels (`tsm_kernels_vf.h`, `tsm_kernels.c`): 2× interleaved `exp`/`log` in Swoosh,
+    vectorized `sigmoid`, `tanh`, `softmax`, `dql` and elementwise binary ops, register-tiled
+    depthwise convolution and 4-row `matmul`, fused `im2col` packing with direct-to-output
+    stores in `CONV`, and a `memcpy` fast path in `tsm_k_transpose`.
+  - Front end (`tsm_fbank.c`): specialized FFT stage 1 and unmirrored frame copy fast path.
+  - Measured on a 2.3 GHz Xeon core (`tsm_bench`, 60 s audio, single thread): AVX2 47.9 ms →
+    27.8–31.3 ms/step (1.53×–1.72× faster), SSE2 70.7 ms → 43.7–45.9 ms/step (1.54×–1.62×
+    faster), with every `test_engine` hash unchanged.
+- Audio utilities in C (`c/src/tsm_audio.c`, `c/include/tasmee.h`):
+  - Streaming Blackman-windowed sinc resampler (`tsm_resampler_new`, `tsm_resampler_free`,
+    `tsm_resampler_reset`, `tsm_resampler_out_max`, `tsm_resampler_flush_max`,
+    `tsm_resampler_process`, `tsm_resampler_flush`).
+  - PCM16 encoders (`tsm_float_to_pcm16`, `tsm_float_to_pcm16_le`) and RIFF/WAVE header/parser
+    (`tsm_wav_header`, `tsm_wav_parse`).
+  - Android (`TasmeeMicPcm`, `TasmeeRecording`, `TasmeeMic`) and Swift (`TasmeeRecording`,
+    `TasmeeAutoDetector`) now delegate resampling, PCM16/WAV encoding, WAV parsing, and
+    auto-detector heard-text buffering (`tsm_heard`) to the C library.
+- Zero-copy model buffer adoption: new `tsm_model_adopt` takes ownership of a `malloc`'d
+  `model.tsm` buffer without copying it. Android's `modelLoadFd` now uses it, cutting peak
+  APK model-load memory in half (25 MB instead of 50 MB).
+
 ## 0.7.0
 
 - The grader points to more mistakes: 94.3% of the benchmark's 1,670 (87.4% in 0.6.0), with

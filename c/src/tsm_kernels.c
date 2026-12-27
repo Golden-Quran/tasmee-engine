@@ -146,6 +146,15 @@ static inline void qfinish4_x86(__m128i sum, const int32_t *fix, float scale, co
     _mm_storeu_ps(out, v);
 }
 
+static inline void qfinish_2x2_x86(__m128i sum, const int32_t *fix, float scale, const float *bias, float *o0, float *o1) {
+    const __m128i vfix = _mm_set_epi32(fix[1], fix[0], fix[1], fix[0]);
+    __m128 v = _mm_mul_ps(_mm_cvtepi32_ps(_mm_sub_epi32(sum, vfix)), _mm_set1_ps(scale));
+    if (bias) v = _mm_add_ps(_mm_set_ps(bias[1], bias[0], bias[1], bias[0]), v);
+    const __m128i vi = _mm_castps_si128(v);
+    _mm_storel_epi64((__m128i *)o0, vi);
+    _mm_storel_epi64((__m128i *)o1, _mm_srli_si128(vi, 8));
+}
+
 #define VEC_SUFFIX _sse2
 #define VEC_TARGET
 #define VW 4
@@ -157,24 +166,35 @@ static inline void qfinish4_x86(__m128i sum, const int32_t *fix, float scale, co
 #define VF_ADD(a, b) _mm_add_ps(a, b)
 #define VF_SUB(a, b) _mm_sub_ps(a, b)
 #define VF_MUL(a, b) _mm_mul_ps(a, b)
+#define VF_DIV(a, b) _mm_div_ps(a, b)
 #define VF_MINC(c, x) _mm_min_ps(c, x)      /* minps and maxps give their second operand for a NaN */
 #define VF_MAXC(c, x) _mm_max_ps(c, x)
 #define VF_LT(a, b) _mm_cmplt_ps(a, b)
 #define VF_GT(a, b) _mm_cmpgt_ps(a, b)
 #define VF_EQ(a, b) _mm_cmpeq_ps(a, b)
 #define VF_AND(a, b) _mm_and_ps(a, b)
+#define VF_OR(a, b) _mm_or_ps(a, b)
 #define VF_SEL(m, a, b) _mm_or_ps(_mm_and_ps(m, a), _mm_andnot_ps(m, b))
 #define VF_NEG(a) _mm_xor_ps(a, _mm_set1_ps(-0.0f))
 #define VI_TRUNC(a) _mm_cvttps_epi32(a)
 #define VF_FROM_I(a) _mm_cvtepi32_ps(a)
 #define VI_SET1(x) _mm_set1_epi32(x)
+#define VI_LOAD(p) _mm_loadu_si128((const __m128i *)(p))
 #define VI_ADD(a, b) _mm_add_epi32(a, b)
 #define VI_SUB(a, b) _mm_sub_epi32(a, b)
 #define VI_AND(a, b) _mm_and_si128(a, b)
+#define VI_ANDNOT(a, b) _mm_andnot_si128(a, b)
 #define VI_OR(a, b) _mm_or_si128(a, b)
+#define VI_GT(a, b) _mm_cmpgt_epi32(a, b)
 #define VI_SRA(a, n) _mm_srai_epi32(a, n)
 #define VI_SRL(a, n) _mm_srli_epi32(a, n)
 #define VI_SLL(a, n) _mm_slli_epi32(a, n)
+#define VI_STORE_U8(p, v) \
+    do { \
+        const __m128i p16_ = _mm_packs_epi32((v), (v)); \
+        const uint32_t out4_ = (uint32_t)_mm_cvtsi128_si32(_mm_packus_epi16(p16_, p16_)); \
+        memcpy((p), &out4_, 4); \
+    } while (0)
 #define VF_BITS(a) _mm_castsi128_ps(a)
 #define VI_BITS(a) _mm_castps_si128(a)
 #include "tsm_kernels_vf.h"
@@ -183,24 +203,31 @@ static inline void qfinish4_x86(__m128i sum, const int32_t *fix, float scale, co
 #define VEC_SUFFIX _sse2
 #define VEC_TARGET
 #define Q_STEP 16
+#define Q_TILE_4X2 1
+#define Q_ROWS 2
 #define Q_ACC __m128i
 #define Q_ZERO _mm_setzero_si128()
-#define Q_X_DECL __m128i xlo, xhi
-#define Q_LOAD(p) \
+#define Q_X_DECL(t) __m128i xlo_##t, xhi_##t
+#define Q_LOAD_X(t, p) \
     do { \
         const __m128i v_ = _mm_loadu_si128((const __m128i *)(p)); \
-        xlo = _mm_unpacklo_epi8(v_, _mm_setzero_si128()); \
-        xhi = _mm_unpackhi_epi8(v_, _mm_setzero_si128()); \
+        xlo_##t = _mm_unpacklo_epi8(v_, _mm_setzero_si128()); \
+        xhi_##t = _mm_unpackhi_epi8(v_, _mm_setzero_si128()); \
     } while (0)
-#define Q_ACCUM(acc, wp) \
+#define Q_W_DECL(t) __m128i wlo_##t, whi_##t
+#define Q_LOAD_W(t, wp) \
     do { \
         const __m128i w_ = _mm_loadu_si128((const __m128i *)(wp)); \
         const __m128i s_ = _mm_cmpgt_epi8(_mm_setzero_si128(), w_);        /* the sign, a byte of it */ \
-        acc = _mm_add_epi32(acc, _mm_add_epi32(_mm_madd_epi16(xlo, _mm_unpacklo_epi8(w_, s_)), \
-                                               _mm_madd_epi16(xhi, _mm_unpackhi_epi8(w_, s_)))); \
+        wlo_##t = _mm_unpacklo_epi8(w_, s_); \
+        whi_##t = _mm_unpackhi_epi8(w_, s_); \
     } while (0)
+#define Q_ACCUM(acc, xt, wt) \
+    acc = _mm_add_epi32(acc, _mm_add_epi32(_mm_madd_epi16(xlo_##xt, wlo_##wt), _mm_madd_epi16(xhi_##xt, whi_##wt)))
 #define Q_SUM(acc) hsum_sse2(acc)
 #define Q_FINISH4(a0, a1, a2, a3, fix, scale, bias, out) qfinish4_x86(hsum4_sse2(a0, a1, a2, a3), fix, scale, bias, out)
+#define Q_FINISH_2X2(a00, a01, a10, a11, fix, scale, bias, o0, o1) \
+    qfinish_2x2_x86(hsum4_sse2(a00, a01, a10, a11), fix, scale, bias, o0, o1)
 #include "tsm_kernels_vq.h"
 
 #define VEC_SUFFIX _avx2
@@ -214,24 +241,34 @@ static inline void qfinish4_x86(__m128i sum, const int32_t *fix, float scale, co
 #define VF_ADD(a, b) _mm256_add_ps(a, b)
 #define VF_SUB(a, b) _mm256_sub_ps(a, b)
 #define VF_MUL(a, b) _mm256_mul_ps(a, b)
+#define VF_DIV(a, b) _mm256_div_ps(a, b)
 #define VF_MINC(c, x) _mm256_min_ps(c, x)
 #define VF_MAXC(c, x) _mm256_max_ps(c, x)
 #define VF_LT(a, b) _mm256_cmp_ps(a, b, _CMP_LT_OQ)
 #define VF_GT(a, b) _mm256_cmp_ps(a, b, _CMP_GT_OQ)
 #define VF_EQ(a, b) _mm256_cmp_ps(a, b, _CMP_EQ_OQ)
 #define VF_AND(a, b) _mm256_and_ps(a, b)
+#define VF_OR(a, b) _mm256_or_ps(a, b)
 #define VF_SEL(m, a, b) _mm256_blendv_ps(b, a, m)
 #define VF_NEG(a) _mm256_xor_ps(a, _mm256_set1_ps(-0.0f))
 #define VI_TRUNC(a) _mm256_cvttps_epi32(a)
 #define VF_FROM_I(a) _mm256_cvtepi32_ps(a)
 #define VI_SET1(x) _mm256_set1_epi32(x)
+#define VI_LOAD(p) _mm256_loadu_si256((const __m256i *)(p))
 #define VI_ADD(a, b) _mm256_add_epi32(a, b)
 #define VI_SUB(a, b) _mm256_sub_epi32(a, b)
 #define VI_AND(a, b) _mm256_and_si256(a, b)
+#define VI_ANDNOT(a, b) _mm256_andnot_si256(a, b)
 #define VI_OR(a, b) _mm256_or_si256(a, b)
+#define VI_GT(a, b) _mm256_cmpgt_epi32(a, b)
 #define VI_SRA(a, n) _mm256_srai_epi32(a, n)
 #define VI_SRL(a, n) _mm256_srli_epi32(a, n)
 #define VI_SLL(a, n) _mm256_slli_epi32(a, n)
+#define VI_STORE_U8(p, v) \
+    do { \
+        const __m128i p16_ = _mm_packs_epi32(_mm256_castsi256_si128(v), _mm256_extracti128_si256((v), 1)); \
+        _mm_storel_epi64((__m128i *)(p), _mm_packus_epi16(p16_, p16_)); \
+    } while (0)
 #define VF_BITS(a) _mm256_castsi256_ps(a)
 #define VI_BITS(a) _mm256_castps_si256(a)
 #include "tsm_kernels_vf.h"
@@ -239,14 +276,19 @@ static inline void qfinish4_x86(__m128i sum, const int32_t *fix, float scale, co
 #define VEC_SUFFIX _avx2
 #define VEC_TARGET TSM_TARGET("avx2")
 #define Q_STEP 16
+#define Q_TILE_4X2 1
+#define Q_ROWS 2
 #define Q_ACC __m256i
 #define Q_ZERO _mm256_setzero_si256()
-#define Q_X_DECL __m256i xv
-#define Q_LOAD(p) xv = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i *)(p)))
-#define Q_ACCUM(acc, wp) \
-    acc = _mm256_add_epi32(acc, _mm256_madd_epi16(xv, _mm256_cvtepi8_epi16(_mm_loadu_si128((const __m128i *)(wp)))))
+#define Q_X_DECL(t) __m256i xv_##t
+#define Q_LOAD_X(t, p) xv_##t = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i *)(p)))
+#define Q_W_DECL(t) __m256i wv_##t
+#define Q_LOAD_W(t, wp) wv_##t = _mm256_cvtepi8_epi16(_mm_loadu_si128((const __m128i *)(wp)))
+#define Q_ACCUM(acc, xt, wt) acc = _mm256_add_epi32(acc, _mm256_madd_epi16(xv_##xt, wv_##wt))
 #define Q_SUM(acc) hsum_avx2(acc)
 #define Q_FINISH4(a0, a1, a2, a3, fix, scale, bias, out) qfinish4_x86(hsum4_avx2(a0, a1, a2, a3), fix, scale, bias, out)
+#define Q_FINISH_2X2(a00, a01, a10, a11, fix, scale, bias, o0, o1) \
+    qfinish_2x2_x86(hsum4_avx2(a00, a01, a10, a11), fix, scale, bias, o0, o1)
 #include "tsm_kernels_vq.h"
 
 #if TSM_X86_VNNI
@@ -255,11 +297,15 @@ static inline void qfinish4_x86(__m128i sum, const int32_t *fix, float scale, co
 #define VEC_SUFFIX _vnni512
 #define VEC_TARGET TSM_TARGET("avx2,avx512vl,avx512vnni")
 #define Q_STEP 32
+#define Q_TILE_4X2 0
+#define Q_ROWS 3
 #define Q_ACC __m256i
 #define Q_ZERO _mm256_setzero_si256()
-#define Q_X_DECL __m256i xv
-#define Q_LOAD(p) xv = _mm256_loadu_si256((const __m256i *)(p))
-#define Q_ACCUM(acc, wp) acc = _mm256_dpbusd_epi32(acc, xv, _mm256_loadu_si256((const __m256i *)(wp)))
+#define Q_X_DECL(t) __m256i xv_##t
+#define Q_LOAD_X(t, p) xv_##t = _mm256_loadu_si256((const __m256i *)(p))
+#define Q_W_DECL(t) __m256i wv_##t
+#define Q_LOAD_W(t, wp) wv_##t = _mm256_loadu_si256((const __m256i *)(wp))
+#define Q_ACCUM(acc, xt, wt) acc = _mm256_dpbusd_epi32(acc, xv_##xt, wv_##wt)
 #define Q_SUM(acc) hsum_avx2(acc)
 #define Q_FINISH4(a0, a1, a2, a3, fix, scale, bias, out) qfinish4_x86(hsum4_avx2(a0, a1, a2, a3), fix, scale, bias, out)
 #include "tsm_kernels_vq.h"
@@ -267,11 +313,15 @@ static inline void qfinish4_x86(__m128i sum, const int32_t *fix, float scale, co
 #define VEC_SUFFIX _avxvnni
 #define VEC_TARGET TSM_TARGET("avx2,avxvnni")
 #define Q_STEP 32
+#define Q_TILE_4X2 0
+#define Q_ROWS 3
 #define Q_ACC __m256i
 #define Q_ZERO _mm256_setzero_si256()
-#define Q_X_DECL __m256i xv
-#define Q_LOAD(p) xv = _mm256_loadu_si256((const __m256i *)(p))
-#define Q_ACCUM(acc, wp) acc = _mm256_dpbusd_avx_epi32(acc, xv, _mm256_loadu_si256((const __m256i *)(wp)))
+#define Q_X_DECL(t) __m256i xv_##t
+#define Q_LOAD_X(t, p) xv_##t = _mm256_loadu_si256((const __m256i *)(p))
+#define Q_W_DECL(t) __m256i wv_##t
+#define Q_LOAD_W(t, wp) wv_##t = _mm256_loadu_si256((const __m256i *)(wp))
+#define Q_ACCUM(acc, xt, wt) acc = _mm256_dpbusd_avx_epi32(acc, xv_##xt, wv_##wt)
 #define Q_SUM(acc) hsum_avx2(acc)
 #define Q_FINISH4(a0, a1, a2, a3, fix, scale, bias, out) qfinish4_x86(hsum4_avx2(a0, a1, a2, a3), fix, scale, bias, out)
 #include "tsm_kernels_vq.h"
@@ -292,24 +342,35 @@ static inline void qfinish4_x86(__m128i sum, const int32_t *fix, float scale, co
 #define VF_ADD(a, b) wasm_f32x4_add(a, b)
 #define VF_SUB(a, b) wasm_f32x4_sub(a, b)
 #define VF_MUL(a, b) wasm_f32x4_mul(a, b)
+#define VF_DIV(a, b) wasm_f32x4_div(a, b)
 #define VF_MINC(c, x) wasm_f32x4_pmin(x, c)     /* pmin(a, b) is b < a ? b : a, pmax(a, b) is a < b ? b : a */
 #define VF_MAXC(c, x) wasm_f32x4_pmax(x, c)
 #define VF_LT(a, b) wasm_f32x4_lt(a, b)
 #define VF_GT(a, b) wasm_f32x4_gt(a, b)
 #define VF_EQ(a, b) wasm_f32x4_eq(a, b)
 #define VF_AND(a, b) wasm_v128_and(a, b)
+#define VF_OR(a, b) wasm_v128_or(a, b)
 #define VF_SEL(m, a, b) wasm_v128_bitselect(a, b, m)
 #define VF_NEG(a) wasm_f32x4_neg(a)
 #define VI_TRUNC(a) wasm_i32x4_trunc_sat_f32x4(a)
 #define VF_FROM_I(a) wasm_f32x4_convert_i32x4(a)
 #define VI_SET1(x) wasm_i32x4_splat(x)
+#define VI_LOAD(p) wasm_v128_load(p)
 #define VI_ADD(a, b) wasm_i32x4_add(a, b)
 #define VI_SUB(a, b) wasm_i32x4_sub(a, b)
 #define VI_AND(a, b) wasm_v128_and(a, b)
+#define VI_ANDNOT(a, b) wasm_v128_andnot(b, a)  /* (~a) & b */
 #define VI_OR(a, b) wasm_v128_or(a, b)
+#define VI_GT(a, b) wasm_i32x4_gt(a, b)
 #define VI_SRA(a, n) wasm_i32x4_shr(a, n)
 #define VI_SRL(a, n) wasm_u32x4_shr(a, n)
 #define VI_SLL(a, n) wasm_i32x4_shl(a, n)
+#define VI_STORE_U8(p, v) \
+    do { \
+        const v128_t p16_ = wasm_i16x8_narrow_i32x4((v), (v)); \
+        const uint32_t out4_ = (uint32_t)wasm_i32x4_extract_lane(wasm_u8x16_narrow_i16x8(p16_, p16_), 0); \
+        memcpy((p), &out4_, 4); \
+    } while (0)
 #define VF_BITS(a) (a)
 #define VI_BITS(a) (a)
 #include "tsm_kernels_vf.h"
@@ -318,38 +379,60 @@ static inline int32_t hsum_wasm(v128_t a) {
     return wasm_i32x4_extract_lane(a, 0) + wasm_i32x4_extract_lane(a, 1) + wasm_i32x4_extract_lane(a, 2) + wasm_i32x4_extract_lane(a, 3);
 }
 
+static inline v128_t hsum4_wasm(v128_t a0, v128_t a1, v128_t a2, v128_t a3) {
+    const v128_t u0 = wasm_i32x4_add(wasm_i32x4_shuffle(a0, a1, 0, 4, 1, 5), wasm_i32x4_shuffle(a0, a1, 2, 6, 3, 7));
+    const v128_t u1 = wasm_i32x4_add(wasm_i32x4_shuffle(a2, a3, 0, 4, 1, 5), wasm_i32x4_shuffle(a2, a3, 2, 6, 3, 7));
+    return wasm_i32x4_add(wasm_i32x4_shuffle(u0, u1, 0, 1, 4, 5), wasm_i32x4_shuffle(u0, u1, 2, 3, 6, 7));
+}
+
 /* Lane t is the sum of a_t's lanes; then tsm_k_qmatmul's last steps for the four outputs, as
  * the plain loop has them. */
 static inline void qfinish4_wasm(v128_t a0, v128_t a1, v128_t a2, v128_t a3, const int32_t *fix, float scale,
                                  const float *bias, float *out) {
-    const v128_t u0 = wasm_i32x4_add(wasm_i32x4_shuffle(a0, a1, 0, 4, 1, 5), wasm_i32x4_shuffle(a0, a1, 2, 6, 3, 7));
-    const v128_t u1 = wasm_i32x4_add(wasm_i32x4_shuffle(a2, a3, 0, 4, 1, 5), wasm_i32x4_shuffle(a2, a3, 2, 6, 3, 7));
-    const v128_t sum = wasm_i32x4_add(wasm_i32x4_shuffle(u0, u1, 0, 1, 4, 5), wasm_i32x4_shuffle(u0, u1, 2, 3, 6, 7));
+    const v128_t sum = hsum4_wasm(a0, a1, a2, a3);
     v128_t v = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(wasm_i32x4_sub(sum, wasm_v128_load(fix))), wasm_f32x4_splat(scale));
     if (bias) v = wasm_f32x4_add(wasm_v128_load(bias), v);
     wasm_v128_store(out, v);
 }
 
+static inline void qfinish_2x2_wasm(v128_t a00, v128_t a01, v128_t a10, v128_t a11, const int32_t *fix, float scale,
+                                    const float *bias, float *o0, float *o1) {
+    const v128_t sum = hsum4_wasm(a00, a01, a10, a11);
+    const v128_t vfix = wasm_i32x4_make(fix[0], fix[1], fix[0], fix[1]);
+    v128_t v = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(wasm_i32x4_sub(sum, vfix)), wasm_f32x4_splat(scale));
+    if (bias) v = wasm_f32x4_add(wasm_f32x4_make(bias[0], bias[1], bias[0], bias[1]), v);
+    const uint64_t lo = (uint64_t)wasm_i64x2_extract_lane(v, 0), hi = (uint64_t)wasm_i64x2_extract_lane(v, 1);
+    memcpy(o0, &lo, 8);
+    memcpy(o1, &hi, 8);
+}
+
 #define VEC_SUFFIX _wasm
 #define VEC_TARGET
 #define Q_STEP 16
+#define Q_TILE_4X2 1
+#define Q_ROWS 2
 #define Q_ACC v128_t
 #define Q_ZERO wasm_i32x4_splat(0)
-#define Q_X_DECL v128_t xlo, xhi
-#define Q_LOAD(p) \
+#define Q_X_DECL(t) v128_t xlo_##t, xhi_##t
+#define Q_LOAD_X(t, p) \
     do { \
         const v128_t v_ = wasm_v128_load(p); \
-        xlo = wasm_u16x8_extend_low_u8x16(v_); \
-        xhi = wasm_u16x8_extend_high_u8x16(v_); \
+        xlo_##t = wasm_u16x8_extend_low_u8x16(v_); \
+        xhi_##t = wasm_u16x8_extend_high_u8x16(v_); \
     } while (0)
-#define Q_ACCUM(acc, wp) \
+#define Q_W_DECL(t) v128_t wlo_##t, whi_##t
+#define Q_LOAD_W(t, wp) \
     do { \
         const v128_t w_ = wasm_v128_load(wp); \
-        acc = wasm_i32x4_add(acc, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xlo, wasm_i16x8_extend_low_i8x16(w_)), \
-                                                 wasm_i32x4_dot_i16x8(xhi, wasm_i16x8_extend_high_i8x16(w_)))); \
+        wlo_##t = wasm_i16x8_extend_low_i8x16(w_); \
+        whi_##t = wasm_i16x8_extend_high_i8x16(w_); \
     } while (0)
+#define Q_ACCUM(acc, xt, wt) \
+    acc = wasm_i32x4_add(acc, wasm_i32x4_add(wasm_i32x4_dot_i16x8(xlo_##xt, wlo_##wt), wasm_i32x4_dot_i16x8(xhi_##xt, whi_##wt)))
 #define Q_SUM(acc) hsum_wasm(acc)
 #define Q_FINISH4(a0, a1, a2, a3, fix, scale, bias, out) qfinish4_wasm(a0, a1, a2, a3, fix, scale, bias, out)
+#define Q_FINISH_2X2(a00, a01, a10, a11, fix, scale, bias, o0, o1) \
+    qfinish_2x2_wasm(a00, a01, a10, a11, fix, scale, bias, o0, o1)
 #include "tsm_kernels_vq.h"
 #endif
 
@@ -375,41 +458,33 @@ static inline void axpy_at(float *restrict out, const float *restrict x, float a
 }
 
 /*
- * out[m][:] = bias[m] + sum_r weight[m][r] * cols[r][:], r ascending for every element.
- *
- * Blocked so the sums stay in registers: TSM_GEMM_COLS columns of `cols` are packed side by
- * side (pack: rows x TSM_GEMM_COLS floats), then four outputs at a time run down the rows.
- * Each element is still its own chain bias + w0*c0 + w1*c1 + ..., so the blocking, and the
- * compiler vectorizing across the block, change no bits.
+ * Computes one tile of jb <= TSM_GEMM_COLS output columns [j0, j0 + jb) from `pack` (rows x
+ * TSM_GEMM_COLS floats): out[m][j0..j0+jb-1] = bias[m] + sum_r weight[m][r] * pack[r][t],
+ * r ascending for every element.
  */
-static void gemm_rows(const float *cols, int rows, int n, const float *weight, const float *bias, int m_count,
-                      float *out, float *restrict pack, int simd) {
+static void gemm_tile(const float *restrict pack, int rows, int n, int j0, int jb, const float *weight,
+                      const float *bias, int m_count, float *out, int simd) {
     (void)simd;
     enum { JB = TSM_GEMM_COLS };
-    for (int j0 = 0; j0 < n; j0 += JB) {
-        const int jb = n - j0 < JB ? n - j0 : JB;
-        for (int r = 0; r < rows; r++) {
-            const float *src = cols + (size_t)r * n + j0;
-            float *dst = pack + (size_t)r * JB;
-            for (int t = 0; t < jb; t++) dst[t] = src[t];
-            for (int t = jb; t < JB; t++) dst[t] = 0.0f;
-        }
-        int m = 0;
-        for (; m + 4 <= m_count; m += 4) {
-            const float *w0 = weight + (size_t)m * rows, *w1 = w0 + rows, *w2 = w1 + rows, *w3 = w2 + rows;
-            float a0[JB], a1[JB], a2[JB], a3[JB];
+    int m = 0;
+    for (; m + 4 <= m_count; m += 4) {
+        const float *w0 = weight + (size_t)m * rows, *w1 = w0 + rows, *w2 = w1 + rows, *w3 = w2 + rows;
+        float *o = out + (size_t)m * n + j0;
+        float a0[JB], a1[JB], a2[JB], a3[JB];
+        float *d0 = jb == JB ? o : a0, *d1 = jb == JB ? o + n : a1;
+        float *d2 = jb == JB ? o + 2 * (size_t)n : a2, *d3 = jb == JB ? o + 3 * (size_t)n : a3;
 #if TSM_NEON32
-            gemm4_neon32(pack, rows, w0, w1, w2, w3, bias + m, a0, a1, a2, a3);
+        gemm4_neon32(pack, rows, w0, w1, w2, w3, bias + m, d0, d1, d2, d3);
 #else
 #if TSM_X86
-            if (simd >= 2) gemm4_avx2(pack, rows, w0, w1, w2, w3, bias + m, a0, a1, a2, a3);
-            else if (simd == 1) gemm4_sse2(pack, rows, w0, w1, w2, w3, bias + m, a0, a1, a2, a3);
-            else
+        if (simd >= 2) gemm4_avx2(pack, rows, w0, w1, w2, w3, bias + m, d0, d1, d2, d3);
+        else if (simd == 1) gemm4_sse2(pack, rows, w0, w1, w2, w3, bias + m, d0, d1, d2, d3);
+        else
 #elif TSM_WASM_SIMD
-            if (simd) gemm4_wasm(pack, rows, w0, w1, w2, w3, bias + m, a0, a1, a2, a3);
-            else
+        if (simd) gemm4_wasm(pack, rows, w0, w1, w2, w3, bias + m, d0, d1, d2, d3);
+        else
 #endif
-            {
+        {
             for (int t = 0; t < JB; t++) { a0[t] = bias[m]; a1[t] = bias[m + 1]; a2[t] = bias[m + 2]; a3[t] = bias[m + 3]; }
             for (int r = 0; r < rows; r++) {
                 const float *c = pack + (size_t)r * JB;
@@ -422,19 +497,27 @@ static void gemm_rows(const float *cols, int rows, int n, const float *weight, c
                     a3[t] = tsm_madd(v3, x, a3[t]);
                 }
             }
+            if (jb == JB) {
+                memcpy(o, a0, JB * sizeof(float));
+                memcpy(o + n, a1, JB * sizeof(float));
+                memcpy(o + 2 * (size_t)n, a2, JB * sizeof(float));
+                memcpy(o + 3 * (size_t)n, a3, JB * sizeof(float));
             }
+        }
 #endif
-            float *o = out + (size_t)m * n + j0;
-            for (int t = 0; t < jb; t++) { o[t] = a0[t]; o[n + t] = a1[t]; o[2 * (size_t)n + t] = a2[t]; o[3 * (size_t)n + t] = a3[t]; }
+        if (jb < JB) {
+            for (int t = 0; t < jb; t++) {
+                o[t] = a0[t]; o[n + t] = a1[t]; o[2 * (size_t)n + t] = a2[t]; o[3 * (size_t)n + t] = a3[t];
+            }
         }
-        for (; m < m_count; m++) {
-            const float *w = weight + (size_t)m * rows;
-            float a[JB];
-            for (int t = 0; t < JB; t++) a[t] = bias[m];
-            for (int r = 0; r < rows; r++) axpy_at(a, pack + (size_t)r * JB, w[r], JB, simd);
-            float *o = out + (size_t)m * n + j0;
-            for (int t = 0; t < jb; t++) o[t] = a[t];
-        }
+    }
+    for (; m < m_count; m++) {
+        const float *w = weight + (size_t)m * rows;
+        float a[JB];
+        for (int t = 0; t < JB; t++) a[t] = bias[m];
+        for (int r = 0; r < rows; r++) axpy_at(a, pack + (size_t)r * JB, w[r], JB, simd);
+        float *o = out + (size_t)m * n + j0;
+        for (int t = 0; t < jb; t++) o[t] = a[t];
     }
 }
 
@@ -443,39 +526,90 @@ void tsm_k_conv(const float *x, int channels, int h, int w, const float *weight,
                 int oh, int ow, float *out, float *scratch, int simd) {
     const int n = oh * ow;
     if (group == 1) {
+        enum { JB = TSM_GEMM_COLS };
         if (kh == 1 && kw == 1 && sh == 1 && sw == 1 && pad_top == 0 && pad_left == 0) {
-            gemm_rows(x, channels, n, weight, bias, out_channels, out, scratch, simd);
+            for (int j0 = 0; j0 < n; j0 += JB) {
+                const int jb = n - j0 < JB ? n - j0 : JB;
+                if (jb == JB) {
+                    for (int r = 0; r < channels; r++)
+                        memcpy(scratch + (size_t)r * JB, x + (size_t)r * n + j0, JB * sizeof(float));
+                } else {
+                    for (int r = 0; r < channels; r++) {
+                        const float *src = x + (size_t)r * n + j0;
+                        float *dst = scratch + (size_t)r * JB;
+                        for (int t = 0; t < jb; t++) dst[t] = src[t];
+                        for (int t = jb; t < JB; t++) dst[t] = 0.0f;
+                    }
+                }
+                gemm_tile(scratch, channels, n, j0, jb, weight, bias, out_channels, out, simd);
+            }
             return;
         }
-        /* im2col: row (c, ky, kx) holds that tap of every output position. It sits after the
-         * room gemm_rows packs into. */
-        float *const cols = scratch + (size_t)channels * kh * kw * TSM_GEMM_COLS;
-        float *col = cols;
-        for (int c = 0; c < channels; c++) {
-            const float *plane = x + (size_t)c * h * w;
-            for (int ky = 0; ky < kh; ky++) {
-                for (int kx = 0; kx < kw; kx++, col += n) {
-                    for (int oy = 0; oy < oh; oy++) {
-                        const int iy = oy * sh + ky - pad_top;
-                        float *dst = col + (size_t)oy * ow;
+        /* Fused im2col + pack per JB-column tile so the packed strip stays in L1 cache and
+         * no full im2col buffer is written and re-read. */
+        const int rows = channels * kh * kw;
+        for (int j0 = 0; j0 < n; j0 += JB) {
+            const int jb = n - j0 < JB ? n - j0 : JB;
+            int oy_t[JB], ox_t[JB];
+            for (int t = 0; t < jb; t++) {
+                oy_t[t] = (j0 + t) / ow;
+                ox_t[t] = (j0 + t) % ow;
+            }
+            const int same_row = oy_t[0] == oy_t[jb - 1];
+            float *dst = scratch;
+            for (int c = 0; c < channels; c++) {
+                const float *plane = x + (size_t)c * h * w;
+                for (int ky = 0; ky < kh; ky++) {
+                    if (same_row) {
+                        const int iy = oy_t[0] * sh + ky - pad_top;
                         if (iy < 0 || iy >= h) {
-                            memset(dst, 0, (size_t)ow * sizeof(float));
+                            memset(dst, 0, (size_t)kw * JB * sizeof(float));
+                            dst += (size_t)kw * JB;
                             continue;
                         }
-                        const float *src = plane + (size_t)iy * w;
-                        for (int ox = 0; ox < ow; ox++) {
-                            const int ix = ox * sw + kx - pad_left;
-                            dst[ox] = ix >= 0 && ix < w ? src[ix] : 0.0f;
+                        const float *src_row = plane + (size_t)iy * w;
+                        for (int kx = 0; kx < kw; kx++, dst += JB) {
+                            const int ix0 = ox_t[0] * sw + kx - pad_left;
+                            const int ix_last = ox_t[jb - 1] * sw + kx - pad_left;
+                            if (sw == 1 && jb == JB && ix0 >= 0 && ix_last < w) {
+                                memcpy(dst, src_row + ix0, JB * sizeof(float));
+                                continue;
+                            } else if (ix0 >= 0 && ix_last < w) {
+                                for (int t = 0; t < jb; t++) dst[t] = src_row[ix0 + t * sw];
+                            } else {
+                                for (int t = 0; t < jb; t++) {
+                                    const int ix = ox_t[t] * sw + kx - pad_left;
+                                    dst[t] = ix >= 0 && ix < w ? src_row[ix] : 0.0f;
+                                }
+                            }
+                            for (int t = jb; t < JB; t++) dst[t] = 0.0f;
+                        }
+                    } else {
+                        for (int kx = 0; kx < kw; kx++, dst += JB) {
+                            for (int t = 0; t < jb; t++) {
+                                const int iy = oy_t[t] * sh + ky - pad_top;
+                                const int ix = ox_t[t] * sw + kx - pad_left;
+                                dst[t] = (iy >= 0 && iy < h && ix >= 0 && ix < w) ? plane[(size_t)iy * w + ix] : 0.0f;
+                            }
+                            for (int t = jb; t < JB; t++) dst[t] = 0.0f;
                         }
                     }
                 }
             }
+            gemm_tile(scratch, rows, n, j0, jb, weight, bias, out_channels, out, simd);
         }
-        gemm_rows(cols, channels * kh * kw, n, weight, bias, out_channels, out, scratch, simd);
         return;
     }
     /* Depthwise: one kernel per channel. Taps in ascending (ky, kx); a tap that falls in the
      * padding adds nothing. */
+    if (sw == 1) {
+#if TSM_X86
+        if (simd >= 2 && dwconv_sw1_avx2(x, channels, h, w, weight, bias, kh, kw, sh, pad_top, pad_left, oh, ow, out)) return;
+        if (simd == 1 && dwconv_sw1_sse2(x, channels, h, w, weight, bias, kh, kw, sh, pad_top, pad_left, oh, ow, out)) return;
+#elif TSM_WASM_SIMD
+        if (simd && dwconv_sw1_wasm(x, channels, h, w, weight, bias, kh, kw, sh, pad_top, pad_left, oh, ow, out)) return;
+#endif
+    }
     for (int c = 0; c < channels; c++) {
         const float *plane = x + (size_t)c * h * w;
         const float *k = weight + (size_t)c * kh * kw;
@@ -508,7 +642,14 @@ void tsm_k_conv(const float *x, int channels, int h, int w, const float *weight,
 
 /* --- quantization ---------------------------------------------------------------------- */
 
-void tsm_k_dql(const float *x, size_t n, uint8_t *q, float *scale_out, int32_t *zero_out) {
+void tsm_k_dql(const float *x, size_t n, uint8_t *q, float *scale_out, int32_t *zero_out, int simd) {
+    (void)simd;
+#if TSM_X86
+    if (simd >= 2) { dql_avx2(x, n, q, scale_out, zero_out); return; }
+    if (simd == 1) { dql_sse2(x, n, q, scale_out, zero_out); return; }
+#elif TSM_WASM_SIMD
+    if (simd) { dql_wasm(x, n, q, scale_out, zero_out); return; }
+#endif
     /* min and max with zero included; eight lanes so the loop vectorizes as it stands. */
     float lo8[8] = { 0, 0, 0, 0, 0, 0, 0, 0 }, hi8[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
     size_t i = 0;
@@ -805,6 +946,12 @@ void tsm_k_qmatmul(const uint8_t *q, int rows, int k, const int8_t *wt, const in
 /* --- float matrices and elementwise ---------------------------------------------------- */
 
 void tsm_k_matmul(const float *a, const float *b, int n, int k, int m, float *out, int simd) {
+#if TSM_X86
+    if (simd >= 2) { matmul_avx2(a, b, n, k, m, out); return; }
+    if (simd == 1) { matmul_sse2(a, b, n, k, m, out); return; }
+#elif TSM_WASM_SIMD
+    if (simd) { matmul_wasm(a, b, n, k, m, out); return; }
+#endif
     for (int i = 0; i < n; i++) {
         float *o = out + (size_t)i * m;
         for (int j = 0; j < m; j++) o[j] = 0.0f;
@@ -819,7 +966,14 @@ void tsm_k_matmul(const float *a, const float *b, int n, int k, int m, float *ou
         else { for (int j = 0; j < n; j++) { const float u = pa[j], v = pb[j]; po[j] = EXPR; } } \
     } while (0)
 
-void tsm_k_binary(int op, const float *a, const int ad[4], const float *b, const int bd[4], float *out, const int od[4]) {
+void tsm_k_binary(int op, const float *a, const int ad[4], const float *b, const int bd[4], float *out, const int od[4], int simd) {
+    (void)simd;
+#if TSM_X86
+    if (simd >= 2) { binary_avx2(op, a, ad, b, bd, out, od); return; }
+    if (simd == 1) { binary_sse2(op, a, ad, b, bd, out, od); return; }
+#elif TSM_WASM_SIMD
+    if (simd) { binary_wasm(op, a, ad, b, bd, out, od); return; }
+#endif
     const int n = od[3], an = ad[3], bn = bd[3];
     /* An operand of n = 1 broadcast against a longer row reads one value. */
     const size_t as2 = (size_t)ad[3], as1 = as2 * ad[2], as0 = as1 * ad[1];
@@ -967,12 +1121,28 @@ void tsm_k_swoosh_b(const float *x, size_t n, float b, float slope, float c, flo
     }
 }
 
-void tsm_k_sigmoid(const float *x, size_t n, float *out) {
-    for (size_t i = 0; i < n; i++) out[i] = tsm_sigmoidf(x[i]);
+void tsm_k_sigmoid(const float *x, size_t n, float *out, int simd) {
+    size_t i = 0;
+    (void)simd;
+#if TSM_X86
+    if (simd >= 2) i = sigmoid_avx2(x, n, out);
+    else if (simd == 1) i = sigmoid_sse2(x, n, out);
+#elif TSM_WASM_SIMD
+    if (simd) i = sigmoid_wasm(x, n, out);
+#endif
+    for (; i < n; i++) out[i] = tsm_sigmoidf(x[i]);
 }
 
-void tsm_k_tanh(const float *x, size_t n, float *out) {
-    for (size_t i = 0; i < n; i++) out[i] = tsm_tanhf(x[i]);
+void tsm_k_tanh(const float *x, size_t n, float *out, int simd) {
+    size_t i = 0;
+    (void)simd;
+#if TSM_X86
+    if (simd >= 2) i = tanh_v_avx2(x, n, out);
+    else if (simd == 1) i = tanh_v_sse2(x, n, out);
+#elif TSM_WASM_SIMD
+    if (simd) i = tanh_v_wasm(x, n, out);
+#endif
+    for (; i < n; i++) out[i] = tsm_tanhf(x[i]);
 }
 
 static float row_max(const float *x, int n) {
@@ -981,7 +1151,14 @@ static float row_max(const float *x, int n) {
     return m;
 }
 
-void tsm_k_softmax(const float *x, size_t rows, int n, float *out) {
+void tsm_k_softmax(const float *x, size_t rows, int n, float *out, int simd) {
+    (void)simd;
+#if TSM_X86
+    if (simd >= 2) { softmax_avx2(x, rows, n, out); return; }
+    if (simd == 1) { softmax_sse2(x, rows, n, out); return; }
+#elif TSM_WASM_SIMD
+    if (simd) { softmax_wasm(x, rows, n, out); return; }
+#endif
     for (size_t r = 0; r < rows; r++, x += n, out += n) {
         const float m = row_max(x, n);
         for (int j = 0; j < n; j++) out[j] = tsm_expf(x[j] - m);
@@ -1023,6 +1200,14 @@ void tsm_k_transpose(const float *x, const int xd[4], const int perm[4], float *
     const size_t stride[4] = { (size_t)xd[1] * xd[2] * xd[3], (size_t)xd[2] * xd[3], (size_t)xd[3], 1 };
     const int od[4] = { xd[perm[0]], xd[perm[1]], xd[perm[2]], xd[perm[3]] };
     const size_t s0 = stride[perm[0]], s1 = stride[perm[1]], s2 = stride[perm[2]], s3 = stride[perm[3]];
+    if (s3 == 1) {
+        const size_t row_bytes = (size_t)od[3] * sizeof(float);
+        for (int i0 = 0; i0 < od[0]; i0++)
+            for (int i1 = 0; i1 < od[1]; i1++)
+                for (int i2 = 0; i2 < od[2]; i2++, out += od[3])
+                    memcpy(out, x + i0 * s0 + i1 * s1 + i2 * s2, row_bytes);
+        return;
+    }
     for (int i0 = 0; i0 < od[0]; i0++)
         for (int i1 = 0; i1 < od[1]; i1++)
             for (int i2 = 0; i2 < od[2]; i2++) {

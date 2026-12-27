@@ -126,7 +126,17 @@ static void fft(tsm_fbank *f) {
         const uint32_t j = f->reversed[i];
         if (j > i) { const double t = re[i]; re[i] = re[j]; re[j] = t; }
     }
-    for (uint32_t half = 1; half < n; half <<= 1) {
+    uint32_t half = 1;
+    if (n >= 2 && f->cos_table[0] == 1.0 && f->sin_table[0] == 0.0) {
+        /* Stage 1: im is all zeros and twiddle is (1, 0), so tr = re[b], ti = 0. */
+        for (uint32_t a = 0; a < n; a += 2) {
+            const double ra = re[a], rb = re[a + 1];
+            re[a] = ra + rb;
+            re[a + 1] = ra - rb;
+        }
+        half = 2;
+    }
+    for (; half < n; half <<= 1) {
         const uint32_t step = n / (half * 2);
         for (uint32_t start = 0; start < n; start += half * 2) {
             for (uint32_t k = 0; k < half; k++) {
@@ -145,10 +155,15 @@ static void compute_frame(tsm_fbank *f, int frame, float *out) {
     double *d = f->re;
     const int64_t start = first_sample(f, frame) - f->wave_offset;
     const int64_t have = (int64_t)f->wave_len;
-    for (int s = 0; s < n; s++) {
-        int64_t at = start + s;
-        while (at < 0 || at >= have) at = at < 0 ? -at - 1 : 2 * have - 1 - at;     /* mirror at the ends */
-        d[s] = f->wave[at];
+    if (start >= 0 && start + n <= have) {
+        const float *src = f->wave + start;
+        for (int s = 0; s < n; s++) d[s] = src[s];
+    } else {
+        for (int s = 0; s < n; s++) {
+            int64_t at = start + s;
+            while (at < 0 || at >= have) at = at < 0 ? -at - 1 : 2 * have - 1 - at;     /* mirror at the ends */
+            d[s] = f->wave[at];
+        }
     }
     double sum = 0.0;
     for (int s = 0; s < n; s++) sum += d[s];

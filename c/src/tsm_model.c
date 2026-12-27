@@ -454,7 +454,7 @@ static void run_op(const tsm_model *m, tsm_state *s, const tsm_op *op) {
         break;
     }
     case TSM_OP_DQL:
-        tsm_k_dql(xf, n, (uint8_t *)out, &s->qscale[op->out], &s->qzero[op->out]);
+        tsm_k_dql(xf, n, (uint8_t *)out, &s->qscale[op->out], &s->qzero[op->out], s->simd);
         break;
     case TSM_OP_QMATMUL: {
         const int k = ti[1]->dims[1], mm = ti[1]->dims[0];
@@ -472,7 +472,7 @@ static void run_op(const tsm_model *m, tsm_state *s, const tsm_op *op) {
     case TSM_OP_ADD: case TSM_OP_SUB: case TSM_OP_MUL: {
         int a[4], b[4], o[4];
         right4(ti[0], a); right4(ti[1], b); right4(to, o);
-        tsm_k_binary(op->opcode - TSM_OP_ADD, xf, a, (const float *)in[1], b, out, o);
+        tsm_k_binary(op->opcode - TSM_OP_ADD, xf, a, (const float *)in[1], b, out, o, s->simd);
         break;
     }
     case TSM_OP_POW:
@@ -480,9 +480,9 @@ static void run_op(const tsm_model *m, tsm_state *s, const tsm_op *op) {
         break;
     case TSM_OP_SWOOSH_A: tsm_k_swoosh_a(xf, n, op->fa[0], op->fa[1], op->fa[2], out, s->simd); break;
     case TSM_OP_SWOOSH_B: tsm_k_swoosh_b(xf, n, op->fa[0], op->fa[1], op->fa[2], out, s->simd); break;
-    case TSM_OP_SIGMOID: tsm_k_sigmoid(xf, n, out); break;
-    case TSM_OP_TANH: tsm_k_tanh(xf, n, out); break;
-    case TSM_OP_SOFTMAX: tsm_k_softmax(xf, n / (size_t)last_dim(x), last_dim(x), out); break;
+    case TSM_OP_SIGMOID: tsm_k_sigmoid(xf, n, out, s->simd); break;
+    case TSM_OP_TANH: tsm_k_tanh(xf, n, out, s->simd); break;
+    case TSM_OP_SOFTMAX: tsm_k_softmax(xf, n / (size_t)last_dim(x), last_dim(x), out, s->simd); break;
     case TSM_OP_LOGSOFTMAX: tsm_k_logsoftmax(xf, n / (size_t)last_dim(x), last_dim(x), out); break;
     case TSM_OP_REDUCE_MEAN: case TSM_OP_REDUCE_SUM: {
         size_t outer = 1, inner = 1;

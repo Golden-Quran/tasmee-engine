@@ -33,7 +33,7 @@ void tsm_k_conv(const float *x, int channels, int h, int w, const float *weight,
                 int oh, int ow, float *out, float *scratch, int simd);
 
 /* ONNX DynamicQuantizeLinear as onnxruntime computes it. */
-void tsm_k_dql(const float *x, size_t n, uint8_t *q, float *scale, int32_t *zero);
+void tsm_k_dql(const float *x, size_t n, uint8_t *q, float *scale, int32_t *zero, int simd);
 
 /*
  * A quantized linear layer: out[r][m] = bias[m] + (float)(sum_k (q[r][k] - zero) * wt[m][k]) * scale.
@@ -47,7 +47,7 @@ void tsm_k_qmatmul(const uint8_t *q, int rows, int k, const int8_t *wt, const in
 void tsm_k_matmul(const float *a, const float *b, int n, int k, int m, float *out, int simd);
 
 /* op: 0 add, 1 sub, 2 mul, with numpy broadcasting; shapes right-aligned to four dimensions. */
-void tsm_k_binary(int op, const float *a, const int ad[4], const float *b, const int bd[4], float *out, const int od[4]);
+void tsm_k_binary(int op, const float *a, const int ad[4], const float *b, const int bd[4], float *out, const int od[4], int simd);
 
 void tsm_k_square(const float *x, size_t n, float *out);
 void tsm_k_rsqrt(const float *x, size_t n, float *out);
@@ -55,9 +55,9 @@ void tsm_k_rsqrt(const float *x, size_t n, float *out);
 void tsm_k_swoosh_a(const float *x, size_t n, float b, float slope, float c, float *out, int simd);
 /* l = log(exp(s) + 1); ((isinf(l) ? s : l) - x * slope) - c, s = x - b. */
 void tsm_k_swoosh_b(const float *x, size_t n, float b, float slope, float c, float *out, int simd);
-void tsm_k_sigmoid(const float *x, size_t n, float *out);
-void tsm_k_tanh(const float *x, size_t n, float *out);
-void tsm_k_softmax(const float *x, size_t rows, int n, float *out);
+void tsm_k_sigmoid(const float *x, size_t n, float *out, int simd);
+void tsm_k_tanh(const float *x, size_t n, float *out, int simd);
+void tsm_k_softmax(const float *x, size_t rows, int n, float *out, int simd);
 void tsm_k_logsoftmax(const float *x, size_t rows, int n, float *out);
 /* Sum (mean = 0) or mean over the middle dimension of [outer][n][inner]. */
 void tsm_k_reduce(const float *x, size_t outer, int n, size_t inner, int mean, float *out);

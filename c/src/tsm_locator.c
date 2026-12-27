@@ -427,6 +427,25 @@ static opening_t strip_openings(const tsm_locator *loc, const tsm_cp *h, int n) 
     return o;
 }
 
+/*
+ * Both openings end in a meem, and a skeleton writes a run of one letter once: in front of an
+ * ayah that opens on a meem (71:13) the two share it, and it went with the opening, the ayah's
+ * first word after it. Give the ayah its own back: the last of the run in the text.
+ */
+static void unshare_letter(tsm_skel *h, const tsm_buf *text, int pos) {
+    if (pos <= 0) return;
+    const tsm_cp c = h->s[pos - 1];
+    int at = pos < h->n ? h->idx[pos] : text->n;
+    while (--at > h->idx[pos - 1] && text->p[at] != c) {}
+    if (at <= h->idx[pos - 1]) return;
+    /* Room for it: the skeleton has a place for every code point of the text. */
+    memmove(h->s + pos + 1, h->s + pos, (size_t)(h->n - pos) * sizeof *h->s);
+    memmove(h->idx + pos + 1, h->idx + pos, (size_t)(h->n - pos) * sizeof *h->idx);
+    h->s[pos] = c;
+    h->idx[pos] = at;
+    h->n++;
+}
+
 /* The hit for the landing of f, traced back over pattern: the heard skeleton from `offset`
  * positions after the end of the opening. */
 static tsm_locate_result found(const tsm_locator *loc, fit_t f, const tsm_cp *pattern, int m, opening_t opening,
@@ -456,6 +475,7 @@ tsm_locate_result tsm_locator_locate(tsm_locator *loc, const tsm_cp *heard, int 
     tsm_strip_whitespace(heard, n, &flat);
     tsm_skel h = tsm_skeleton(flat.p, flat.n);
     opening_t opening = strip_openings(loc, h.s, h.n);
+    unshare_letter(&h, &flat, opening.start);
     const tsm_cp *content = h.s + (opening.start > 0 ? opening.start : 0);
     int content_n = h.n - opening.start;
     /* ponytail: Kotlin indexes past an empty mushaf here and throws; an empty locator just

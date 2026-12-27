@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1
+
+- Auto-detect keeps the first word of an ayah that opens on a meem (71:13) when the basmala or
+  the isti'adha is recited before it. Both end in a meem, the two were read as one letter, and
+  detection started at the second word: 154 ayat.
+- Android: the last millisecond of audio at stop is no longer dropped when the mic runs at 44.1
+  or 48 kHz.
+
 ## 0.8.0
 
 - Faster inference with the same bits (`c/src/tsm_kernels*.{c,h}`, `c/src/tsm_fbank.c`):

@@ -55,10 +55,11 @@ internal class TasmeeMicReader private constructor(private val mic: MicSession) 
 
     fun chunk(n: Int): FloatArray? = pcm.accept(floats, n)
 
+    /** Sends what is left of the audio and frees the resampler; call it last, after [close]. */
     fun finish(send: (FloatArray) -> Unit) = pcm.finish(send)
 
+    /** Lets go of the mic. The resampler still holds the last samples, for [finish]. */
     fun close() {
-        pcm.close()
         runCatching { mic.record.stop() }
         mic.record.release()
     }

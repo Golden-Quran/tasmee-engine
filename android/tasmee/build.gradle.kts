@@ -5,7 +5,7 @@ plugins {
 
 // Maven Central: org.goldenquran.
 group = providers.environmentVariable("GROUP").orElse("org.goldenquran").get()
-version = providers.environmentVariable("VERSION").orElse("0.8.0").get()
+version = providers.environmentVariable("VERSION").orElse("0.8.1").get()
 
 android {
     namespace = "org.goldenquran.tasmee"

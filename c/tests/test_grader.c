@@ -908,6 +908,14 @@ static void test_locator_small(void) {
     r = locate(loc, small_p(1, 1), small_p(55, 14), NULL, NULL);
     CHECK(r.kind == TSM_LOCATE_FOUND && r.sura == 55 && r.ayah == 14 && r.heard_start == cp_len(small_p(1, 1)));
 
+    /* an ayah opening on the letter the opening ends with keeps its first word */
+    CHECK(hit_is(locate(loc, small_p(1, 1), small_p(1, 4), small_p(1, 5), NULL), 1, 4, 0, cp_len(small_p(1, 1))));
+    CHECK(hit_is(locate(loc, istiadha, small_p(1, 4), small_p(1, 5), NULL), 1, 4, 0, cp_len(istiadha)));
+    CHECK(hit_is(locate(loc, istiadha, small_p(1, 1), small_p(1, 4), small_p(1, 5)), 1, 4, 0,
+                 cp_len(istiadha) + cp_len(small_p(1, 1))));
+    /* the opening's own last letter, held, is not one */
+    CHECK(hit_is(locate(loc, small_p(1, 1), "مم", small_p(112, 1), small_p(112, 2)), 112, 1, 0, cp_len(small_p(1, 1)) + 2));
+
     /* mid-ayah start reports the word: the third word of 1:2, then 1:3 */
     {
         tsm_buf h = cps(small_p(1, 2));

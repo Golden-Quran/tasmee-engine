@@ -40,12 +40,7 @@ class TasmeeRecording(val file: File) : Closeable {
     @Synchronized
     internal fun append(chunk: FloatArray) {
         if (closed) return
-        val bytes = ByteArray(chunk.size * 2)
-        for (i in chunk.indices) {
-            val s = (chunk[i].coerceIn(-1f, 1f) * 32767f).toInt()
-            bytes[2 * i] = s.toByte()
-            bytes[2 * i + 1] = (s shr 8).toByte()
-        }
+        val bytes = TasmeeNative.floatToPcm16Le(chunk, chunk.size)
         try {
             out.write(bytes)
         } catch (e: java.io.IOException) {
@@ -91,14 +86,5 @@ class TasmeeRecording(val file: File) : Closeable {
     }
 }
 
-/** A 44-byte RIFF header for [dataBytes] of 16 kHz mono 16-bit PCM. */
-internal fun wavHeader(dataBytes: Int): ByteArray {
-    val rate = TasmeeRecording.RATE
-    val b = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-    b.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + dataBytes)
-    b.put("WAVE".toByteArray(Charsets.US_ASCII))
-    b.put("fmt ".toByteArray(Charsets.US_ASCII)).putInt(16).putShort(1).putShort(1)
-    b.putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
-    b.put("data".toByteArray(Charsets.US_ASCII)).putInt(dataBytes)
-    return b.array()
-}
+/** A 44-byte RIFF header for [dataBytes] of 16 kHz mono 16-bit PCM (c/src/tsm_audio.c). */
+internal fun wavHeader(dataBytes: Int): ByteArray = TasmeeNative.wavHeader(TasmeeRecording.RATE, dataBytes)

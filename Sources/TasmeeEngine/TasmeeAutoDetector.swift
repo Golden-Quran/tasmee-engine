@@ -1,3 +1,4 @@
+import CTasmee
 import Foundation
 
 /// Collects what the phoneme recognizer hears before a sura is chosen and asks
@@ -42,6 +43,8 @@ public final class TasmeeAutoDetector {
         self.work = work
     }
 
+    deinit { tsm_heard_free(&heardBuf) }
+
     /// What a session started from a detection is handed: [final] is heard
     /// text from closed segments to grade at once (nil if none), [partial]
     /// the open segment, and [dropPrefix] how many of its leading scalars
@@ -54,8 +57,8 @@ public final class TasmeeAutoDetector {
 
     private static let log = Tasmee.logger("TasmeeDetect")
 
-    private var closed = Scalars()
-    private var open = Scalars()
+    /// Heard text accumulation and hand-off splitting live in C (c/src/tsm_locator.c).
+    private var heardBuf = tsm_heard()
     /// A search is in flight (Kotlin's job?.isActive).
     private var searching = false
     /// Bumped by [reset]: a search from before it is dropped when it comes back (Kotlin's cancel).
@@ -74,31 +77,38 @@ public final class TasmeeAutoDetector {
         quietItem = nil
         quietWaiting = false
         ambiguous = false
-        closed = []
-        open = []
+        tsm_heard_reset(&heardBuf)
         dirty = false
         done = false
     }
 
     public func onPartial(_ text: String) {
-        open = withoutWhitespace(text)
+        let cp = text.codePoints
+        tsm_heard_partial(&heardBuf, cp, Int32(cp.count))
         changed()
     }
 
     public func onFinal(_ text: String) {
-        closed += withoutWhitespace(text)
-        open = []
+        let cp = text.codePoints
+        tsm_heard_final(&heardBuf, cp, Int32(cp.count))
         changed()
     }
 
     /// Split everything heard at [heardStart] (an index into the text the hit
     /// was found in, which has only grown since) for the session to grade.
     public func handOff(_ heardStart: Int) -> HandOff {
-        let final = heardStart < closed.count ? closed.slice(from: heardStart).string : nil
-        return HandOff(final: final, partial: open.string, dropPrefix: max(heardStart - closed.count, 0))
+        let h = tsm_heard_handoff(&heardBuf, Int32(heardStart))
+        let final = h.final != nil ? String(codePoints: h.final, Int(h.final_len)) : nil
+        let partial = String(codePoints: h.partial, Int(h.partial_len))
+        return HandOff(final: final, partial: partial, dropPrefix: Int(h.drop_prefix))
     }
 
-    private func heard() -> String { (closed + open).string }
+    private func heard() -> String {
+        var out = tsm_buf()
+        defer { tsm_buf_free(&out) }
+        tsm_heard_text(&heardBuf, &out)
+        return String(codePoints: out.p, Int(out.n))
+    }
 
     private func changed() {
         if done { return }

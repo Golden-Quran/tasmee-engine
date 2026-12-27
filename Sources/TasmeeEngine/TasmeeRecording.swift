@@ -1,3 +1,4 @@
+import CTasmee
 import Foundation
 
 /// The audio a [TasmeeEngine] hears, kept on the device: 16 kHz mono 16-bit little-endian PCM,
@@ -38,12 +39,12 @@ public final class TasmeeRecording {
     /// Decoder queue: the chunk the engine is about to hear.
     func append(_ chunk: [Float]) {
         lock.withLock {
-            guard handle != nil else { return }
-            buffer.reserveCapacity(buffer.count + chunk.count * 2)
-            for x in chunk {
-                let s = Int16(max(-1, min(1, x)) * 32767)
-                buffer.append(UInt8(truncatingIfNeeded: s))
-                buffer.append(UInt8(truncatingIfNeeded: s >> 8))
+            guard handle != nil, !chunk.isEmpty else { return }
+            let start = buffer.count
+            buffer.count = start + chunk.count * 2
+            buffer.withUnsafeMutableBytes { dst in
+                guard let base = dst.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+                tsm_float_to_pcm16_le(chunk, chunk.count, base + start)
             }
             written += Int64(chunk.count)
             if buffer.count >= 64 * 1024 { flushLocked() }
@@ -100,16 +101,10 @@ public final class TasmeeRecording {
         buffer.removeAll(keepingCapacity: true)
     }
 
-    /// A 44-byte RIFF header for [dataBytes] of 16 kHz mono 16-bit PCM.
+    /// A 44-byte RIFF header for [dataBytes] of 16 kHz mono 16-bit PCM (c/src/tsm_audio.c).
     static func wavHeader(dataBytes: Int) -> Data {
-        var d = Data()
-        func u32(_ v: Int) { withUnsafeBytes(of: UInt32(v).littleEndian) { d.append(contentsOf: $0) } }
-        func u16(_ v: Int) { withUnsafeBytes(of: UInt16(v).littleEndian) { d.append(contentsOf: $0) } }
-        d.append(contentsOf: Array("RIFF".utf8)); u32(36 + dataBytes)
-        d.append(contentsOf: Array("WAVE".utf8))
-        d.append(contentsOf: Array("fmt ".utf8)); u32(16); u16(1); u16(1)
-        u32(rate); u32(rate * 2); u16(2); u16(16)
-        d.append(contentsOf: Array("data".utf8)); u32(dataBytes)
-        return d
+        var hdr = [UInt8](repeating: 0, count: 44)
+        tsm_wav_header(&hdr, Int32(rate), UInt32(max(0, dataBytes)))
+        return Data(hdr)
     }
 }

@@ -490,10 +490,8 @@ JNI(jlong, modelLoadFd)(JNIEnv *env, jclass cls, jint fd, jlong offset, jlong le
             if (n <= 0) break;
             got += n;
         }
-        /* ponytail: copied, so the file is in memory twice for a moment (2 x 25 MB); let
-         * tsm_model adopt the buffer if a phone ever minds. */
-        if (got == length) m = tsm_model_from_memory(data, (size_t)length, 1, &error);
-        free(data);
+        if (got == length) m = tsm_model_adopt(data, (size_t)length, &error);
+        else free(data);
     }
     return model_handle(env, m, error);
 }
@@ -501,6 +499,103 @@ JNI(jlong, modelLoadFd)(JNIEnv *env, jclass cls, jint fd, jlong offset, jlong le
 JNI(void, modelFree)(JNIEnv *env, jclass cls, jlong handle) {
     (void)env; (void)cls;
     tsm_model_free((tsm_model *)(intptr_t)handle);
+}
+
+/* ---- tsm_audio.c: resampling, PCM16 and WAV helpers ----------------------------------------- */
+
+JNI(jlong, resamplerNew)(JNIEnv *env, jclass cls, jint from_rate, jint to_rate) {
+    (void)env; (void)cls;
+    return (jlong)(intptr_t)tsm_resampler_new(from_rate, to_rate);
+}
+
+JNI(void, resamplerFree)(JNIEnv *env, jclass cls, jlong handle) {
+    (void)env; (void)cls;
+    tsm_resampler_free((tsm_resampler *)(intptr_t)handle);
+}
+
+JNI(void, resamplerReset)(JNIEnv *env, jclass cls, jlong handle) {
+    (void)env; (void)cls;
+    tsm_resampler_reset((tsm_resampler *)(intptr_t)handle);
+}
+
+JNI(jfloatArray, resamplerProcess)(JNIEnv *env, jclass cls, jlong handle, jfloatArray input, jint count) {
+    (void)cls;
+    tsm_resampler *r = (tsm_resampler *)(intptr_t)handle;
+    if (!r || count < 0 || count > (*env)->GetArrayLength(env, input)) return (*env)->NewFloatArray(env, 0);
+    const size_t cap = tsm_resampler_out_max(r, (size_t)count);
+    jfloat *in = count > 0 ? (*env)->GetFloatArrayElements(env, input, NULL) : NULL;
+    if (count > 0 && !in) return NULL;
+    float *tmp = cap > 0 ? malloc(cap * sizeof(float)) : NULL;
+    if (cap > 0 && !tmp) {
+        if (in) (*env)->ReleaseFloatArrayElements(env, input, in, JNI_ABORT);
+        return NULL;
+    }
+    const size_t n = tsm_resampler_process(r, in, (size_t)count, tmp, cap);
+    if (in) (*env)->ReleaseFloatArrayElements(env, input, in, JNI_ABORT);
+    jfloatArray out = (*env)->NewFloatArray(env, (jsize)n);
+    if (out && n > 0) (*env)->SetFloatArrayRegion(env, out, 0, (jsize)n, tmp);
+    free(tmp);
+    return out;
+}
+
+JNI(jfloatArray, resamplerFlush)(JNIEnv *env, jclass cls, jlong handle) {
+    (void)cls;
+    tsm_resampler *r = (tsm_resampler *)(intptr_t)handle;
+    if (!r) return (*env)->NewFloatArray(env, 0);
+    const size_t cap = tsm_resampler_flush_max(r);
+    float *tmp = cap > 0 ? malloc(cap * sizeof(float)) : NULL;
+    if (cap > 0 && !tmp) return NULL;
+    const size_t n = tsm_resampler_flush(r, tmp, cap);
+    jfloatArray out = (*env)->NewFloatArray(env, (jsize)n);
+    if (out && n > 0) (*env)->SetFloatArrayRegion(env, out, 0, (jsize)n, tmp);
+    free(tmp);
+    return out;
+}
+
+JNI(jbyteArray, floatToPcm16Le)(JNIEnv *env, jclass cls, jfloatArray input, jint count) {
+    (void)cls;
+    if (count <= 0 || count > (*env)->GetArrayLength(env, input)) return (*env)->NewByteArray(env, 0);
+    jbyteArray out = (*env)->NewByteArray(env, count * 2);
+    if (!out) return NULL;
+    jfloat *in = (*env)->GetPrimitiveArrayCritical(env, input, NULL);
+    jbyte *o = in ? (*env)->GetPrimitiveArrayCritical(env, out, NULL) : NULL;
+    if (o) tsm_float_to_pcm16_le(in, (size_t)count, (uint8_t *)o);
+    if (o) (*env)->ReleasePrimitiveArrayCritical(env, out, o, 0);
+    if (in) (*env)->ReleasePrimitiveArrayCritical(env, input, in, JNI_ABORT);
+    return out;
+}
+
+JNI(jbyteArray, wavHeader)(JNIEnv *env, jclass cls, jint sample_rate, jint data_bytes) {
+    (void)cls;
+    uint8_t hdr[44];
+    tsm_wav_header(hdr, sample_rate, data_bytes > 0 ? (uint32_t)data_bytes : 0u);
+    jbyteArray out = (*env)->NewByteArray(env, 44);
+    if (out) (*env)->SetByteArrayRegion(env, out, 0, 44, (const jbyte *)hdr);
+    return out;
+}
+
+JNI(jfloatArray, readPcm16WavBytes)(JNIEnv *env, jclass cls, jbyteArray wav) {
+    (void)cls;
+    const jsize bytes = (*env)->GetArrayLength(env, wav);
+    jbyte *data = (*env)->GetByteArrayElements(env, wav, NULL);
+    if (!data) return NULL;
+    int sr = 0, ch = 0, bits = 0;
+    size_t off = 0, dbytes = 0;
+    jfloatArray out = NULL;
+    if (tsm_wav_parse((const uint8_t *)data, (size_t)bytes, &sr, &ch, &bits, &off, &dbytes) && bits == 16) {
+        const size_t n = dbytes / 2;
+        float *pcm = malloc(sizeof(float) * (n ? n : 1));
+        if (pcm) {
+            const uint8_t *body = (const uint8_t *)data + off;
+            for (size_t i = 0; i < n; i++)
+                pcm[i] = (float)(int16_t)((uint16_t)body[2 * i] | ((uint16_t)body[2 * i + 1] << 8)) / 32768.0f;
+            out = (*env)->NewFloatArray(env, (jsize)n);
+            if (out && n > 0) (*env)->SetFloatArrayRegion(env, out, 0, (jsize)n, pcm);
+            free(pcm);
+        }
+    }
+    (*env)->ReleaseByteArrayElements(env, wav, data, JNI_ABORT);
+    return out;
 }
 
 JNI(jlong, engineNew)(JNIEnv *env, jclass cls, jlong model) {

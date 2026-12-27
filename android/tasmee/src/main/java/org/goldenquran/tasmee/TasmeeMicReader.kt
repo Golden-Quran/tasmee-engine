@@ -58,6 +58,7 @@ internal class TasmeeMicReader private constructor(private val mic: MicSession) 
     fun finish(send: (FloatArray) -> Unit) = pcm.finish(send)
 
     fun close() {
+        pcm.close()
         runCatching { mic.record.stop() }
         mic.record.release()
     }

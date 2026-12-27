@@ -548,6 +548,30 @@ static void test_qmatmul_tiles(void) {
     }
 }
 
+/* Adopting a malloc'd model buffer uses it in place with no extra copy and frees it on error too. */
+static void test_adopt(const char *path, const float *pcm, size_t n) {
+    const char *err = NULL;
+    CHECK(tsm_model_adopt(NULL, 0, &err) == NULL && err != NULL);
+    void *bad = malloc(16);
+    memset(bad, 0, 16);
+    CHECK(tsm_model_adopt(bad, 16, &err) == NULL && err != NULL); /* bad freed inside */
+
+    FILE *f = fopen(path, "rb");
+    CHECK(f != NULL);
+    fseek(f, 0, SEEK_END);
+    const long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    void *buf = malloc((size_t)sz);
+    CHECK(buf && fread(buf, 1, (size_t)sz, f) == (size_t)sz);
+    fclose(f);
+    tsm_model *m = tsm_model_adopt(buf, (size_t)sz, &err);
+    CHECK(m != NULL && err == NULL);
+    if (m) {
+        test_determinism(m, pcm, n);
+        tsm_model_free(m);
+    }
+}
+
 int main(void) {
     test_qmatmul_tiles();
     const char *error = NULL;
@@ -571,6 +595,7 @@ int main(void) {
     test_held_voice(m, pcm);
     test_damage(MODEL_PATH, pcm);
     test_in_place(MODEL_PATH, pcm, n);
+    test_adopt(MODEL_PATH, pcm, n);
     test_empty_feed(m);
     test_loud_room(m, pcm);
     test_head(m, pcm);

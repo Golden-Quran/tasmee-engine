@@ -70,6 +70,15 @@ internal object TasmeeNative {
     @JvmStatic external fun engineResetAyah(handle: Long)
     @JvmStatic external fun engineExpect(handle: Long, phonemes: Array<String>, counts: IntArray, cuts: IntArray)
 
+    @JvmStatic external fun resamplerNew(fromRate: Int, toRate: Int): Long
+    @JvmStatic external fun resamplerFree(handle: Long)
+    @JvmStatic external fun resamplerReset(handle: Long)
+    @JvmStatic external fun resamplerProcess(handle: Long, input: FloatArray, count: Int): FloatArray
+    @JvmStatic external fun resamplerFlush(handle: Long): FloatArray
+    @JvmStatic external fun floatToPcm16Le(input: FloatArray, count: Int): ByteArray
+    @JvmStatic external fun wavHeader(sampleRate: Int, dataBytes: Int): ByteArray
+    @JvmStatic external fun readPcm16WavBytes(wav: ByteArray): FloatArray?
+
     /** The lane's log lines: 0 = the [Tasmee.debugLogging] lines, 1 = a warning. */
     @JvmStatic
     fun log(level: Int, line: String) {

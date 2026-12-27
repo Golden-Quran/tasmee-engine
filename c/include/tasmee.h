@@ -124,6 +124,8 @@ typedef struct tsm_model tsm_model;
  * NULL on any problem; *error, if given, then points at a static description.
  */
 TSM_API tsm_model *tsm_model_from_memory(const void *data, size_t bytes, int copy, const char **error);
+/* The same, taking ownership of a malloc'd buffer with no copy (freed on failure and by tsm_model_free). */
+TSM_API tsm_model *tsm_model_adopt(void *data, size_t bytes, const char **error);
 /* The same from a file, read whole. The path is UTF-8, on Windows too. */
 TSM_API tsm_model *tsm_model_load(const char *path, const char **error);
 TSM_API void tsm_model_free(tsm_model *model);
@@ -575,6 +577,40 @@ TSM_API const char *tsm_checker_error(const tsm_checker *c);
 TSM_API float tsm_checker_level(const tsm_checker *c, bool *speech);
 /* A word as the span table writes it, readable Arabic; NULL and 0 outside the session. */
 TSM_API const tsm_cp *tsm_checker_expected(const tsm_checker *c, int ayah_idx, int word_idx, int *n);
+
+/* ---- tsm_audio.c: resampling, PCM16 and WAV helpers ----------------------------------- */
+
+/*
+ * Streaming Blackman-windowed sinc resampler: converts mono float audio from any positive
+ * sample rate to another (typically to 16000 Hz) with zero group delay and >80 dB stopband
+ * rejection. When from_rate == to_rate it acts as a zero-latency passthrough.
+ */
+typedef struct tsm_resampler tsm_resampler;
+
+/* NULL on non-positive rates, extreme ratios, or out of memory. */
+TSM_API tsm_resampler *tsm_resampler_new(int from_rate, int to_rate);
+TSM_API void tsm_resampler_free(tsm_resampler *r);
+/* Discards queued audio and resets to the initial silence history. */
+TSM_API void tsm_resampler_reset(tsm_resampler *r);
+/* Exact output sample count a process(r, ..., in_n, ...) or flush() call can produce. */
+TSM_API size_t tsm_resampler_out_max(const tsm_resampler *r, size_t in_n);
+TSM_API size_t tsm_resampler_flush_max(const tsm_resampler *r);
+/* Appends in_n samples and writes up to out_cap resampled samples; returns how many were
+ * written. Pass out_cap >= tsm_resampler_out_max(r, in_n) to drain everything at once, or
+ * call again with in_n = 0 to drain remaining output. */
+TSM_API size_t tsm_resampler_process(tsm_resampler *r, const float *in, size_t in_n, float *out, size_t out_cap);
+/* Feeds the trailing half-kernel of silence and drains up to out_cap final samples. */
+TSM_API size_t tsm_resampler_flush(tsm_resampler *r, float *out, size_t out_cap);
+
+/* Clamps -1..1 floats (NaN to 0) to signed PCM16 (-32767..32767). */
+TSM_API void tsm_float_to_pcm16(const float *in, size_t n, int16_t *out);
+/* The same written as little-endian bytes (2 * n bytes), ready for a WAV body or file. */
+TSM_API void tsm_float_to_pcm16_le(const float *in, size_t n, uint8_t *out);
+/* Writes a 44-byte RIFF/WAVE header for mono 16-bit PCM at sample_rate Hz. */
+TSM_API void tsm_wav_header(uint8_t header[44], int sample_rate, uint32_t data_bytes);
+/* Parses a RIFF/WAVE PCM buffer (skipping extra chunks). Any output pointer may be NULL. */
+TSM_API bool tsm_wav_parse(const uint8_t *data, size_t bytes, int *sample_rate, int *channels, int *bits,
+                           size_t *data_offset, size_t *data_bytes);
 
 #ifdef __cplusplus
 }

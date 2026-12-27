@@ -321,6 +321,17 @@ tsm_model *tsm_model_from_memory(const void *data, size_t bytes, int copy, const
     return m;
 }
 
+tsm_model *tsm_model_adopt(void *data, size_t bytes, const char **error) {
+    const char *ignored;
+    if (!error) error = &ignored;
+    *error = NULL;
+    tsm_model *m = (tsm_model *)calloc(1, sizeof *m);
+    if (!m || !data) { free(m); free(data); *error = "out of memory"; return NULL; }
+    m->owned = data;
+    if (!parse(m, (const uint8_t *)data, bytes, error)) { tsm_model_free(m); return NULL; }
+    return m;
+}
+
 /* fopen for reading bytes. On Windows the path is UTF-8, as it is everywhere else: fopen
  * there reads it in the process's code page and cannot open a path outside it. */
 static FILE *open_file(const char *path) {
@@ -343,12 +354,12 @@ tsm_model *tsm_model_load(const char *path, const char **error) {
     if (fseek(f, 0, SEEK_END) == 0) {
         const long size = ftell(f);
         if (size > 0 && fseek(f, 0, SEEK_SET) == 0 && (buf = malloc((size_t)size)) != NULL && fread(buf, 1, (size_t)size, f) == (size_t)size) {
-            m = tsm_model_from_memory(buf, (size_t)size, 0, error);
-            if (m) m->owned = buf;
+            m = tsm_model_adopt(buf, (size_t)size, error);
+            buf = NULL;
         }
     }
     fclose(f);
-    if (!m) free(buf);
+    free(buf);
     return m;
 }
 

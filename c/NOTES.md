@@ -369,8 +369,6 @@ the comparison. Test data must be our own (AGENTS.md).
 
 ## Open
 
-- On Android the model is read into a buffer and then copied into the model's own memory;
-  `tsm_model` could adopt the buffer.
 - Swoosh is a quarter of the time and is plain `exp` + `log`; a direct polynomial for
   log(1 + e^x) would be faster and would move the hashes.
 - The lane's cost on a take that never anchors grows with the square of its length: the
